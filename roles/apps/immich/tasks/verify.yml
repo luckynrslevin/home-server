@@ -1,0 +1,94 @@
+---
+# Post-install smoke tests. Hard-fails the playbook when Immich is up but
+# not actually serving. Re-runnable with `--tags verify`. Skip with
+# `--skip-tags verify` or set `immich_run_verification: false`.
+
+- name: Verify Immich containers are running
+  become: true
+  ansible.builtin.command:
+    cmd: >-
+      su - immich -c "podman inspect {{ item }}
+      --format '{{ '{{' }}.State.Status{{ '}}' }}'"
+  register: _immich_verify_running
+  changed_when: false
+  failed_when: _immich_verify_running.stdout | trim != "running"
+  loop: >-
+    {{ ['immich-server', 'immich-postgres', 'immich-valkey']
+       + (['immich-machine-learning'] if immich_ml_enabled | bool else []) }}
+
+# With ML disabled there must be no ML container left over (e.g. from a
+# previous deploy with immich_ml_enabled: true) eating RAM.
+- name: Verify no machine-learning container when ML is disabled
+  become: true
+  ansible.builtin.command:
+    cmd: su - immich -c "podman container exists immich-machine-learning"
+  register: _immich_verify_no_ml
+  changed_when: false
+  failed_when: _immich_verify_no_ml.rc == 0
+  when: not (immich_ml_enabled | bool)
+
+# Probing through Caddy exercises reverse proxy + TLS + Immich in one go.
+- name: Probe /api/server/ping through Caddy
+  ansible.builtin.uri:
+    url: "https://{{ immich_subdomain }}.{{ caddy_domain }}/api/server/ping"
+    return_content: true
+    timeout: 10
+    # Fresh deploys may still be waiting for the LE cert — we test the
+    # app chain here, not CA pinning.
+    validate_certs: false
+  register: _immich_verify_ping
+  failed_when: >-
+    _immich_verify_ping.status != 200 or
+    (_immich_verify_ping.json.res | default('')) != 'pong'
+
+- name: Read running Immich version
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/server/version"
+    return_content: true
+  register: _immich_verify_version
+
+- name: Assert running version matches immich_version
+  vars:
+    _running: >-
+      v{{ _immich_verify_version.json.major }}.{{ _immich_verify_version.json.minor
+      }}.{{ _immich_verify_version.json.patch }}
+  ansible.builtin.assert:
+    that:
+      - _running | trim == immich_version
+    fail_msg: >-
+      immich-server reports {{ _running | trim }} but immich_version is
+      {{ immich_version }} — stale image or failed pull?
+
+# Admin login roundtrip — catches inventory↔DB drift (password changed
+# in the UI, restore of an older DB). Immich returns 201 on success.
+- name: Verify admin login
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/auth/login"
+    method: POST
+    body_format: json
+    body:
+      email: "{{ immich_admin_email }}"
+      password: "{{ immich_admin_password }}"
+    status_code: [201]
+    return_content: true
+  register: _immich_verify_login
+  no_log: true
+
+- name: Read live server config
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/system-config"
+    headers:
+      Authorization: "Bearer {{ _immich_verify_login.json.accessToken }}"
+    return_content: true
+  register: _immich_verify_config
+
+- name: Assert live config matches the rendered config file
+  ansible.builtin.assert:
+    that:
+      - (_immich_verify_config.json.machineLearning.enabled | bool) == (immich_ml_enabled | bool)
+      - _immich_verify_config.json.server.externalDomain == ('https://' ~ immich_subdomain ~ '.' ~ caddy_domain)
+    fail_msg: >-
+      Immich is not using the config from immich.json
+      (machineLearning.enabled={{ _immich_verify_config.json.machineLearning.enabled }},
+      externalDomain={{ _immich_verify_config.json.server.externalDomain }}).
+      Check IMMICH_CONFIG_FILE / the bind mount in immich-server.container.

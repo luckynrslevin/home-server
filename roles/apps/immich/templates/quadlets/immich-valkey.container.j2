@@ -1,0 +1,17 @@
+[Unit]
+Description=immich valkey (job queue)
+PartOf=immich-pod.service
+
+[Container]
+ContainerName=%N
+# Pinned by digest — no AutoUpdate. See defaults/main.yml.
+Image={{ immich_valkey_image }}
+
+Pod=immich.pod
+
+# No volume, same as upstream compose: the queue is rebuilt by Immich
+# on restart, losing it is harmless.
+
+HealthCmd=redis-cli ping
+HealthInterval=10s
+HealthStartPeriod=10s

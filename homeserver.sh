@@ -1913,6 +1913,7 @@ declare -A SERVICES=(
     [dashboard]="Status dashboard showing all services"
     [backup]="Nightly backup to a NAS via NFS (needs LAN-reachable NAS)"
     [pihole]="Pi-hole DNS ad-blocker"
+    [immich]="Immich photo + video backup (replaces Ente Photos, see #299)"
     [entephoto]="Ente Photos (self-hosted photo storage)"
     [paperless-ngx]="Paperless-NGX document management (OCR + search)"
     [syncthing]="Syncthing file synchronization"
@@ -1923,7 +1924,7 @@ declare -A SERVICES=(
 
 SELECTED_SERVICES=(caddy nextcloud)
 
-SERVICE_ORDER=(dashboard backup pihole entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
+SERVICE_ORDER=(dashboard backup pihole immich entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
 declare -A SERVICE_DEFAULT_YES=(
     [dashboard]=1
     [backup]=1
@@ -2116,6 +2117,9 @@ resolve_secret PAPERLESS_ADMIN_PW   paperless_admin_password    rand -base64 24
 resolve_secret JELLYFIN_ADMIN_PW    jellyfin_admin_password     rand -base64 24
 resolve_secret NEXTCLOUD_ADMIN_PW   nextcloud_admin_password    rand -base64 24
 resolve_secret NEXTCLOUD_DB_PW      nextcloud_db_password       rand -base64 24
+# Immich only accepts [A-Za-z0-9] in the DB password → hex.
+resolve_secret IMMICH_ADMIN_PW      immich_admin_password       rand -base64 24
+resolve_secret IMMICH_DB_PW         immich_db_password          rand -hex 24
 
 # Music Assistant's Squeezelite player identifies by MAC under
 # SlimProto. Keep the value stable across rebuilds — reuse from
@@ -2496,6 +2500,20 @@ YAML
     echo ""
     vault_encrypt "$NEXTCLOUD_DB_PW" "nextcloud_db_password"
     } > "$APPS_DIR/nextcloud.yml"
+fi
+
+# --- apps/immich.yml ---
+if is_selected immich; then
+    {
+    cat << YAML
+$_split_header
+##################################################################################################
+### Immich
+YAML
+    vault_encrypt "$IMMICH_ADMIN_PW" "immich_admin_password"
+    echo ""
+    vault_encrypt "$IMMICH_DB_PW" "immich_db_password"
+    } > "$APPS_DIR/immich.yml"
 fi
 
 # Ensure 20-extras.yml exists with a stable header. Operator-managed
