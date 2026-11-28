@@ -1,0 +1,52 @@
+---
+# Wait for immich-server to finish booting before talking to the API.
+# First boot runs all DB migrations and creates the VectorChord indexes;
+# on small hardware (single CPU, fresh image pull) this can take several
+# minutes.
+
+- name: Wait for Immich /api/server/ping
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/server/ping"
+    status_code: 200
+    return_content: true
+  register: _immich_ping
+  retries: 120
+  delay: 5
+  until: >-
+    _immich_ping.status == 200 and
+    (_immich_ping.json.res | default('')) == 'pong'
+
+# --------------------------------------------------------------------------
+# Admin bootstrap — replaces the "create admin" web wizard.
+# admin-sign-up only succeeds while no admin exists; on every later run
+# Immich answers 400 "Admin setup is not available" (v3; older releases:
+# "The server already has an admin"), which is the idempotent no-op.
+# The password is the install-time bootstrap value; after that the user
+# owns it via the web UI (user_facing in meta/install.yml).
+# --------------------------------------------------------------------------
+- name: Create initial Immich admin account
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/auth/admin-sign-up"
+    method: POST
+    body_format: json
+    body:
+      email: "{{ immich_admin_email }}"
+      password: "{{ immich_admin_password }}"
+      name: "{{ immich_admin_name }}"
+    status_code: [201, 400]
+    return_content: true
+  register: _immich_signup
+  no_log: true
+  changed_when: _immich_signup.status == 201
+  failed_when: >-
+    _immich_signup.status not in [201, 400] or
+    (_immich_signup.status == 400 and
+     not ((_immich_signup.json.message | default('') | string)
+          is search('setup is not available|already has an admin')))
+
+- name: Report admin bootstrap result
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'Immich admin ' ~ immich_admin_email ~ ' created.'
+         if _immich_signup.status == 201
+         else 'Immich admin already exists — left untouched.' }}

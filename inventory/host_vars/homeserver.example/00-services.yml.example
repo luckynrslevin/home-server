@@ -39,6 +39,7 @@ platform_services:
 apps:
   # - nextcloud
   # - paperless-ngx
+  # - immich
   # - entephoto
   # - entephoto-export
   # - jellyfin

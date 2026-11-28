@@ -1,0 +1,122 @@
+---
+
+- name: Assert required Immich secrets are set
+  ansible.builtin.assert:
+    that:
+      - immich_admin_password | length > 0
+      - immich_db_password | length > 0
+      - immich_db_password is match('^[A-Za-z0-9]+$')
+    fail_msg: >-
+      immich_admin_password and immich_db_password must be set
+      (vault-encrypted) in host_vars before deploying, and the DB password
+      may only contain [A-Za-z0-9] (Immich restriction). Generate with:
+        openssl rand -hex 24 | ansible-vault encrypt_string \
+          --encrypt-vault-id default --stdin-name '<varname>'
+
+- name: Ensure rootless user group exists
+  ansible.builtin.group:
+    name: immich
+    gid: "{{ my_linux_users.immich.gid }}"
+    state: present
+
+- name: Ensure rootless user exists
+  ansible.builtin.user:
+    name: immich
+    state: present
+    uid: "{{ my_linux_users.immich.uid }}"
+    group: immich
+    create_home: true
+
+- name: Enable linger for rootless user
+  become: true
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger immich"
+  changed_when: false
+
+# The timer is enabled for consistency with the other roles, but none of
+# the Immich quadlets declare AutoUpdate=registry — images are pinned in
+# defaults/main.yml and upgraded deliberately (see comment there).
+- name: Enable podman auto-update timer for rootless user # noqa: no-changed-when
+  become: true
+  ansible.builtin.command:
+    cmd: >
+      sudo -u immich XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.immich.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.immich.uid }}/bus
+      systemctl --user enable --now podman-auto-update.timer
+  changed_when: false
+
+- name: Save current role path and service user home
+  ansible.builtin.set_fact:
+    immich_role_path: "{{ role_path }}"
+    immich_home: "{{ my_linux_users.immich.home | default('/home/immich') }}"
+
+# --------------------------------------------------------------------------
+# Server config file (IMMICH_CONFIG_FILE).
+# Rendered into the service user's home and bind-mounted read-only, so it
+# exists before the very first container start (a missing config file
+# makes immich-server refuse to boot). The podman_quadlet role restarts
+# the pod on every run, which picks up config changes.
+# --------------------------------------------------------------------------
+- name: Build effective Immich server config
+  ansible.builtin.set_fact:
+    _immich_config: >-
+      {{ immich_config_base
+         | combine({'machineLearning': {'enabled': immich_ml_enabled | bool}}, recursive=True)
+         | combine(immich_config_overrides, recursive=True) }}
+
+- name: Ensure Immich config directory exists
+  ansible.builtin.file:
+    path: "{{ immich_home }}/immich"
+    state: directory
+    owner: immich
+    group: immich
+    mode: "0750"
+
+- name: Render Immich server config
+  ansible.builtin.copy:
+    content: "{{ _immich_config | to_nice_json(indent=2) }}\n"
+    dest: "{{ immich_home }}/immich/immich.json"
+    owner: immich
+    group: immich
+    mode: "0640"
+
+# Deploy Immich as a rootless Podman pod (server + postgres + valkey,
+# plus machine-learning when enabled). All containers share the pod's
+# network namespace and talk to each other on localhost.
+- name: Deploy immich pod using podman_quadlet
+  ansible.builtin.include_role:
+    name: luckynrslevin.podman_quadlet
+  vars:
+    podman_quadlet_app_name: "immich-pod"
+    podman_quadlet_rootless_user_name: immich
+    podman_quadlet_files_templates_src_path: "{{ immich_role_path }}"
+    podman_quadlet_file_names: >-
+      {{ [
+           'immich.pod.j2',
+           'immich.network',
+           'immich-postgres.container.j2',
+           'immich-valkey.container.j2',
+           'immich-server.container.j2',
+           'immich-postgres-data.volume',
+           'immich-data.volume',
+           'immich-thumbs.volume',
+           'immich-encoded-video.volume',
+         ]
+         + (['immich-machine-learning.container.j2', 'immich-ml-cache.volume']
+            if immich_ml_enabled | bool else []) }}
+
+- name: Run postinstall (admin account bootstrap)
+  ansible.builtin.include_tasks: postinstall.yml
+
+- name: Run post-install verification
+  ansible.builtin.import_tasks: verify.yml
+  when: immich_run_verification | bool
+  tags:
+    - verify
+
+- name: Register backup manifest
+  ansible.builtin.set_fact:
+    _backup_manifests: >-
+      {{ _backup_manifests | default([]) +
+         [backup_manifest | combine({'_role_name': role_name})] }}
+  when: backup_manifest is defined

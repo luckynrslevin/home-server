@@ -1,0 +1,40 @@
+[Unit]
+Description=immich server (web UI + API + background jobs)
+PartOf=immich-pod.service
+After=immich-postgres.service immich-valkey.service
+
+[Container]
+ContainerName=%N
+# Pinned to immich_version — no AutoUpdate. See defaults/main.yml.
+Image={{ immich_server_image }}
+
+Pod=immich.pod
+
+# /data is Immich's media location (library, upload, profile, backups,
+# thumbs, encoded-video). Originals live in immich-data (rsync'ed to the
+# NAS); the regenerable trees get their own volumes so they stay out of
+# the backup.
+Volume=immich-data.volume:/data
+Volume=immich-thumbs.volume:/data/thumbs
+Volume=immich-encoded-video.volume:/data/encoded-video
+Volume={{ immich_home }}/immich/immich.json:/config/immich.json:ro,Z
+Volume=/etc/localtime:/etc/localtime:ro
+{% for lib in immich_external_libraries %}
+Volume={{ lib.src }}:{{ lib.dest }}:ro
+{% endfor %}
+
+Environment=TZ={{ immich_time_zone }}
+Environment=IMMICH_CONFIG_FILE=/config/immich.json
+Environment=DB_HOSTNAME=localhost
+Environment=DB_USERNAME={{ immich_db_user }}
+Environment=DB_PASSWORD={{ immich_db_password }}
+Environment=DB_DATABASE_NAME={{ immich_db_name }}
+Environment=REDIS_HOSTNAME=localhost
+{% if immich_ml_enabled | bool %}
+Environment=IMMICH_MACHINE_LEARNING_URL=http://localhost:3003
+{% endif %}
+
+# Same probe as the image's immich-healthcheck script.
+HealthCmd=curl -fsS -m 2 http://localhost:2283/api/server/ping
+HealthInterval=30s
+HealthStartPeriod=120s

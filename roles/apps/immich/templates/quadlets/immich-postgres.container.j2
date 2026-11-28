@@ -1,0 +1,21 @@
+[Unit]
+Description=immich postgres database (VectorChord)
+PartOf=immich-pod.service
+
+[Container]
+ContainerName=%N
+# Pinned by digest — no AutoUpdate. See defaults/main.yml.
+Image={{ immich_postgres_image }}
+
+Pod=immich.pod
+
+Volume=immich-postgres-data.volume:/var/lib/postgresql/data
+
+Environment=POSTGRES_USER={{ immich_db_user }}
+Environment=POSTGRES_DB={{ immich_db_name }}
+Environment=POSTGRES_PASSWORD={{ immich_db_password }}
+Environment=POSTGRES_INITDB_ARGS=--data-checksums
+
+HealthCmd=pg_isready -U {{ immich_db_user }} -d {{ immich_db_name }}
+HealthInterval=10s
+HealthStartPeriod=40s
