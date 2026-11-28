@@ -1,0 +1,15 @@
+[Unit]
+Description=immich machine learning (smart search, faces, OCR)
+PartOf=immich-pod.service
+
+[Container]
+ContainerName=%N
+# Pinned to immich_version — no AutoUpdate. See defaults/main.yml.
+Image={{ immich_ml_image }}
+
+Pod=immich.pod
+
+Volume=immich-ml-cache.volume:/cache
+
+Environment=TZ={{ immich_time_zone }}
+Environment=MACHINE_LEARNING_MODEL_REVISION=v2
