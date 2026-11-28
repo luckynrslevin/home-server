@@ -276,4 +276,5 @@ This list is generated from the [open `planned-app` issues](https://github.com/l
 - [Add Mealie role](https://github.com/luckynrslevin/home-server/issues/205) (#205)
 - [Add IoT stack role (Mosquitto + InfluxDB + Grafana + Telegraf)](https://github.com/luckynrslevin/home-server/issues/206) (#206)
 - [Add Uptime Kuma role](https://github.com/luckynrslevin/home-server/issues/207) (#207)
+- [Replace Ente Photos with Immich](https://github.com/luckynrslevin/home-server/issues/299) (#299)
 <!-- planned-app-end -->
