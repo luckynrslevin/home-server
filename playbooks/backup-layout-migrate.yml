@@ -23,8 +23,8 @@
         Pre-flight (do BEFORE typing yes):
         1. NAS-side shared folder `backup-<host>` exists for every target,
            NFS-exported to that host with no_root_squash.
-        2. SSH key + sudoers entry per docs/NAS-Setup.md installed (if you
-           want the snapshot trigger).
+        2. Daily snapshot schedule for `backup-<host>` set up in
+           Snapshot Replication per docs/NAS-Setup.md.
 
         Continue?
       private: false
@@ -119,8 +119,7 @@
 
           ssh {{ inventory_hostname }} sudo tail -50 /var/log/home-server-backup.log
 
-          Expected: "=== Backup finished (0 errors) ===" plus a
-          "NAS snapshot trigger: ok" line if the snapshot user is set.
+          Expected: "=== Backup finished (0 errors) ===".
 
           Then on the NAS check the new layout exists:
             ls -la /volume1/backup-{{ inventory_hostname }}/

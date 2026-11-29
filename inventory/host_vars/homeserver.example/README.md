@@ -17,7 +17,7 @@ cp -r inventory/host_vars/homeserver.example inventory/host_vars/<yourhost>
 | `00-services.yml`       | tool              | `platform_services` + `apps` lists, `os_base_hostname`, `home_server_release` |
 | `01-linux-users.yml`    | tool              | `my_linux_users` dict — aggregated from each selected role's `meta/install.yml` `side_effects.my_linux_users` with operator overrides layered on top |
 | `10-caddy.yml`          | tool              | `caddy_domain`, `caddy_acme_*`, `caddy_reverse_proxy_services` (aggregated) |
-| `20-extras.yml`         | **operator**      | Anything the tool doesn't write itself — Pi-hole DNS records, Jellyfin NFS mounts, MA internal hosts, custom backup-snapshot SSH config, extra Caddy entries |
+| `20-extras.yml`         | **operator**      | Anything the tool doesn't write itself — Pi-hole DNS records, Jellyfin NFS mounts, MA internal hosts, extra Caddy entries |
 | `30-smtp.yml`           | tool              | SMTP relay (optional whole-file — omit to disable email) |
 | `40-pihole.yml`         | tool              | Pi-hole core (subnet, gateway, API password) |
 | `50-backup.yml`         | tool              | Backup NAS coords + schedule |
