@@ -1406,9 +1406,16 @@ info "Step 1/7: Installing prerequisites..."
 # already current so this whole block is a no-op there.
 PIPX_PYTHON_ARG=()
 if [[ "${ID:-}" =~ ^(almalinux|rocky|centos|rhel)$ ]]; then
-    sudo dnf install -y epel-release python3.11 &>/dev/null \
-        || sudo dnf install -y epel-release python3.11
-    PIPX_PYTHON_ARG=(--python python3.11)
+    if [[ "${VERSION_ID%%.*}" == 9 ]]; then
+        # EL9: system Python 3.9 caps ansible-core at 2.15 -> use python3.11
+        sudo dnf install -y epel-release python3.11 &>/dev/null \
+            || sudo dnf install -y epel-release python3.11
+        PIPX_PYTHON_ARG=(--python python3.11)
+    else
+        # EL10+: system Python 3.12 is new enough; EPEL still needed for pipx
+        sudo dnf install -y epel-release &>/dev/null \
+            || sudo dnf install -y epel-release
+    fi
 fi
 
 sudo dnf install -y podman git openssl acl python3-pyyaml python3-ruamel-yaml pipx &>/dev/null \
