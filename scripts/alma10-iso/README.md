@@ -1,0 +1,127 @@
+# Unattended install: USB stick → running home server
+
+One config file per host. From it, `build-iso.sh` builds an AlmaLinux 10 USB
+stick that installs the OS without questions and, on first boot, runs
+`homeserver.sh install -y` with the same config. No overlay repo needed.
+
+```
+homeserver-config.sh  ──►  <host>.yml  ──►  build-iso.sh  ──►  USB stick
+ (questions, secrets)      (password        (kickstart with       │
+                            manager!)        embedded config)      ▼
+                                                     install OS, power off
+                                                               │
+                                     first boot: homeserver-firstboot
+                                     → ~/home-server-private (vault-encrypted)
+                                     → homeserver.sh install -y
+```
+
+## The config file
+
+`<host>.yml` holds **everything** for the host, **secrets in plaintext**:
+OS install settings (`install_*`), release, services, DNS provider token,
+SMTP credentials and every generated service password.
+
+- **Store it in your password manager** (as attachment or secure note). It is
+  the only thing you need to rebuild the host. Never commit it.
+- Re-running `homeserver-config.sh` on an existing file offers every value as
+  default. For generated secrets you choose: keep all (default) or decide one
+  by one (keep / regenerate). Changing the DNS provider always asks for a new
+  token.
+- New roles are picked up automatically: secrets and settings come from
+  `roles/*/*/meta/install.yml`.
+
+Where the plaintext lives and when it disappears:
+
+| Copy | Removed by |
+|---|---|
+| `<host>.yml` on your desktop | you — after saving it in the password manager |
+| `alma10-<host>-auto.iso` | `build-iso.sh -w` deletes it after writing the stick (`--keep-iso` to keep) |
+| `ks.cfg` on the USB stick | the installer overwrites it at the end of the install (on failure: `build-iso.sh --wipe /dev/sdX`) |
+| `~/.config/homeserver/config.yml`, kickstart copies in `/root` and installer logs on the server | `homeserver-firstboot` after a successful install |
+
+After the first boot the secrets live only vault-encrypted in
+`~/home-server-private/inventory/host_vars/<host>/` (vault password in
+`~/home-server-private/vault.pw`).
+
+## Prerequisites (Linux desktop, e.g. Mint/Ubuntu)
+
+```bash
+sudo apt install git xorriso isomd5sum mtools python3-yaml openssl
+git clone https://github.com/luckynrslevin/home-server.git
+cd home-server/scripts/alma10-iso
+```
+
+AlmaLinux 10 minimal ISO from <https://almalinux.org/get-almalinux/>. Machines
+without AVX2 (e.g. Dell OptiPlex 3000 Thin Client, Celeron N5105 / Pentium
+N6005) need the **x86_64_v2** build:
+`AlmaLinux-10.x-x86_64_v2-minimal.iso`. Compare its SHA-256 with the
+`CHECKSUM` file of the mirror.
+
+Before the first install, set up the DNS provider
+([docs/Setup-Guide/01-DNS-provider.md](../../docs/Setup-Guide/01-DNS-provider.md))
+and an SMTP relay ([docs/SMTP-Setup.md](../../docs/SMTP-Setup.md)).
+
+## 1. Create the config
+
+```bash
+./homeserver-config.sh ~/homeserver.yml
+```
+
+Questions, in order: host and OS install (hostname, optional DMI model guard,
+target disk, admin user + console password, SSH public key, locale, network),
+release and services, DNS provider/domain/token, LAN subnet + gateway, SMTP,
+then per-service settings. Secrets are generated.
+
+`install_model` is a safety guard: the installer aborts **before touching any
+disk** unless the DMI product name contains this string (e.g.
+`OptiPlex 3000`). `-` disables the check. `install_disk: auto` picks the first
+internal disk (NVMe, then eMMC, then SATA; USB/removable never) and **erases
+it**.
+
+## 2. Build the stick
+
+```bash
+./build-iso.sh ~/homeserver.yml ~/Downloads/AlmaLinux-10.1-x86_64_v2-minimal.iso -w /dev/sdX
+```
+
+`-w` asks you to type the device name to confirm, writes the stick, checks its
+label and deletes the ISO. Without `-w` the ISO stays and you write it yourself
+(then `shred -u` it).
+
+`./build-iso.sh --ks-only ~/homeserver.yml -o ks.cfg` renders only the
+kickstart, e.g. to review it.
+
+## 3. Install
+
+1. Boot the server from the stick (OptiPlex: F12 boot menu). The default entry
+   starts after 5 s; everything else is unattended, including `dnf upgrade`.
+2. The installer wipes the config from the stick and **powers off**.
+3. Remove the stick, power on. The first boot runs
+   `homeserver-firstboot.service` (takes a while: images, playbooks,
+   certificates). Follow it via SSH:
+
+   ```bash
+   ssh <admin-user>@<host>
+   journalctl -fu homeserver-firstboot     # or ~/homeserver-firstboot.log
+   ```
+
+4. On success the service marks itself done
+   (`/var/lib/homeserver/firstboot.done`) and never runs again.
+
+If it fails, fix the cause (e.g. a wrong token: edit
+`~/home-server-private/inventory/host_vars/<host>/00-config.yml`) and run
+`sudo systemctl restart homeserver-firstboot`. The plaintext config stays on
+the server until the install succeeds.
+
+Then wipe the stick on your desktop: `./build-iso.sh --wipe /dev/sdX` (only
+needed if the installer reported that it could not wipe it; harmless otherwise).
+
+## Notes
+
+- The local `~/home-server-private` is a plain git repo without remote. Add one
+  if you want (`git remote add origin …`) — or don't: the config file in your
+  password manager is enough to rebuild.
+- Keep using `homeserver.sh add/remove/config` on the server for later changes,
+  and update the config file with `homeserver-config.sh` so a rebuild matches.
+- Routers with DNS-rebind protection (OpenWrt, Fritz!Box) must allow the
+  server's domain, see the DNS-provider guide.

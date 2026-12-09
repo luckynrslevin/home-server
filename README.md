@@ -233,6 +233,10 @@ Prefer one long page over a wizard? See
 **[Quickstart](docs/Quickstart.md)** — same path, denser
 single-page format.
 
+Rebuilding a dedicated box from scratch? **[Unattended install](scripts/alma10-iso/README.md)**
+— one config file (kept in your password manager) → AlmaLinux 10 USB stick →
+OS install + `homeserver.sh install` without a single question.
+
 ---
 
 ## Services

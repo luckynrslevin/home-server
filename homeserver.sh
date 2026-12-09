@@ -2006,14 +2006,15 @@ ok "SMTP relay configured."
 echo
 echo -e "${BOLD}--- Service Selection ---${NC}"
 echo
-echo "Caddy + Nextcloud are always deployed (front-door reverse proxy"
-echo "+ household OIDC identity provider). For the rest, defaults"
-echo "follow the recommended baseline; previous \`deploy_services\`"
-echo "from inventory takes priority."
+echo "Caddy is always deployed (front-door reverse proxy). Nextcloud is"
+echo "recommended (household OIDC identity provider) but optional. Defaults"
+echo "follow the recommended baseline; previous \`platform_services\` /"
+echo "\`apps\` from inventory take priority."
 echo
 
 declare -A SERVICES=(
     [dashboard]="Status dashboard showing all services"
+    [nextcloud]="Nextcloud (files, calendar, contacts; OIDC identity provider for SSO)"
     [backup]="Nightly backup to a NAS via NFS (needs LAN-reachable NAS)"
     [pihole]="Pi-hole DNS ad-blocker"
     [entephoto]="Ente Photos (self-hosted photo storage)"
@@ -2024,11 +2025,14 @@ declare -A SERVICES=(
     [music-assistant]="Music Assistant music server (optional local Squeezelite player on hosts with a USB DAC)"
 )
 
-SELECTED_SERVICES=(caddy nextcloud)
+SELECTED_SERVICES=(caddy)
 
-SERVICE_ORDER=(dashboard backup pihole entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
+# nextcloud used to be force-selected; an inventory (or config file,
+# see scripts/alma10-iso/) without it now stays without it (#307).
+SERVICE_ORDER=(dashboard backup pihole nextcloud entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
 declare -A SERVICE_DEFAULT_YES=(
     [dashboard]=1
+    [nextcloud]=1
     [backup]=1
     [pihole]=1
     [entephoto]=1
