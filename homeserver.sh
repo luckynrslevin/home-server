@@ -1887,7 +1887,16 @@ fi
 
 ACME_TOKEN=""
 if [[ " $ACME_SINGLE_TOKEN_PROVIDERS " == *" $ACME_PROVIDER "* ]]; then
-    prompt_default_hidden caddy_acme_token "$ACME_PROVIDER API token (input hidden)"
+    # A token from the inventory belongs to the inventory's provider —
+    # never offer it as default after switching providers.
+    _inv_provider="$(inv_get caddy_acme_provider)"
+    if [[ -n "$_inv_provider" && "$_inv_provider" != "$ACME_PROVIDER" && "$YES_FLAG" != "true" ]]; then
+        ask "$ACME_PROVIDER API token (input hidden; provider changed from $_inv_provider, old token not reused):"
+        read -rs caddy_acme_token
+        echo
+    else
+        prompt_default_hidden caddy_acme_token "$ACME_PROVIDER API token (input hidden)"
+    fi
     ACME_TOKEN="$caddy_acme_token"
     if [[ -z "$ACME_TOKEN" ]]; then
         err "$ACME_PROVIDER API token is required."
