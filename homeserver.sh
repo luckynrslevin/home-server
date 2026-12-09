@@ -469,8 +469,12 @@ ensure_overlay_symlink_intact() {
     local overlay="$HOME/home-server-private/inventory/host_vars/$target"
     # No overlay present → operator is running without one; nothing to guard.
     [[ -d "$overlay" ]] || return 0
-    # Symlink resolves into the overlay → all good.
-    if [[ -L "$hv" ]] && [[ "$(readlink -f "$hv" 2>/dev/null)" == "$(readlink -f "$overlay")" ]]; then
+    # Resolves into the overlay → all good. Either inventory/host_vars/<host>
+    # itself is the symlink, or (current install layout) the whole
+    # inventory/host_vars dir is — then <host> is a plain dir *inside* the
+    # overlay and must not be treated as broken (the old -L check did, and
+    # its "rm -rf" fix would have deleted the overlay's host dir).
+    if [[ -e "$hv" ]] && [[ "$(readlink -f "$hv" 2>/dev/null)" == "$(readlink -f "$overlay")" ]]; then
         return 0
     fi
     err "Overlay symlink missing or broken:"
@@ -481,7 +485,8 @@ ensure_overlay_symlink_intact() {
     err "Without this, any inventory change you make here would NOT reach"
     err "the overlay repo and would be silently lost on the next pull."
     err
-    err "Fix with:"
+    err "Check first that nothing in $hv is missing from the overlay"
+    err "(diff -r '$hv' '$overlay'), then fix with:"
     err "  rm -rf '$hv'"
     err "  ln -sfn '$overlay' '$hv'"
     exit 1
