@@ -1,7 +1,7 @@
 name: Build custom Caddy image
 
 # Builds and publishes ghcr.io/luckynrslevin/caddy-acme — the Caddy
-# image bundled with deSEC + Cloudflare + Hetzner DNS-01 plugins.
+# image bundled with a curated set of DNS-01 plugins (see Dockerfile).
 # See caddy-image/README.md for the rationale.
 #
 # Two parallel native-arch jobs (amd64 + arm64) → merge digests into
