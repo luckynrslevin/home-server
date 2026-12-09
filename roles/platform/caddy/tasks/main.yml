@@ -110,6 +110,19 @@
   register: _caddy_acme_secret_create
   no_log: true
 
+# A unit that crash-looped earlier (e.g. image without the provider
+# module) sits in "start request repeated too quickly" and ignores the
+# restart below until reset.
+- name: Reset failed state of caddy.service
+  become: true
+  ansible.builtin.command:
+    cmd: >
+      sudo -u webproxy XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.webproxy.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.webproxy.uid }}/bus
+      systemctl --user reset-failed caddy.service
+  changed_when: false
+  failed_when: false
+
 - name: Save current role path
   ansible.builtin.set_fact:
     caddy_role_path: "{{ role_path }}"
@@ -149,6 +162,30 @@
       systemctl --user restart caddy.service
   when: _caddy_acme_secret_create is changed
   changed_when: true
+
+- name: Check that Caddy is running
+  become: true
+  ansible.builtin.command:
+    cmd: >
+      sudo -u webproxy XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.webproxy.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.webproxy.uid }}/bus
+      systemctl --user is-active caddy.service
+  register: _caddy_active
+  retries: 6
+  delay: 5
+  until: _caddy_active.stdout == 'active'
+  changed_when: false
+  failed_when: false
+
+- name: Fail with a hint when Caddy is not running
+  ansible.builtin.fail:
+    msg: >-
+      caddy.service is '{{ _caddy_active.stdout }}'. Most common cause: the image
+      lacks the DNS module for '{{ caddy_acme_provider }}'. Check with:
+      podman run --rm {{ caddy_image }} caddy list-modules | grep dns.providers.{{ caddy_acme_provider }}
+      — and as webproxy: podman run --rm -v caddy-etc:/etc/caddy {{ caddy_image }}
+      caddy validate --config /etc/caddy/Caddyfile (shows the parse error).
+  when: _caddy_active.stdout != 'active'
 
 - name: Reload Caddy configuration # noqa: no-changed-when
   become: true
