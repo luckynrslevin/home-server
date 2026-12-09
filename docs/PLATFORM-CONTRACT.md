@@ -18,7 +18,7 @@ Apps may rely on the following — nothing else.
 
 ### 1. Caddy reverse proxy (`roles/platform/caddy`)
 
-Caddy fronts every web UI on `https://<svc>.<caddy_domain>` using the project's private CA. Apps emit a route snippet via the established Caddy pattern; per-service HTTP ports stay unpublished on the LAN.
+Caddy fronts every web UI on `https://<svc>.<caddy_domain>` with Let's Encrypt certificates issued via DNS-01 (provider-neutral, see roles/platform/caddy/README.md). Apps emit a route snippet via the established Caddy pattern; per-service HTTP ports stay unpublished on the LAN.
 
 Caddy is **mandatory** — `playbooks/site.yml` asserts it.
 

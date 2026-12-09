@@ -5,15 +5,17 @@ project: every per-service web UI is fronted at
 `https://<subdomain>.<caddy_domain>` with real Let's Encrypt
 certificates issued via the DNS-01 ACME challenge, and direct
 per-service HTTP ports are not exposed in the firewall.
-`caddy_domain`, `caddy_acme_provider`, and `caddy_acme_token` must
-be set in host_vars; the role asserts this at the top of the play.
+`caddy_domain`, `caddy_acme_provider` and the provider credentials
+(`caddy_acme_token` or `caddy_acme_credentials`) must be set in
+host_vars; the role asserts this at the top of the play.
 
 ## Container image
 
 `ghcr.io/luckynrslevin/caddy-acme:latest` — Caddy + bundled DNS-01
-plugins (deSEC, Cloudflare, Hetzner DNS) compiled in via xcaddy.
+plugins (see the provider table below) compiled in via xcaddy.
 See [`../../caddy-image/`](../../caddy-image/) for the Dockerfile +
-GitHub Actions workflow that publishes this tag.
+GitHub Actions workflow that publishes this tag, and for how to test
+a branch build (`caddy_image: …:test-<branch>`).
 
 ## Service user
 
@@ -23,15 +25,21 @@ GitHub Actions workflow that publishes this tag.
 
 | Variable                        | Default | Purpose |
 |---------------------------------|---------|---------|
-| `caddy_image`                   | `ghcr.io/luckynrslevin/caddy-acme:latest` | Caddy build with deSEC + Cloudflare + Hetzner DNS-01 plugins. |
+| `caddy_image`                   | `ghcr.io/luckynrslevin/caddy-acme:latest` | Caddy build with the bundled DNS-01 plugins. |
 | `caddy_listen_port`             | `9080`  | Internal HTTP port. Firewall forwards `80 → caddy_listen_port`. |
 | `caddy_listen_port_https`       | `9443`  | Internal HTTPS port. Firewall forwards `443 → caddy_listen_port_https`. |
-| `caddy_domain`                  | `""`    | **Required.** Server domain (e.g. `myhome.dedyn.io`). |
+| `caddy_domain`                  | `""`    | **Required.** Server domain (e.g. `myhome.dedyn.io`, `home.example.com`). |
 | `caddy_reverse_proxy_services`  | `[]`    | List of `{subdomain, port, proto?}` dicts — one per proxied service. |
-| `caddy_acme_provider`           | `""`    | **Required.** DNS provider for the ACME DNS-01 challenge: `desec`, `cloudflare`, or `hetzner`. |
-| `caddy_acme_subdomain`          | `""`    | For `desec`: the dedyn.io subdomain (without `.dedyn.io`). |
-| `caddy_acme_zone`               | `""`    | For `cloudflare` / `hetzner`: the apex zone (e.g. `example.com`). |
-| `caddy_acme_token`              | `""`    | **Required.** DNS-provider API token. Vault-encrypt this in host_vars. |
+| `caddy_acme_provider`           | `""`    | **Required.** DNS provider for the ACME DNS-01 challenge — a key of `caddy_acme_providers` (table below). |
+| `caddy_acme_token`              | `""`    | API token for single-credential providers. Vault-encrypt. |
+| `caddy_acme_credentials`        | `{}`    | Several credentials (or a non-default key name), keys as in the module docs, values vault-encrypted. Wins over `caddy_acme_token`. |
+| `caddy_acme_subdomain`          | `""`    | For `desec`: the dedyn.io subdomain (without `.dedyn.io`). Used by `homeserver.sh`. |
+| `caddy_acme_zone`               | `""`    | Informational only (BYO apex zone). |
+| `caddy_acme_ca`                 | `""`    | ACME directory; set to the LE staging URL on test hosts. |
+| `caddy_acme_propagation_delay`  | `2m`    | Wait before the CA validates the TXT record. |
+| `caddy_acme_propagation_timeout`| `""`    | `-1` disables Caddy's own nameserver check — needed when the host can't reach outside DNS on port 53. |
+| `caddy_acme_resolvers`          | `[]`    | Optional resolvers for Caddy's propagation check. |
+| `caddy_run_verification`        | `true`  | TLS smoke test for every site name at the end of the role (tag `verify`). |
 
 ## TLS issuer
 
@@ -40,13 +48,29 @@ challenge** against your DNS provider. No port-forwarding from the
 public internet, no per-device CA install, no browser warnings —
 every client trusts LE roots out of the box.
 
-Three providers are supported (all bundled in the image):
+Supported providers (all bundled in the image; `caddy_acme_providers`
+in `defaults/main.yml` is the source of truth):
 
-| Provider | Set in inventory | Use when |
+| `caddy_acme_provider` | Credentials | Notes |
 |---|---|---|
-| **`desec`** | `caddy_acme_provider: desec` + `caddy_acme_subdomain: <sub>` | Default platform path. Free `*.dedyn.io` subdomain at deSEC. |
-| **`cloudflare`** | `caddy_acme_provider: cloudflare` + `caddy_acme_zone: <zone>` | You own a domain hosted at Cloudflare DNS. |
-| **`hetzner`** | `caddy_acme_provider: hetzner` + `caddy_acme_zone: <zone>` | You own a domain hosted at Hetzner DNS. |
+| `desec` | `caddy_acme_token` (key `token`) | Free `*.dedyn.io`. deSEC has suspended new registrations — existing users only. |
+| `dode` | `caddy_acme_token` (key `api_token`) | do.de / Domain Offensive "Let's Encrypt API-Token". API manages only `_acme-challenge` TXT. |
+| `cloudflare` | `caddy_acme_token` (key `api_token`) | Zone-scoped API token with DNS edit permission. |
+| `hetzner` | `caddy_acme_token` (key `api_token`) | Hetzner DNS API token. |
+| `duckdns` | `caddy_acme_token` (key `api_token`) | Free `*.duckdns.org`; one TXT at a time. |
+| `ionos`, `inwx`, `netcup`, `porkbun` | `caddy_acme_credentials` | Several values — keys as in the respective `caddy-dns/<name>` module docs. |
+
+Setup per provider (token, A records): [docs/Setup-Guide/01-DNS-provider.md](../../docs/Setup-Guide/01-DNS-provider.md).
+
+**Credentials never land in files.** Each value becomes a Podman
+secret `caddy_acme_<key>` of the `webproxy` user, the quadlet maps it
+to `CADDY_ACME_<KEY>`, and the Caddyfile reads `{$CADDY_ACME_<KEY>}`.
+Caddy is restarted automatically when a value changes.
+
+**Records.** Caddy only manages the `_acme-challenge` TXT records.
+`<caddy_domain>` and `*.<caddy_domain>` must point to the server's LAN
+IP at the provider (set once by hand; `homeserver.sh` shows them,
+writes them for deSEC, and checks them via DNS-over-HTTPS).
 
 Caddy issues **one cert per site name** — the apex (`<caddy_domain>`)
 plus one cert for every entry in `caddy_reverse_proxy_services`. Each
@@ -76,14 +100,28 @@ caddy_acme_token: !vault |
   ...
 ```
 
-### Example: BYO Cloudflare
+### Example: BYO domain at do.de, test host behind a DNS firewall
 
 ```yaml
-caddy_domain: "homeserver.example.com"
-caddy_acme_provider: "cloudflare"
-caddy_acme_zone: "example.com"
+caddy_domain: "test.example.de"
+caddy_acme_provider: "dode"
 caddy_acme_token: !vault |
   ...
+caddy_acme_ca: "https://acme-staging-v02.api.letsencrypt.org/directory"
+caddy_acme_propagation_timeout: "-1"
+```
+
+### Example: provider with several credentials (netcup)
+
+```yaml
+caddy_domain: "home.example.com"
+caddy_acme_provider: "netcup"
+caddy_acme_credentials:
+  customer_number: "12345"
+  api_key: !vault |
+    ...
+  api_password: !vault |
+    ...
 ```
 
 ### Reverse proxy configuration example
@@ -101,9 +139,9 @@ This creates `https://pihole.<caddy_domain>/`, `https://syncthing.<caddy_domain>
 ### DNS records
 
 LAN clients need to resolve `*.<caddy_domain>` to the homeserver's
-LAN IP. The pihole role's wildcard local-DNS fragment handles this
-automatically when `caddy_acme_subdomain` (deSEC) or
-`caddy_acme_zone` (BYO) is set — see
+LAN IP. Public A records at the provider do this everywhere; in
+addition the pihole role's wildcard local-DNS fragment answers
+`<caddy_domain>` and `*.<caddy_domain>` locally — see
 [roles/pihole/README.md](../pihole/README.md#wildcard-local-dns-for-the-caddy-acme-domain).
 
 For roaming Tailscale clients, see
@@ -113,7 +151,8 @@ For roaming Tailscale clients, see
 
 | Variable | Purpose |
 |---|---|
-| `caddy_acme_token` | API token for the chosen DNS provider. Vault-encrypt. |
+| `caddy_acme_token` | API token for single-credential providers. Vault-encrypt. |
+| `caddy_acme_credentials` | Several provider credentials. Vault-encrypt each value. |
 
 Generate and vault:
 
@@ -149,18 +188,22 @@ ansible-playbook playbooks/caddy.yml --limit homeserver
 ```
 
 The role:
-1. Asserts `caddy_acme_provider` + `caddy_acme_token` are set.
-2. Creates `/var/www/dashboard` with SELinux label `container_file_t`.
-3. Stages the templated `Caddyfile` into `caddy-etc`.
-4. Opens firewall ports 80 + 443.
-5. Runs `caddy reload` at the end so config changes apply without a
-   container restart.
+1. Asserts the provider is supported and its credentials are set.
+2. Stores the credentials as Podman secrets (`caddy_acme_<key>`).
+3. Creates `/var/www/dashboard` with SELinux label `container_file_t`.
+4. Stages the templated `Caddyfile` into `caddy-etc`.
+5. Opens firewall ports 80 + 443.
+6. Restarts Caddy if a credential changed, otherwise runs
+   `caddy reload` so config changes apply without a restart.
+7. Verifies (tag `verify`) that every site name serves a certificate
+   on this host — retried for up to ~6 min on first issuance.
 
 On first deploy Caddy contacts Let's Encrypt once per site name
 (apex + each reverse-proxied subdomain), writes a temporary TXT
 record at `_acme-challenge.<name>` per challenge, waits for DNS
-propagation (2 min, to give recursive resolvers time to clear any
-negative cache), then issues the cert. HTTPS for every site is live
+propagation (`caddy_acme_propagation_delay`, default 2 min, to give
+recursive resolvers time to clear any negative cache), then issues
+the cert. HTTPS for every site is live
 within a few minutes after the play finishes; subdomains may go
 live one-by-one as their orders complete.
 
