@@ -47,8 +47,16 @@ Don't add AAAA records for these names unless the server has a
 stable IPv6 address you want to use.
 
 A private IP in public DNS is fine — it is only reachable from your
-LAN / VPN. Some routers (e.g. Fritz!Box) block such answers
-("DNS rebind protection"); add your domain as an exception there.
+LAN / VPN. Many routers block such answers ("DNS rebind protection"),
+also when they only forward to Pi-hole. Add your domain as an
+exception there:
+
+- Fritz!Box: Heimnetz → Netzwerk → Netzwerkeinstellungen → DNS-Rebind-Schutz → Hostnamen-Ausnahmen
+- OpenWrt: Network → DHCP and DNS → Filter → Domain whitelist, or
+  `uci add_list dhcp.@dnsmasq[0].rebind_domain='example.com' && uci commit dhcp && /etc/init.d/dnsmasq restart`
+
+Symptom: `dig +short <name> @<pihole-ip>` returns the LAN IP, but
+`dig +short <name>` (via the router) returns nothing.
 
 **deSEC:** skip this step — `homeserver.sh` writes both records via
 the deSEC API.
