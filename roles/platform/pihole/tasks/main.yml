@@ -61,10 +61,11 @@
     podman_quadlet_file_names: >-
       {{ ['pihole.container.j2', 'pihole-etc.volume', 'pihole-dnsmasq.volume']
          + (['unbound.container.j2'] if pihole_enable_unbound | bool else []) }}
-    # When the caddy role is using DNS-01 against a public domain
-    # (deSEC subdomain or BYO zone), stage a wildcard dnsmasq fragment
-    # so LAN clients resolve <anything>.<caddy_acme_subdomain>.dedyn.io
-    # (or .<caddy_acme_zone>) to this host's LAN IP. Wildcard A
+    # Caddy serves every web UI below caddy_domain (deSEC
+    # <sub>.dedyn.io or a name in a BYO zone), so stage a wildcard
+    # dnsmasq fragment: LAN clients resolve caddy_domain and
+    # *.caddy_domain to this host's LAN IP even before (or without)
+    # the public A records. Wildcard A
     # records need the dnsmasq `address=` syntax, which Pi-hole's
     # `dns.hosts` API doesn't support — hence dropping a config
     # fragment into the pihole-dnsmasq volume.
@@ -72,8 +73,7 @@
       {{
         ([{'name': 'pihole-dnsmasq',
            'files': [{'src': '30-caddy-wildcard.conf.j2', 'mode': '0644'}]}]
-         if (caddy_acme_subdomain | length > 0)
-            or (caddy_acme_zone | length > 0)
+         if (caddy_domain | default('') | length > 0)
          else [])
       }}
     # Pi-hole admin UI is reverse-proxied by Caddy at https://pihole.<caddy_domain>

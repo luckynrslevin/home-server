@@ -1,5 +1,7 @@
 # Step 1 — Set up your deSEC account
 
+> **Note (2026-12):** deSEC has suspended new `*.dedyn.io` registrations until further notice. This page is for existing deSEC users. New installs: pick another provider in [01-DNS-provider.md](01-DNS-provider.md).
+
 > **Setup Guide** · Step 1 of 6 · ▰▱▱▱▱▱ 17% · ~0 min spent · ~55 min to go
 > **Step 1: deSEC account** · [Step 2: SMTP account →](02-smtp-account.md)
 

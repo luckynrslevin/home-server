@@ -17,7 +17,7 @@ Paperless, Ente Photos, Jellyfin, Music Assistant.
 
 | # | Step | Time | What you'll have at the end |
 |---|---|---|---|
-| 1 | [deSEC account](01-deSEC-account.md) | ~5 min | A free `*.dedyn.io` subdomain + an API token in your clipboard. |
+| 1 | [DNS provider](01-DNS-provider.md) | ~5 min | A domain at a supported DNS provider, two A records, and an API token in your clipboard. ([deSEC walkthrough](01-deSEC-account.md) for existing deSEC users) |
 | 2 | [SMTP account](02-smtp-account.md) | ~5 min | A mail provider + app-specific password for the homeserver to send notifications. |
 | 3 | [Install the OS](03-install-os.md) | ~20–60 min | AlmaLinux 9 booted on your hardware or VPS, SSH-reachable. |
 | 4 | [SSH & sudo](04-ssh-and-sudo.md) | ~3 min | A working SSH session as a non-root user with passwordless sudo. |
@@ -41,4 +41,4 @@ Before you start, make sure you have:
 
 ## Start
 
-➡️ **[Step 1: Set up your deSEC account](01-deSEC-account.md)**
+➡️ **[Step 1: Set up your DNS provider](01-DNS-provider.md)**

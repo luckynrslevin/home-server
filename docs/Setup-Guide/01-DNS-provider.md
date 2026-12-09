@@ -1,0 +1,112 @@
+# Step 1: DNS provider — domain, A records, API token
+
+Every web UI of the home server lives at `https://<service>.<domain>`
+with a real Let's Encrypt certificate. Caddy obtains the certificates
+via the **DNS-01 challenge**: it creates a temporary TXT record
+`_acme-challenge.<name>` through your DNS provider's API, Let's Encrypt
+checks it from the internet, done. No port forwarding, no per-device
+CA install.
+
+You do three things once, at your provider. `homeserver.sh` asks for
+the result and checks it.
+
+## 1. Pick a provider and a domain
+
+Supported (bundled in the Caddy image):
+
+| Provider | `caddy_acme_provider` | Credentials |
+|---|---|---|
+| do.de / Domain Offensive | `dode` | one token |
+| Cloudflare | `cloudflare` | one token |
+| Hetzner DNS | `hetzner` | one token |
+| Duck DNS (free `*.duckdns.org`) | `duckdns` | one token |
+| deSEC (free `*.dedyn.io`) — **existing users only**, new registrations suspended | `desec` | one token, see [01-deSEC-account.md](01-deSEC-account.md) |
+| IONOS, INWX, netcup, Porkbun | `ionos`, `inwx`, `netcup`, `porkbun` | several values → `caddy_acme_credentials` (below) |
+
+The **DNS zone must be hosted at that provider** (its nameservers),
+not only the domain registration.
+
+Choose the server's domain. It can be the zone itself (`example.com`)
+or a name below it (`home.example.com`, `test.example.com` for a test
+host). All services become `<service>.<domain>`.
+
+## 2. Create two A records
+
+Both point to the server's **LAN IP** (a DHCP reservation on your
+router, see README "Network prerequisites"):
+
+| Name (relative to the zone) | Type | Value |
+|---|---|---|
+| `home` (the domain itself) | A | `192.168.x.y` |
+| `*.home` | A | `192.168.x.y` |
+
+(For `home.example.com` in zone `example.com`. If the domain *is* the
+zone, the first name is `@`/empty and the second is `*`.)
+
+Don't add AAAA records for these names unless the server has a
+stable IPv6 address you want to use.
+
+A private IP in public DNS is fine — it is only reachable from your
+LAN / VPN. Some routers (e.g. Fritz!Box) block such answers
+("DNS rebind protection"); add your domain as an exception there.
+
+**deSEC:** skip this step — `homeserver.sh` writes both records via
+the deSEC API.
+
+## 3. Create the API token
+
+| Provider | Where |
+|---|---|
+| do.de | Domains → Einstellungen → "Let's Encrypt API-Token" (click the refresh icon to generate). Can only manage `_acme-challenge` TXT records — exactly what's needed. Regenerating invalidates the old token. |
+| Cloudflare | My Profile → API Tokens → "Edit zone DNS" template, limited to your zone. |
+| Hetzner DNS | DNS Console → API tokens. |
+| Duck DNS | Token shown on the duckdns.org start page after login. |
+| deSEC | Token Management (see [01-deSEC-account.md](01-deSEC-account.md)). |
+
+Keep the token in your password manager; `homeserver.sh` stores it
+vault-encrypted.
+
+### Providers with several credentials
+
+Put them vault-encrypted into
+`inventory/host_vars/<host>/20-extras.yml` **before** running
+`homeserver.sh`, with keys exactly as documented by the module
+(`github.com/caddy-dns/<provider>`), e.g. netcup:
+
+```yaml
+caddy_acme_credentials:
+  customer_number: "12345"
+  api_key: !vault |
+    ...
+  api_password: !vault |
+    ...
+```
+
+```bash
+ansible-vault encrypt_string --encrypt-vault-id default --stdin-name api_key
+```
+
+## 4. Check before installing (optional)
+
+DNS-over-HTTPS works even where outbound DNS (port 53) is blocked:
+
+```bash
+curl -s 'https://dns.google/resolve?name=home.example.com&type=A'
+curl -s 'https://dns.google/resolve?name=anything.home.example.com&type=A'
+```
+
+Both must return your server's LAN IP. `homeserver.sh` runs the same
+check (Step 6.5) and waits until it passes.
+
+## Test hosts
+
+- Answer "y" to the **Let's Encrypt staging** question in
+  `homeserver.sh` (sets `caddy_acme_ca`): no rate limits, but
+  browsers warn. Switch back with `homeserver.sh config caddy --editor`
+  (remove `caddy_acme_ca`) and redeploy `playbooks/caddy.yml`.
+- If the network only lets Pi-hole query outside DNS servers,
+  `homeserver.sh` detects it and sets
+  `caddy_acme_propagation_timeout: "-1"` (Caddy then skips its own
+  nameserver check; Let's Encrypt validates from outside anyway).
+
+➡️ **[Step 2: SMTP account](02-smtp-account.md)**

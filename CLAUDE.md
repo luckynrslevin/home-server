@@ -62,7 +62,7 @@ A new role is an **app by default**. Promote to platform only when ≥2 apps dep
 
 ### site.yml is the contract
 
-`playbooks/site.yml` is the only playbook that should grow when a new service is added. Each host declares a `deploy_services` list in its `host_vars`, and every optional role in `site.yml` is gated by `"<name>" in (deploy_services | default([]))`. **Caddy is mandatory and asserted** in pre_tasks — every web UI in the project is reverse-proxied through it on `https://*.<caddy_domain>` with a private CA. Per-service HTTP ports are not exposed on the LAN. `caddy_domain` is also asserted.
+`playbooks/site.yml` is the only playbook that should grow when a new service is added. Each host declares a `deploy_services` list in its `host_vars`, and every optional role in `site.yml` is gated by `"<name>" in (deploy_services | default([]))`. **Caddy is mandatory and asserted** in pre_tasks — every web UI in the project is reverse-proxied through it on `https://*.<caddy_domain>` with real Let's Encrypt certificates (DNS-01 against the provider in `caddy_acme_provider`). Per-service HTTP ports are not exposed on the LAN. `caddy_domain` is also asserted.
 
 Single-service playbooks (`playbooks/pihole.yml` etc.) exist for fast iteration but `site.yml` is the source of truth.
 

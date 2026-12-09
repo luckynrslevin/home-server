@@ -1,6 +1,8 @@
-# Container image — custom Caddy build with deSEC + Cloudflare +
-# Hetzner DNS-01 plugins compiled in. See ../caddy-image/ for the
+# Container image — custom Caddy build with the DNS-01 plugins listed
+# in caddy_acme_providers compiled in. See ../caddy-image/ for the
 # Dockerfile + GitHub Actions workflow that publishes this tag.
+# Test a branch build on a test host with
+#   caddy_image: "ghcr.io/luckynrslevin/caddy-acme:test-<branch>"
 caddy_image: "ghcr.io/luckynrslevin/caddy-acme:latest"
 
 # Caddy listen ports. With os-base lowering
@@ -29,34 +31,68 @@ caddy_domain: ""
 caddy_reverse_proxy_services: []
 
 # ACME provider for issuing real Let's Encrypt certificates via the
-# DNS-01 challenge. Required — the role asserts it. One of:
+# DNS-01 challenge. Required — the role asserts it. Must be a key of
+# caddy_acme_providers below (= a dns.providers.<name> module bundled
+# in caddy_image).
 #
-#   "desec"      — Free *.dedyn.io subdomain at deSEC (recommended).
-#   "cloudflare" — BYO domain hosted at Cloudflare DNS.
-#   "hetzner"    — BYO domain hosted at Hetzner DNS.
-#
-# All three plugins are bundled in the custom Caddy image
-# (ghcr.io/luckynrslevin/caddy-acme); switching is just an inventory
-# change.
+# Records: Caddy only creates/removes the _acme-challenge TXT records.
+# The A records <caddy_domain> and *.<caddy_domain> → server LAN IP
+# are set once by hand at the DNS provider (homeserver.sh shows the
+# exact records and, for deSEC only, writes them via the deSEC API).
 caddy_acme_provider: ""
 
+# Supported providers → name of the module's credential key used when
+# only caddy_acme_token is set. `null` = the module needs more than
+# one value; set caddy_acme_credentials instead.
+caddy_acme_providers:
+  desec: token          # free *.dedyn.io (deSEC: new registrations suspended)
+  cloudflare: api_token
+  hetzner: api_token
+  dode: api_token       # do.de / Domain Offensive "Let's Encrypt API-Token"
+  duckdns: api_token
+  ionos: null
+  inwx: null
+  netcup: null
+  porkbun: null
+
 # For provider == "desec": the dedyn.io subdomain (without the
-# .dedyn.io suffix). Caddy issues one cert per name —
-# <caddy_acme_subdomain>.dedyn.io for the apex plus
-# <subdomain>.<caddy_acme_subdomain>.dedyn.io for each
-# caddy_reverse_proxy_services entry.
+# .dedyn.io suffix). caddy_domain is <caddy_acme_subdomain>.dedyn.io.
+# Used by homeserver.sh only (deSEC A-record API call).
 caddy_acme_subdomain: ""
 
-# For provider == "cloudflare" / "hetzner": the BYO apex zone
-# (e.g. "example.com"). Caddy issues one cert per name —
-# <caddy_acme_zone> for the apex plus <subdomain>.<caddy_acme_zone>
-# for each caddy_reverse_proxy_services entry.
+# Informational: apex zone at a BYO-domain provider (e.g. "example.com").
+# Not used by the role; caddy_domain may be the zone itself or any
+# name below it (e.g. "home.example.com").
 caddy_acme_zone: ""
 
-# API token for the chosen DNS provider. Vault-encrypt this in
-# host_vars. Scope to the single zone / single record type when the
-# provider supports it.
+# API token for single-credential providers. Vault-encrypt this in
+# host_vars. Scope to the single zone / record type when the provider
+# supports it. Ignored when caddy_acme_credentials is set.
 caddy_acme_token: ""
+
+# Credentials for providers that need several values, or to override
+# the key name. Keys exactly as in the module's Caddyfile docs, values
+# vault-encrypted, e.g. for netcup:
+#   caddy_acme_credentials:
+#     customer_number: "12345"
+#     api_key: !vault | ...
+#     api_password: !vault | ...
+# Each value is stored as a Podman secret of the webproxy user and
+# reaches Caddy as an environment variable — never written to the
+# Caddyfile or the quadlet unit.
+caddy_acme_credentials: {}
+
+# DNS-01 propagation handling.
+#   delay   — wait before asking the CA to validate.
+#   timeout — how long Caddy itself polls the authoritative
+#             nameservers for the TXT record. "-1" disables that
+#             check (required when the host can't reach outside DNS
+#             servers on port 53, e.g. "only Pi-hole may query
+#             upstream" firewall rules). Empty = Caddy default.
+#   resolvers — optional DNS resolvers Caddy uses for that check.
+caddy_acme_propagation_delay: "2m"
+caddy_acme_propagation_timeout: ""
+caddy_acme_resolvers: []
 
 # ACME directory URL. Default = empty → Caddy uses Let's Encrypt
 # production. Set to the staging URL on test boxes to dodge LE's
@@ -68,6 +104,12 @@ caddy_acme_token: ""
 # only use this on hosts where you're testing the cert pipeline
 # itself, not for any real traffic. Switch back to "" for prod.
 caddy_acme_ca: ""
+
+# End-of-role smoke test: every Caddy site name serves a certificate
+# (trusted unless caddy_acme_ca is set) on this host. Tag: verify.
+caddy_run_verification: true
+caddy_verify_retries: 36      # x caddy_verify_delay seconds
+caddy_verify_delay: 10
 
 # Backup manifest — consumed by the backup role and restore playbook.
 # Only caddy-data is backed up: it holds the LE-issued certs (one per
