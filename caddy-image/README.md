@@ -30,13 +30,34 @@ triggers on:
 - pushes to `main` that touch `caddy-image/**` or the workflow file,
 - a weekly cron (Monday 04:00 UTC) so we pick up upstream Caddy
   point releases,
-- manual `workflow_dispatch`.
+- manual `workflow_dispatch` — on `main` it publishes like a push, on
+  any other branch it publishes test tags only (see below),
+- pull requests touching those paths (build only, nothing pushed).
 
-It builds for `linux/amd64` + `linux/arm64`, pushes to GHCR with
-two tags:
+It builds for `linux/amd64` + `linux/arm64`. Builds from `main` are
+pushed to GHCR with two tags:
 
 - `latest` — always the most recent successful build.
 - `<run-number>` — immutable build identifier for rollback.
+
+### Testing a branch build before merging
+
+1. Push the branch, then in GitHub: **Actions → Build custom Caddy
+   image → Run workflow** and pick the branch (or from a shell:
+   `gh workflow run caddy-build.yml --ref <branch>`). The workflow file
+   of the chosen branch is used.
+2. The run publishes `ghcr.io/luckynrslevin/caddy-acme:test-<branch>`
+   (branch name lower-cased, other characters replaced by `-`) plus
+   `:test-<branch>-<run-number>`. `:latest` is not touched, so
+   production hosts with `AutoUpdate=registry` are unaffected.
+3. On the test host, set in its inventory (e.g. `10-caddy.yml`):
+
+   ```yaml
+   caddy_image: "ghcr.io/luckynrslevin/caddy-acme:test-<branch>"
+   ```
+
+   and deploy with `ansible-playbook playbooks/caddy.yml --limit <host>`.
+4. Remove the override again after the branch is merged.
 
 ## Adding a new DNS provider
 
