@@ -44,6 +44,10 @@ for i in $(seq 90); do
     sleep 10
 done
 
+# git is in AppStream, which the minimal ISO does not carry — install it here
+# (homeserver.sh would do it later, but the overlay below needs it first).
+command -v git >/dev/null || sudo dnf -y install git
+
 # ------------------------------------------------------------------ overlay
 echo "==> staging local inventory in $OVERLAY"
 HV="$OVERLAY/inventory/host_vars/$HOST"
