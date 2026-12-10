@@ -203,10 +203,12 @@ if yes("Skip Caddy's own DNS propagation check (needed if only Pi-hole may query
 
 # ------------------------------------------------------------------ LAN / SMTP
 section("LAN and timezone")
-net, gw = detect_route()
-ask("pihole_local_network", "LAN subnet (CIDR) of the server", net, r"(\d{1,3}\.){3}\d{1,3}/\d{1,2}")
-ask("pihole_local_router", "LAN gateway / router", gw, r"(\d{1,3}\.){3}\d{1,3}")
-new["paperless_time_zone"] = tz
+if "pihole" in platform:
+    net, gw = detect_route()
+    ask("pihole_local_network", "LAN subnet (CIDR) of the server", net, r"(\d{1,3}\.){3}\d{1,3}/\d{1,2}")
+    ask("pihole_local_router", "LAN gateway / router", gw, r"(\d{1,3}\.){3}\d{1,3}")
+if "paperless-ngx" in apps:
+    new["paperless_time_zone"] = tz
 
 section("SMTP relay (password resets, notifications) — see docs/SMTP-Setup.md")
 ask("smtp_host", "SMTP host", "smtp.mailbox.org")
