@@ -3,8 +3,8 @@
 The project ships an automated E2E regression test that exercises the
 full deploy → app → backup chain on a dedicated test host. It catches
 the kinds of bugs that previously needed an hour of manual testing
-after every PR — silent admin-password drift, broken backup snapshot
-triggers, partial deploys that fail at first user contact.
+after every PR — silent admin-password drift, broken backup runs,
+partial deploys that fail at first user contact.
 
 This doc covers:
 

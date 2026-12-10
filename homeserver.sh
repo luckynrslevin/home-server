@@ -773,7 +773,7 @@ Sections:
   tailscale   Tailscale auth key
               → file: 60-tailscale.yml  → playbook: os-tailscale.yml
   extras      Operator overrides (Pi-hole DNS records, Jellyfin mounts,
-              MA internal hosts, NAS snapshot trigger, custom Caddy entries)
+              MA internal hosts, custom Caddy entries)
               → file: 20-extras.yml     (editor-only; you re-run a playbook)
 
 By default each section walks its variables interactively (pre-filled
@@ -2617,16 +2617,14 @@ fi
 
 # Ensure 20-extras.yml exists with a stable header. Operator-managed
 # file the tool never touches again — overrides (Pi-hole DNS records,
-# Jellyfin NFS mounts, Caddy extras, NAS snapshot trigger config, etc.)
-# go here.
+# Jellyfin NFS mounts, Caddy extras, etc.) go here.
 if [[ ! -f "$HOST_VARS_DIR/20-extras.yml" ]]; then
     cat > "$HOST_VARS_DIR/20-extras.yml" << 'YAML'
 # EDIT FREELY — homeserver.sh never touches this file.
 #
 # Operator-managed host_vars: anything the install tool does not
 # write itself lives here. Add overrides (custom Pi-hole DNS records,
-# Jellyfin NFS mounts, Caddy extras, NAS snapshot trigger config, etc.)
-# below.
+# Jellyfin NFS mounts, Caddy extras, etc.) below.
 ##################################################################################################
 YAML
 fi

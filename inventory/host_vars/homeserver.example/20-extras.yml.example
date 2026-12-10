@@ -14,14 +14,6 @@
 #   - {ip: "192.168.1.184", hostname: "nas"}
 
 ##################################################################################################
-### Backup — snapshot trigger config (optional, for Btrfs NAS).
-# After each successful backup, SSH to the NAS and trigger a Btrfs
-# snapshot of backup-<host>. Empty user => skip the trigger.
-# backup_nas_snapshot_user: "homeserver-backup"
-# backup_nas_snapshot_port: 1022                # NAS sshd port if non-default
-# backup_nas_snapshot_key_path: /root/.ssh/nas-snapshot   # default shown
-
-##################################################################################################
 ### Jellyfin — operator-supplied NFS mounts + HW transcode.
 # NFS-mount video shares from the NAS (or omit and use a local path).
 # jellyfin_nas_mounts:

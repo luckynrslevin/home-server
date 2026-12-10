@@ -4,11 +4,11 @@ Deploys an autonomous nightly backup of every other role's volumes to
 a single per-host NFS share on a NAS. Runs as a `systemd` service
 driven by a timer — no Ansible needed once installed.
 
-After a successful run, the script triggers a Synology Btrfs snapshot
-of the host's NAS share (via SSH) so off-site copies are taken at a
-moment of known point-in-time consistency across every volume of every
-service. On failure, an email alert is sent via the project SMTP
-config.
+Point-in-time history is provided by NAS-side Btrfs snapshots of the
+host's share, scheduled daily in Synology Snapshot Replication (see
+[NAS-Setup](../../../docs/NAS-Setup.md)). The script itself needs no
+SSH access to the NAS. On failure, an email alert is sent via the
+project SMTP config.
 
 ## Container image
 
@@ -29,9 +29,6 @@ rootless container volumes via `podman unshare`.
 | `backup_nas_ip`                | `192.168.x.x`          | NAS IP — pinned in `/etc/hosts` so backups don't depend on DNS.    |
 | `backup_nas_volume`            | `/volume1`             | Path prefix on the NAS (Synology uses `/volume1`).                 |
 | `backup_alert_recipient`       | `{{ smtp_from }}`      | Email address that receives failure alerts.                        |
-| `backup_nas_snapshot_user`     | *empty (off)*          | SSH username on the NAS for the post-backup snapshot trigger. Empty = no snapshot. |
-| `backup_nas_snapshot_key_path` | `/root/.ssh/nas-snapshot` | Path to the private key authenticating as `backup_nas_snapshot_user`. |
-| `backup_nas_snapshot_port`     | `22`                   | SSH port on the NAS. Many Synology setups use `1022`.              |
 
 Override all NAS variables per-host in inventory.
 
@@ -76,8 +73,7 @@ host eliminates the prior cross-share consistency problem (DB dump on
 backup window).
 
 See [docs/NAS-Setup.md](../../docs/NAS-Setup.md) for the one-time NAS
-configuration (per-host share, NFS perms, snapshot policy, SSH key for
-the snapshot trigger).
+configuration (per-host share, NFS perms, daily snapshot schedule).
 
 ## Backup methods
 
@@ -172,35 +168,12 @@ volumes, rsyncs all rsync volumes, then starts the service. During
 that window the on-disk state across all of the service's volumes is
 mutually consistent.
 
-The post-backup NAS snapshot fires immediately after this — capturing
-everything written in this run as one atomic point-in-time across the
-host's entire `backup-<host>` share. A restore against any snapshot
-picks a known-good cross-volume state, eliminating the "DB rows
-reference object keys not present in the rsync mirror" failure mode.
-
-## NAS snapshot trigger
-
-After the last role is processed (and only when `$ERRORS -eq 0`), the
-script SSHs to the NAS:
-
-```bash
-ssh -i $NAS_SNAPSHOT_KEY $NAS_SNAPSHOT_USER@$NAS_HOST
-```
-
-The NAS user's `~/.ssh/authorized_keys` locks that connection to a
-single command (per host, hardcoded share):
-
-```
-command="sudo /usr/syno/sbin/synosharesnapshot create backup-<host> --retry 3 desc=home-server-backup",no-port-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA…
-```
-
-If the trigger fails (NAS rebooting, SSH key broken, etc.), the script
-logs an error but exits successfully — the data is already on the NAS;
-only the consistency marker is missing. A DSM-scheduled fallback
-snapshot at 05:00 (operator-configured) catches up.
-
-Set `backup_nas_snapshot_user` to enable; leave empty to skip the
-trigger on hosts that haven't been provisioned with the SSH key yet.
+The daily DSM snapshot of the `backup-<host>` share should be
+scheduled **after** the backup window (e.g. `backup_time` + 1–2 h).
+It then captures the finished run as one point-in-time across the
+whole share, so a restore against any snapshot picks a consistent
+cross-volume state. If a run is still in progress or failed when the
+snapshot is taken, fall back to the previous day's snapshot.
 
 ## Email alert on failure
 

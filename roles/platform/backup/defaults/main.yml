@@ -39,19 +39,11 @@ backup_nas_volume: /volume1
 # Override to send to a different inbox (default: smtp_from).
 backup_alert_recipient: "{{ smtp_from | default('') }}"
 
-# --- NAS snapshot trigger ----------------------------------------------
-# After a successful backup, the script SSHs to the NAS as this user and
-# the command locked into authorized_keys runs
-#   `sudo synosharesnapshot create backup-<host>`.
-# Leave backup_nas_snapshot_user empty to skip the trigger entirely
-# (e.g. on hosts where the NAS-side SSH key isn't provisioned yet).
-# See docs/NAS-Setup.md for the one-time setup.
-backup_nas_snapshot_user: ""
-backup_nas_snapshot_key_path: /root/.ssh/nas-snapshot
-# SSH port on the NAS — Synology DSM commonly runs sshd on 1022 (default
-# 22 reserved for other use). Override per-host if your NAS uses a
-# different port.
-backup_nas_snapshot_port: 22
+# --- NAS snapshots -----------------------------------------------------
+# Point-in-time history of backup-<host> is provided by a daily
+# schedule in Synology Snapshot Replication (see docs/NAS-Setup.md).
+# The former SSH-based post-backup trigger (backup_nas_snapshot_*)
+# was removed in #301; those vars are ignored if still set.
 
 # --- Verification (run at end of deploy) -------------------------------
 # When true, runs tasks/verify.yml at the tail of the role: confirms
@@ -60,11 +52,3 @@ backup_nas_snapshot_port: 22
 # regression. Skip with --skip-tags verify or set to false on hosts
 # where flaky upstream (NAS, NFS) would make the play unreliable.
 backup_run_verification: true
-
-# When true, the verify task additionally invokes the SSH-based
-# snapshot trigger end-to-end. This ACTUALLY CREATES a snapshot on
-# the NAS each time — the authorized_keys forced command is the
-# snapshot-create call and there's no dry-run mode. Off by default
-# so routine redeploys don't pollute the snapshot list; the E2E
-# test runner flips it on for a real round-trip check.
-backup_verify_snapshot_trigger: false
