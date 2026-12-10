@@ -1812,13 +1812,38 @@ else
     fi
 fi
 
+# Switch the checkout to <ref> although inventory/hosts.yml and
+# inventory/host_vars are already symlinks into the overlay: git refuses
+# ("untracked working tree files would be overwritten") when the target
+# ref has tracked files below a symlinked path, e.g. new *.example files.
+# So: unlink, restore the tracked inventory/, switch, link again.
+checkout_release() {
+    local ref="$1" hosts_t hv_t rc
+    hosts_t=$(readlink "$INSTALL_DIR/inventory/hosts.yml" 2>/dev/null || true)
+    hv_t=$(readlink "$INSTALL_DIR/inventory/host_vars" 2>/dev/null || true)
+    [[ -n "$hosts_t" ]] && rm -f "$INSTALL_DIR/inventory/hosts.yml"
+    [[ -n "$hv_t" ]] && rm -f "$INSTALL_DIR/inventory/host_vars"
+    git -C "$INSTALL_DIR" checkout --quiet -- inventory/ 2>/dev/null || true
+    rc=0
+    git -C "$INSTALL_DIR" checkout --quiet "$ref" 2>/dev/null || rc=$?
+    if [[ -n "$hosts_t" ]]; then
+        rm -f "$INSTALL_DIR/inventory/hosts.yml"
+        ln -s "$hosts_t" "$INSTALL_DIR/inventory/hosts.yml"
+    fi
+    if [[ -n "$hv_t" ]]; then
+        rm -rf "$INSTALL_DIR/inventory/host_vars"
+        ln -s "$hv_t" "$INSTALL_DIR/inventory/host_vars"
+    fi
+    return "$rc"
+}
+
 # Switch the home-server checkout to the resolved tag.
 # `git -C` runs git in that dir without polluting cwd.
 if [[ "$HOME_SERVER_RELEASE" != "main" ]]; then
     if ! git -C "$INSTALL_DIR" rev-parse --verify "$HOME_SERVER_RELEASE" &>/dev/null; then
         git -C "$INSTALL_DIR" fetch --tags --quiet || true
     fi
-    if git -C "$INSTALL_DIR" checkout --quiet "$HOME_SERVER_RELEASE" 2>/dev/null; then
+    if checkout_release "$HOME_SERVER_RELEASE"; then
         ok "home-server checked out at $HOME_SERVER_RELEASE"
     else
         err "Failed to check out $HOME_SERVER_RELEASE — tag doesn't exist."
