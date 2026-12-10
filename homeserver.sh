@@ -2358,6 +2358,12 @@ if existing_raw:
     except json.JSONDecodeError:
         pass
 
+# Layer 3a: caddy is mandatory but has no meta/install.yml, so its service
+# account never comes from Layer 1. Without it a fresh inventory fails at
+# caddy "Ensure rootless user group exists" (my_linux_users.webproxy undefined).
+# 1011 is free among the role metas; an existing inventory value (Layer 2) wins.
+merged.setdefault('webproxy', {'uid': 1011, 'gid': 1011})
+
 # Layer 3: always include the operator's primary login user (the host's
 # SERVER_USER) at uid 1000 so my_linux_users is never missing the root
 # operator account.
