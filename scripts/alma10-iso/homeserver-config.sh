@@ -168,7 +168,7 @@ for svc, label in (("pihole", "Pi-hole DNS ad-blocker"), ("backup", "Nightly bac
     if yes(f"Deploy {svc}? ({label})", (svc in prev) if prev is not None else svc == "pihole"):
         platform.append(svc)
 new["platform_services"] = platform
-installable = ["nextcloud", "entephoto", "paperless-ngx", "syncthing", "shairportsync", "jellyfin", "music-assistant"]
+installable = ["immich", "nextcloud", "entephoto", "paperless-ngx", "syncthing", "shairportsync", "jellyfin", "music-assistant"]
 old_apps = old.get("apps")
 apps = []
 for svc in installable:
