@@ -205,8 +205,11 @@ for f in files:
                    lambda m: m.group(1) if "inst.ks=" in m.group(1)
                    else m.group(1) + f" inst.ks=hd:LABEL={volid}:/ks.cfg",
                    t, flags=re.M)
-    t = re.sub(r'^set default=.*$', 'set default="0"', t, flags=re.M)
-    t = re.sub(r'^set timeout=.*$', 'set timeout=5', t, flags=re.M)
+    t = re.sub(r'^\s*set\s+default=.*$', 'set default="0"', t, flags=re.M)
+    t = re.sub(r'^\s*set\s+timeout=.*$', 'set timeout=5', t, flags=re.M)
+    # grub reads these when the menu is shown, i.e. after the whole file ran —
+    # appending guarantees they win over whatever the stock config sets.
+    t = t.rstrip("\n") + '\n\n# autostart (build-iso.sh)\nset timeout_style=menu\nset timeout=5\nset default="0"\n'
     open(f, "w").write(t)
     print(f"    {f.split('/.work-')[-1]}: {n} entries")
     total += n

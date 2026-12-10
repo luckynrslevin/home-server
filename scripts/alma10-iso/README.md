@@ -8,7 +8,7 @@ stick that installs the OS without questions and, on first boot, runs
 homeserver-config.sh  ──►  <host>.yml  ──►  build-iso.sh  ──►  USB stick
  (questions, secrets)      (password        (kickstart with       │
                             manager!)        embedded config)      ▼
-                                                     install OS, power off
+                                                     install OS, reboot
                                                                │
                                      first boot: homeserver-firstboot
                                      → ~/home-server-private (vault-encrypted)

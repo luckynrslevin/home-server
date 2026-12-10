@@ -23,8 +23,9 @@ services --enabled=sshd,chronyd
 # Disk and partitions are chosen in %pre
 %include /tmp/disk.ks
 
-# Power off instead of reboot: a stick left in would install again
-poweroff
+# Reboot into the new system. The last %post wipes the kickstart on the stick,
+# so a stick left in cannot start another unattended install.
+reboot
 
 %packages
 @^minimal-environment
