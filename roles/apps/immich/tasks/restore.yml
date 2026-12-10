@@ -1,0 +1,141 @@
+---
+# Immich post-restore hook: Postgres restore + regenerable media.
+#
+# At this point the generic flow has already:
+#   - rsync'ed immich-data (originals, uploads, profile, .immich markers)
+#   - started immich-pod
+#
+# We now need to:
+#   1. Stop immich-server (it holds DB connections and must not run
+#      migrations against a half-restored DB)
+#   2. DROP + CREATE the database and load the pg_dump
+#   3. Re-create the .immich mount markers in the regenerable volumes
+#      (thumbs, encoded-video). They are not backed up, and Immich's
+#      startup integrity check refuses to boot when a folder it has seen
+#      before lacks its marker.
+#   4. Start immich-server and queue thumbnail + transcode jobs so the
+#      missing derivatives are regenerated in the background.
+
+- name: "IMMICH: wait for postgres to be ready"
+  ansible.builtin.command:
+    cmd: sudo -u immich podman exec immich-postgres pg_isready -U immich -d postgres
+    chdir: /tmp
+  register: _immich_pg_ready
+  until: _immich_pg_ready.rc == 0
+  retries: 30
+  delay: 2
+  changed_when: false
+
+- name: "IMMICH: stop immich-server (holds DB connections)"
+  ansible.builtin.command:
+    cmd: >
+      sudo -u immich
+      XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.immich.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.immich.uid }}/bus
+      systemctl --user stop immich-server
+  changed_when: false
+  failed_when: false
+
+- name: "IMMICH: drop and recreate database"
+  ansible.builtin.shell: |
+    cd /tmp
+    sudo -u immich podman exec immich-postgres \
+        psql -U immich -d postgres -c "DROP DATABASE IF EXISTS immich WITH (FORCE);"
+    sudo -u immich podman exec immich-postgres \
+        psql -U immich -d postgres -c "CREATE DATABASE immich OWNER immich;"
+  changed_when: true
+
+# pg_dump pins search_path to '' — Immich's documented restore rewrites
+# it so the VectorChord/earthdistance functions referenced by the schema
+# resolve during load.
+- name: "IMMICH: restore pg_dump"
+  ansible.builtin.shell: |
+    set -o pipefail
+    cd /tmp
+    gunzip -c "{{ _pgdump_latest.results[0].stdout }}" \
+      | sed "s/SELECT pg_catalog.set_config('search_path', '', false);/SELECT pg_catalog.set_config('search_path', 'public, pg_catalog', true);/g" \
+      | sudo -u immich podman exec -i immich-postgres \
+          psql -v ON_ERROR_STOP=0 -U immich -d immich
+  args:
+    executable: /bin/bash
+  changed_when: true
+
+- name: "IMMICH: re-create mount markers in regenerable volumes"
+  ansible.builtin.shell: |
+    set -eu
+    cd /tmp
+    MP=$(sudo -u immich podman volume inspect {{ item }} \
+        --format='{% raw %}{{.Mountpoint}}{% endraw %}')
+    sudo -u immich touch "$MP/.immich"
+  args:
+    executable: /bin/bash
+  loop:
+    - immich-thumbs
+    - immich-encoded-video
+  changed_when: true
+
+- name: "IMMICH: start immich-server"
+  ansible.builtin.command:
+    cmd: >
+      sudo -u immich
+      XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.immich.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.immich.uid }}/bus
+      systemctl --user start immich-server
+  changed_when: false
+
+- name: "IMMICH: wait for /api/server/ping"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port | default(2283) }}/api/server/ping"
+    status_code: 200
+    return_content: true
+  register: _immich_restore_ping
+  retries: 120
+  delay: 5
+  until: >-
+    _immich_restore_ping.status == 200 and
+    (_immich_restore_ping.json.res | default('')) == 'pong'
+
+# Queue regeneration of the derivatives that aren't backed up. Uses the
+# inventory admin password — if it drifted from the restored DB (user
+# changed it in the UI), we just tell the operator to start the jobs
+# from Administration → Jobs instead of failing the restore.
+- name: "IMMICH: log in as admin to queue regeneration jobs"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port | default(2283) }}/api/auth/login"
+    method: POST
+    body_format: json
+    body:
+      email: "{{ immich_admin_email | default('admin@' ~ caddy_domain) }}"
+      password: "{{ immich_admin_password }}"
+    status_code: [201]
+    return_content: true
+  register: _immich_restore_login
+  no_log: true
+  failed_when: false
+
+- name: "IMMICH: queue missing thumbnails and transcodes"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port | default(2283) }}/api/jobs/{{ item }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ _immich_restore_login.json.accessToken }}"
+    body_format: json
+    body:
+      command: start
+      force: false
+    status_code: [200]
+  loop:
+    - thumbnailGeneration
+    - videoConversion
+  when: _immich_restore_login.status | default(0) == 201
+  failed_when: false
+
+- name: "IMMICH: regeneration hint"
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'Thumbnail + transcode jobs queued; they run in the background and
+      may take hours on a single-CPU host.'
+         if (_immich_restore_login.status | default(0)) == 201
+         else 'Could not log in with the inventory admin password (changed in
+      the UI?). Start "Generate Thumbnails" and "Transcode Videos" (Missing)
+      manually under Administration → Jobs.' }}

@@ -1812,13 +1812,38 @@ else
     fi
 fi
 
+# Switch the checkout to <ref> although inventory/hosts.yml and
+# inventory/host_vars are already symlinks into the overlay: git refuses
+# ("untracked working tree files would be overwritten") when the target
+# ref has tracked files below a symlinked path, e.g. new *.example files.
+# So: unlink, restore the tracked inventory/, switch, link again.
+checkout_release() {
+    local ref="$1" hosts_t hv_t rc
+    hosts_t=$(readlink "$INSTALL_DIR/inventory/hosts.yml" 2>/dev/null || true)
+    hv_t=$(readlink "$INSTALL_DIR/inventory/host_vars" 2>/dev/null || true)
+    [[ -n "$hosts_t" ]] && rm -f "$INSTALL_DIR/inventory/hosts.yml"
+    [[ -n "$hv_t" ]] && rm -f "$INSTALL_DIR/inventory/host_vars"
+    git -C "$INSTALL_DIR" checkout --quiet -- inventory/ 2>/dev/null || true
+    rc=0
+    git -C "$INSTALL_DIR" checkout --quiet "$ref" 2>/dev/null || rc=$?
+    if [[ -n "$hosts_t" ]]; then
+        rm -f "$INSTALL_DIR/inventory/hosts.yml"
+        ln -s "$hosts_t" "$INSTALL_DIR/inventory/hosts.yml"
+    fi
+    if [[ -n "$hv_t" ]]; then
+        rm -rf "$INSTALL_DIR/inventory/host_vars"
+        ln -s "$hv_t" "$INSTALL_DIR/inventory/host_vars"
+    fi
+    return "$rc"
+}
+
 # Switch the home-server checkout to the resolved tag.
 # `git -C` runs git in that dir without polluting cwd.
 if [[ "$HOME_SERVER_RELEASE" != "main" ]]; then
     if ! git -C "$INSTALL_DIR" rev-parse --verify "$HOME_SERVER_RELEASE" &>/dev/null; then
         git -C "$INSTALL_DIR" fetch --tags --quiet || true
     fi
-    if git -C "$INSTALL_DIR" checkout --quiet "$HOME_SERVER_RELEASE" 2>/dev/null; then
+    if checkout_release "$HOME_SERVER_RELEASE"; then
         ok "home-server checked out at $HOME_SERVER_RELEASE"
     else
         err "Failed to check out $HOME_SERVER_RELEASE — tag doesn't exist."
@@ -2017,6 +2042,7 @@ declare -A SERVICES=(
     [nextcloud]="Nextcloud (files, calendar, contacts; OIDC identity provider for SSO)"
     [backup]="Nightly backup to a NAS via NFS (needs LAN-reachable NAS)"
     [pihole]="Pi-hole DNS ad-blocker"
+    [immich]="Immich photo + video backup (replaces Ente Photos, see #299)"
     [entephoto]="Ente Photos (self-hosted photo storage)"
     [paperless-ngx]="Paperless-NGX document management (OCR + search)"
     [syncthing]="Syncthing file synchronization"
@@ -2029,7 +2055,7 @@ SELECTED_SERVICES=(caddy)
 
 # nextcloud used to be force-selected; an inventory (or config file,
 # see scripts/alma10-iso/) without it now stays without it (#307).
-SERVICE_ORDER=(dashboard backup pihole nextcloud entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
+SERVICE_ORDER=(dashboard backup pihole immich nextcloud entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
 declare -A SERVICE_DEFAULT_YES=(
     [dashboard]=1
     [nextcloud]=1
@@ -2223,6 +2249,9 @@ resolve_secret PAPERLESS_ADMIN_PW   paperless_admin_password    rand -base64 24
 resolve_secret JELLYFIN_ADMIN_PW    jellyfin_admin_password     rand -base64 24
 resolve_secret NEXTCLOUD_ADMIN_PW   nextcloud_admin_password    rand -base64 24
 resolve_secret NEXTCLOUD_DB_PW      nextcloud_db_password       rand -base64 24
+# Immich only accepts [A-Za-z0-9] in the DB password → hex.
+resolve_secret IMMICH_ADMIN_PW      immich_admin_password       rand -base64 24
+resolve_secret IMMICH_DB_PW         immich_db_password          rand -hex 24
 
 # Music Assistant's Squeezelite player identifies by MAC under
 # SlimProto. Keep the value stable across rebuilds — reuse from
@@ -2613,6 +2642,20 @@ YAML
     echo ""
     vault_encrypt "$NEXTCLOUD_DB_PW" "nextcloud_db_password"
     } > "$APPS_DIR/nextcloud.yml"
+fi
+
+# --- apps/immich.yml ---
+if is_selected immich; then
+    {
+    cat << YAML
+$_split_header
+##################################################################################################
+### Immich
+YAML
+    vault_encrypt "$IMMICH_ADMIN_PW" "immich_admin_password"
+    echo ""
+    vault_encrypt "$IMMICH_DB_PW" "immich_db_password"
+    } > "$APPS_DIR/immich.yml"
 fi
 
 # Ensure 20-extras.yml exists with a stable header. Operator-managed

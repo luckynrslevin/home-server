@@ -1,0 +1,142 @@
+# immich
+
+[Immich](https://immich.app/) — self-hosted photo and video backup with
+iOS/Android auto-upload, timeline, albums and sharing. Deployed as a
+rootless Podman pod (server + Postgres/VectorChord + Valkey, optional
+machine-learning). Successor to the `entephoto` role, see
+[#299](https://github.com/luckynrslevin/home-server/issues/299).
+
+## Container images
+
+| Container | Image |
+|-----------|-------|
+| immich-server | `ghcr.io/immich-app/immich-server:<immich_version>` |
+| immich-postgres | `ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:…` |
+| immich-valkey | `docker.io/valkey/valkey:9@sha256:…` |
+| immich-machine-learning | `ghcr.io/immich-app/immich-machine-learning:<immich_version>` — only when `immich_ml_enabled: true` |
+
+### Pinned versions, no auto-update
+
+Unlike the other roles, none of the Immich quadlets set
+`AutoUpdate=registry`. Immich regularly ships breaking changes (API, DB
+schema, required VectorChord version), and an unattended pull can leave
+the database unable to start. To upgrade:
+
+1. Read the release notes of the target version.
+2. Set `immich_version` and copy the `database` / `redis` image references
+   from that release's `docker-compose.yml`
+   (`https://github.com/immich-app/immich/releases/download/<version>/docker-compose.yml`)
+   into `immich_postgres_image` / `immich_valkey_image`.
+3. Run `ansible-playbook playbooks/immich.yml`. Verification checks that
+   the running version matches `immich_version`.
+
+## Service user
+
+`immich` (UID/GID 1016) — rootless.
+
+## Variables
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `immich_version` | `v3.4.1` | Server + ML image tag. |
+| `immich_listen_port` | `2283` | Host port Caddy reverse-proxies. Not opened in the firewall. |
+| `immich_subdomain` | `immich` | `https://<sub>.<caddy_domain>`. Switch to `photos` after Ente is removed (also in `caddy_reverse_proxy_services`). |
+| `immich_ml_enabled` | `false` | Deploy the ML container and enable smart search / face recognition / OCR. Needs several GB RAM + CPU. |
+| `immich_admin_email` | `admin@<caddy_domain>` | Admin login (Immich logs in by e-mail). |
+| `immich_admin_password` | (required, vault) | Bootstrap admin password. |
+| `immich_db_password` | (required, vault) | Postgres password, `[A-Za-z0-9]` only. |
+| `immich_time_zone` | `Europe/Berlin` | Container TZ. |
+| `immich_external_libraries` | `[]` | Read-only host dirs for Immich external libraries: `[{src: /host/path, dest: /mnt/external/x}]`. The `immich` user must be able to read them (SELinux label / permissions). |
+| `immich_config_overrides` | `{}` | Deep-merged into the server config (see below). |
+| `immich_run_verification` | `true` | Run `tasks/verify.yml` after deploy. |
+
+## Server configuration (`immich.json`)
+
+The role renders `~immich/immich/immich.json` from
+`immich_config_base` + `immich_config_overrides` and passes it via
+`IMMICH_CONFIG_FILE`. Settings in that file are **read-only in the admin
+UI** — change them in inventory and re-run the playbook. Defaults tuned
+for a single-CPU host:
+
+- `machineLearning.enabled` follows `immich_ml_enabled`
+- software transcoding only (`transcode: required`, `preset: ultrafast`, 720p)
+- low job concurrency (thumbnails / transcode: 1)
+- Immich's own DB dumps off (the backup role does `pg_dump`)
+- new-version check off (versions are pinned in this role)
+
+Example override in `apps/immich.yml`:
+
+```yaml
+immich_config_overrides:
+  ffmpeg:
+    targetResolution: "1080"
+```
+
+Reference: <https://docs.immich.app/install/config-file>
+
+## First start
+
+`tasks/postinstall.yml` waits for `/api/server/ping` (first boot runs all
+migrations — several minutes on small hardware) and creates the admin
+account via `POST /api/auth/admin-sign-up`. No web wizard. Log in with
+`immich_admin_email` and `homeserver.sh secret immich_admin_password`.
+
+Mobile app: server URL `https://immich.<caddy_domain>`.
+
+## Volumes and backup
+
+| Volume | Mount | Backup |
+|---|---|---|
+| `immich-data` | `/data` (library, upload, profile, backups) | rsync — only differences go to the NAS |
+| `immich-postgres-data` | `/var/lib/postgresql/data` | pgdump (`immich` DB) |
+| `immich-thumbs` | `/data/thumbs` | none — regenerated |
+| `immich-encoded-video` | `/data/encoded-video` | none — regenerated |
+| `immich-ml-cache` | `/cache` (ML only) | none — models re-downloaded |
+
+### Restore
+
+`playbooks/restore.yml --tags immich` rsyncs `immich-data` back, then
+`tasks/restore.yml` stops `immich-server`, drops/recreates the DB, loads
+the dump (with Immich's documented `search_path` fix), re-creates the
+`.immich` mount markers in the empty thumbs/encoded-video volumes (Immich
+refuses to boot without them), starts the server and queues the
+"missing" thumbnail and transcode jobs. On a single CPU those can take
+hours; the library is usable meanwhile.
+
+## Verification
+
+`tasks/verify.yml` (tag `verify`) fails the play when:
+
+- `immich-server`, `immich-postgres`, `immich-valkey` (and ML, if
+  enabled) aren't running, or an ML container exists while ML is off
+- `/api/server/ping` through Caddy doesn't answer `pong`
+- the running version differs from `immich_version`
+- the admin login with the inventory password fails
+- the live config doesn't reflect `immich.json` (ML flag, external domain)
+
+## Disabling ML after it was enabled
+
+Setting `immich_ml_enabled: false` stops deploying the ML quadlet but
+doesn't remove an existing one. Remove it once:
+
+```bash
+sudo -u immich XDG_RUNTIME_DIR=/run/user/1016 systemctl --user stop immich-machine-learning
+sudo rm ~immich/.config/containers/systemd/immich-machine-learning.container
+sudo -u immich XDG_RUNTIME_DIR=/run/user/1016 systemctl --user daemon-reload
+```
+
+Verification flags a leftover ML container.
+
+## Migrating from Ente Photos
+
+Both roles run side by side (`immich` on `immich.`, Ente on `photos.`).
+Suggested path:
+
+1. Run a fresh `entephoto-export` (originals + Takeout-style JSON
+   sidecars on the NAS).
+2. Import with [`immich-go`](https://github.com/simulot/immich-go)
+   (`upload from-google-photos` understands the sidecars) using an API key
+   created in the Immich UI.
+3. Switch the mobile apps to Immich and verify.
+4. Remove `entephoto` / `entephoto-export`, then move Immich to `photos.`
+   (follow-up to #299).
