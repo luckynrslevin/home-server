@@ -17,6 +17,6 @@ DNSOverTLS=yes
 {% endif %}
 # Route every query through the global DNS above. Without this, any
 # per-link DNS NetworkManager picked up via DHCP would win for non-
-# search-domain queries — which defeats the point of pinning Mullvad.
+# search-domain queries — which defeats the point of pinning upstreams.
 Domains=~.
 DNSStubListener=yes

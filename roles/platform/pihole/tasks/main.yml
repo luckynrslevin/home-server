@@ -226,6 +226,31 @@
 # Configure the host itself to use Pi-hole for DNS via systemd-resolved
 # The firewall port forward (53→1053) only applies to external traffic,
 # so the host needs to point directly at 127.0.0.1:1053
+#
+# systemd-resolved is not part of a minimal AlmaLinux/Rocky install and
+# os-base only sets it up when upstreams are pinned (os_base_dns_servers),
+# so make sure it is here before the drop-in below relies on it.
+- name: Install systemd-resolved
+  become: true
+  ansible.builtin.dnf:
+    name: systemd-resolved
+    state: present
+
+- name: Enable and start systemd-resolved
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    enabled: true
+    state: started
+
+- name: Point /etc/resolv.conf at systemd-resolved stub
+  become: true
+  ansible.builtin.file:
+    src: /run/systemd/resolve/stub-resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+
 - name: Create systemd-resolved drop-in directory
   become: true
   ansible.builtin.file:

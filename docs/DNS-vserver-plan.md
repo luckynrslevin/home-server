@@ -51,7 +51,7 @@ network it's on. The cleanest pattern, which composes with Option 1
 in particular, is a three-state setup:
 
 - **On public Wi-Fi / cellular** → encrypted DNS to a trusted public
-  resolver (e.g. Mullvad's filtered DoH/DoT). Configured once on the
+  resolver (e.g. Quad9's filtered DoH/DoT). Configured once on the
   device and used automatically wherever the device roams.
 - **On home Wi-Fi** → DHCP-pushed DNS = home Pi-hole / AGH. The
   device's own override yields to the local network.
@@ -60,10 +60,10 @@ in particular, is a three-state setup:
   everything else for the duration.
 
 **Apple devices (iPhone, iPad, Mac).** Use a `.mobileconfig` profile
-(iOS 14+ / macOS 11+) to enforce DoH/DoT system-wide. Mullvad
-publishes ready-made profiles at
-[mullvad.net/.../dns-over-https-and-dns-over-tls](https://mullvad.net/en/help/dns-over-https-and-dns-over-tls).
-For "Mullvad everywhere except home" behaviour, generate the profile
+(iOS 14+ / macOS 11+) to enforce DoH/DoT system-wide. Quad9
+publishes ready-made profiles on its documentation site (Mullvad's
+public DNS service was shut down on 2 November 2026). For
+"Quad9 everywhere except home" behaviour, generate the profile
 yourself (Apple Configurator 2 or any online generator) with an SSID
 exclusion rule (`EvaluateConnection` → `SSIDMatch`) for the home
 SSID. While the WireGuard tunnel is up, its `DNS =` overrides the
@@ -72,14 +72,14 @@ profile.
 **Linux laptops.** No single `.mobileconfig` equivalent, but the
 standard stack covers it cleanly:
 
-1. **systemd-resolved global DNS = Mullvad DoT** — exactly what
-   `os-base` already drops at
-   `/etc/systemd/resolved.conf.d/10-os-base-dns.conf`. On a laptop
-   this becomes the default-when-no-other-DNS-applies.
+1. **systemd-resolved global DNS = Quad9 DoT** — what `os-base` drops
+   at `/etc/systemd/resolved.conf.d/10-os-base-dns.conf` when you set
+   `os_base_dns_servers` (opt-in; the default is no pinning). On a
+   laptop this becomes the default-when-no-other-DNS-applies.
 2. **NetworkManager per-connection override for home Wi-Fi** — on
    the home SSID profile, `ipv4.dns 192.168.1.231` and
    `ipv4.ignore-auto-dns yes`. When connected to home Wi-Fi, Pi-hole
-   wins; everywhere else, systemd-resolved's global Mullvad config
+   wins; everywhere else, systemd-resolved's global Quad9 config
    wins. Configurable via `nmcli` or GNOME / KDE network settings.
 3. **WireGuard `[Interface] DNS =`** — same as on iOS. While `wg0`
    is up, systemd-resolved registers that DNS as the per-link
@@ -100,11 +100,11 @@ resolved + NetworkManager already cover the three states above.
 
 - **Option 1 + this client strategy** → the natural fit. Home
   resolver is private (only reachable via WG or home LAN). Public
-  DNS while roaming uses Mullvad directly, not your home stack —
+  DNS while roaming uses Quad9 directly, not your home stack —
   fewer hops, simpler. Bring up WG only when you want home filtering.
 - **Option 2 + this client strategy** → still works, but redundant.
   Your devices have a public DoH endpoint they could always use; the
-  Mullvad fallback is just defence-in-depth for "what if my own
+  Quad9 fallback is just defence-in-depth for "what if my own
   endpoint is down." Worth having as a fallback regardless.
 
 ---
