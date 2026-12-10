@@ -44,9 +44,10 @@ for i in $(seq 90); do
     sleep 10
 done
 
-# git is in AppStream, which the minimal ISO does not carry — install it here
-# (homeserver.sh would do it later, but the overlay below needs it first).
-command -v git >/dev/null || sudo dnf -y install git
+# The minimal install lacks git and openssl (homeserver.sh would add them later,
+# but the overlay below needs them first).
+need=(); for t in git openssl; do command -v "$t" >/dev/null || need+=("$t"); done
+[[ ${#need[@]} -eq 0 ]] || sudo dnf -y install "${need[@]}"
 
 # ------------------------------------------------------------------ overlay
 echo "==> staging local inventory in $OVERLAY"
