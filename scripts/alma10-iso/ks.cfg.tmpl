@@ -1,0 +1,202 @@
+# HSKS @TOKEN@
+# AlmaLinux 10 kickstart for @HOST@ — rendered by build-iso.sh, do not edit.
+# CONTAINS SECRETS (embedded host config). The last %post section wipes this
+# file from the USB stick; the first boot removes the remaining copies.
+text
+eula --agreed
+firstboot --disable
+
+lang @LOCALE@
+keyboard --xlayouts='@KEYMAP@'
+timezone @TIMEZONE@ --utc
+
+@NETWORK@
+
+rootpw --lock
+user --name=@USER@ --groups=wheel --iscrypted --password=@PWHASH@
+sshkey --username=@USER@ "@SSH_PUBKEY@"
+
+selinux --enforcing
+firewall --enabled --service=ssh
+services --enabled=sshd,chronyd
+
+# Disk and partitions are chosen in %pre
+%include /tmp/disk.ks
+
+# Reboot into the new system. The last %post wipes the kickstart on the stick,
+# so a stick left in cannot start another unattended install.
+reboot
+
+%packages
+@^minimal-environment
+python3-pyyaml
+%end
+
+%pre --erroronfail --log=/tmp/ks-pre.log
+#!/bin/bash
+SYS="${SYS:-/sys}"
+OUT="${OUT:-/tmp/disk.ks}"
+CONSOLE="${CONSOLE:-/dev/tty1}"
+abort() { echo "ABORT: $*" | tee "$CONSOLE" >&2; sleep "${WAIT:-60}"; exit 1; }
+
+model="$(cat "$SYS/class/dmi/id/product_name" 2>/dev/null)"
+want="@MODEL@"
+if [ -n "$want" ]; then
+  case "$model" in
+    *"$want"*) ;;
+    *) abort "Wrong machine: '$model' (expected '$want'). Nothing was changed." ;;
+  esac
+fi
+
+usable() { # internal, non-removable disk
+  [ -e "$SYS/block/$1" ] || return 1
+  [ "$(cat "$SYS/block/$1/removable" 2>/dev/null)" = 0 ] || return 1
+  case "$(readlink -f "$SYS/block/$1")" in */usb*) return 1 ;; esac
+  return 0
+}
+
+disk="@DISK@"
+if [ "$disk" = auto ]; then
+  disk=""
+  # NVMe before eMMC before SATA
+  for path in "$SYS"/block/nvme*n* "$SYS"/block/mmcblk* "$SYS"/block/sd* "$SYS"/block/vd*; do
+    name="${path##*/}"
+    case "$name" in *boot*|*rpmb*) continue ;; esac
+    if usable "$name"; then disk="$name"; break; fi
+  done
+fi
+[ -n "$disk" ] && usable "$disk" || abort "No suitable internal disk found (${disk:-auto})"
+echo "Install target: $disk" | tee "$CONSOLE"
+
+cat >"$OUT" <<EOF
+ignoredisk --only-use=$disk
+zerombr
+clearpart --all --initlabel --drives=$disk
+bootloader --boot-drive=$disk
+part /boot/efi --fstype=efi --size=600 --ondisk=$disk
+part /boot --fstype=xfs --size=1024 --ondisk=$disk
+part pv.01 --size=1 --grow --ondisk=$disk
+volgroup almavg pv.01
+logvol swap --vgname=almavg --name=swap --size=@SWAP_MB@
+logvol / --vgname=almavg --name=root --fstype=xfs --size=8192 --grow
+EOF
+%end
+
+%post --erroronfail --log=/root/ks-post.log
+set -eu
+# homeserver.sh needs passwordless sudo
+echo '@USER@ ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/90-homeserver
+chmod 0440 /etc/sudoers.d/90-homeserver
+visudo -cf /etc/sudoers.d/90-homeserver
+
+# SSH with keys only
+cat >/etc/ssh/sshd_config.d/10-homeserver.conf <<'EOF'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+EOF
+
+# Host config for the first boot (only readable by the admin user)
+cfgdir=/home/@USER@/.config/homeserver
+mkdir -p "$cfgdir"
+( umask 077; base64 -d >"$cfgdir/config.yml" <<'HS_CONFIG_EOF'
+@CONFIG_B64@
+HS_CONFIG_EOF
+)
+chown -R @USER@: /home/@USER@/.config
+chmod 700 /home/@USER@/.config "$cfgdir"
+
+cat >/usr/local/bin/homeserver-firstboot <<'HS_FIRSTBOOT_EOF'
+@FIRSTBOOT@
+HS_FIRSTBOOT_EOF
+chmod 0755 /usr/local/bin/homeserver-firstboot
+
+install -d -m 0755 -o @USER@ -g @USER@ /var/lib/homeserver
+cat >/etc/systemd/system/homeserver-firstboot.service <<'EOF'
+[Unit]
+Description=home-server first boot (unattended homeserver.sh install)
+Wants=network-online.target
+After=network-online.target time-sync.target
+ConditionPathExists=!/var/lib/homeserver/firstboot.done
+
+[Service]
+Type=simple
+User=@USER@
+ExecStartPre=+/usr/bin/loginctl enable-linger @USER@
+ExecStart=/usr/local/bin/homeserver-firstboot
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable homeserver-firstboot.service
+
+mkdir -p /etc/motd.d /etc/issue.d
+cat >/etc/motd.d/homeserver <<'EOF'
+home-server first boot: follow with  journalctl -fu homeserver-firstboot
+  (log also in ~/homeserver-firstboot.log; retry: sudo systemctl restart homeserver-firstboot)
+EOF
+echo 'home-server first-boot install runs in the background — log in via SSH and run: journalctl -fu homeserver-firstboot' \
+  >/etc/issue.d/50-homeserver.issue
+
+# Update during install: first boot already runs the current kernel.
+# Not fatal — homeserver.sh updates again.
+echo "==> dnf upgrade" | tee /dev/tty1
+if dnf -y upgrade --refresh; then
+  dnf -y clean all >/dev/null 2>&1 || true
+  echo "==> update done" | tee /dev/tty1
+else
+  echo "WARNING: update failed, will be retried on first boot" | tee /dev/tty1
+fi
+%end
+
+# Last step: overwrite this kickstart (with the embedded secrets) on the USB
+# stick. The file is located on the raw device by its first and last line.
+%post --nochroot --log=/tmp/ks-wipe.log
+#!/usr/bin/python3
+import os, sys
+token = "@TOKEN@"
+begin = ("# HS" + "KS " + token + "\n").encode()
+end = ("# HS" + "KS-END " + token + "\n").encode()
+dev = "/dev/disk/by-label/@VOLID@"
+
+def say(msg):
+    print(msg)
+    try:
+        with open("/dev/tty1", "w") as t:
+            t.write(msg + "\n")
+    except OSError:
+        pass
+
+try:
+    with open(dev, "r+b", buffering=0) as f:
+        f.seek(32768 + 80)                      # ISO9660 volume space size
+        size = int.from_bytes(f.read(4), "little") * 2048
+        chunk, pos, start = 8 << 20, 0, None
+        while pos < size and start is None:
+            f.seek(pos)
+            data = f.read(chunk)
+            i = data.find(begin)
+            while i >= 0:
+                if (pos + i) % 2048 == 0:
+                    start = pos + i
+                    break
+                i = data.find(begin, i + 1)
+            pos += chunk
+        if start is None:
+            sys.exit("kickstart not found on " + dev)
+        f.seek(start)
+        data = f.read(4 << 20)
+        j = data.find(end)
+        if j < 0:
+            sys.exit("end of kickstart not found")
+        n = (j + len(end) + 2047) // 2048 * 2048
+        f.seek(start)
+        f.write(b"\0" * n)
+        os.fsync(f.fileno())
+    say(f"==> host config wiped from the USB stick ({n} bytes)")
+except Exception as e:
+    say(f"WARNING: could not wipe the config from the USB stick: {e}")
+    say("         Overwrite the stick yourself: build-iso.sh --wipe /dev/sdX")
+%end
+# HSKS-END @TOKEN@
