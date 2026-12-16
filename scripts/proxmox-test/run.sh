@@ -216,6 +216,9 @@ fetch_log() {
 }
 diagnose() {
   fetch_log
+  # A restart removes Caddy's container and with it the ACME errors: save now.
+  vssh "cd /tmp && sudo su - webproxy -c 'XDG_RUNTIME_DIR=/run/user/\$(id -u) podman logs caddy' 2>&1" \
+    | redact >"$RESULTS/caddy.log" || true
   echo "----- failed ansible tasks / errors -----"
   grep -nE -B3 '^(fatal|failed):|ERROR|PLAY RECAP' "$RESULTS/homeserver-firstboot.log" | tail -60
   echo "----- last 40 log lines -----"
