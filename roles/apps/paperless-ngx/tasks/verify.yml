@@ -3,6 +3,8 @@
 # not actually serving. Re-runnable with `--tags verify`. Skip with
 # `--skip-tags verify` or set `paperless_run_verification: false`.
 
+# On a first deploy the units are still pulling their images when the play
+# gets here, so both checks wait (up to 15 minutes) instead of failing at once.
 - name: Verify Paperless containers are running
   become: true
   ansible.builtin.command:
@@ -11,7 +13,9 @@
       --format '{{ '{{' }}.State.Status{{ '}}' }}'"
   register: _paperless_verify_running
   changed_when: false
-  failed_when: _paperless_verify_running.stdout | trim != "running"
+  retries: 90
+  delay: 10
+  until: _paperless_verify_running.stdout | trim == "running"
   loop: >-
     {{ ['paperless-ngx', 'paperless-db', 'paperless-redis', 'paperless-gotenberg']
        + (['paperless-sftp'] if paperless_sftp_ingest_enabled | bool else []) }}
@@ -20,7 +24,11 @@
   become: true
   ansible.builtin.command:
     cmd: su - paperless -c "podman exec paperless-db pg_isready -U paperless -d paperless"
+  register: _paperless_verify_db
   changed_when: false
+  retries: 30
+  delay: 10
+  until: _paperless_verify_db.rc == 0
 
 # Through Caddy: exercises reverse proxy, TLS and the app in one go. The
 # first start runs database migrations, hence the long retry window.
