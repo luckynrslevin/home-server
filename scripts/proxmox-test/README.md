@@ -1,0 +1,95 @@
+# End-to-end test of the unattended install on Proxmox
+
+`run.sh` installs a server from scratch on a disposable VM, the same way as
+[the USB stick](../alma10-iso/README.md) does it, and checks that it works.
+
+```bash
+scripts/proxmox-test/run.sh                       # release from testvm.yml
+scripts/proxmox-test/run.sh -r <branch-or-tag>    # test something else
+```
+
+The server installs the code **from GitHub**, so a branch must be pushed before
+`-r` can test it. The ISO is built from the scripts in your local checkout.
+
+## What it does
+
+| Step | Action | Fails when |
+|---|---|---|
+| 0 | Check the test config | API token contains spaces; an app does not exist in the release |
+| 1 | Build the ISO (`build-iso.sh`, no `-w`) outside the repo | build error |
+| 2 | Upload it to the ISO storage | upload error |
+| 3 | Delete the old test VM (same name, in the test pool), create a new one | the static IP answers although no test VM exists |
+| 4 | Wait until `/var/lib/homeserver/firstboot.done` exists | first boot fails or takes longer than `TIMEOUT_MIN` (90) |
+| 5 | Run `site.yml --tags verify` on the VM | a check fails, or a deployed service ran no check |
+| 6 | From this machine: resolve every Caddy site and request it | DNS does not point to the VM, HTTP status is not 200, certificate is for another name |
+| always | Delete the ISO on Proxmox and locally (it contains all secrets) | |
+
+The VM keeps running for inspection; the next run replaces it. After a failed
+first boot the plaintext host config is still on its disk.
+
+Logs, with secrets masked, are kept in
+`~/.cache/claude-proxmox-test/<timestamp>/`.
+
+Services without a `tasks/verify.yml` make step 5 fail. Today `caddy`,
+`dashboard`, `paperless-ngx`, `nextcloud`, `pihole` and `backup` have one.
+
+With `caddy_acme_ca` set to Let's Encrypt staging (recommended: no production
+rate limits) the certificate chain is not validated, only the name.
+
+## Setup on Proxmox
+
+A pool for the test VMs, a storage for the ISOs and an API token that can do
+nothing else. As root on the Proxmox node (user and token names are examples):
+
+```bash
+pveum pool add claude-test
+pvesm add dir claude-iso --path /var/lib/vz/claude-iso --content iso
+pveum user add claude@pve
+pveum user token add claude@pve e2e --privsep 1   # prints the secret once
+```
+
+| Path | Roles | Needed for |
+|---|---|---|
+| `/pool/claude-test` | `PVEVMAdmin`, `PVEPoolUser` | create, start, stop, delete VMs; list the pool |
+| `/storage/claude-iso` | `PVEDatastoreAdmin` | upload and delete ISOs |
+| `/storage/local-lvm` | `PVEDatastoreUser` | VM disks |
+| `/sdn/zones/localnetwork/vmbr0` | `PVESDNUser` | attach the VM to the bridge |
+
+`PVEVMAdmin` lacks `Pool.Audit`; without `PVEPoolUser` the pool members cannot
+be listed. With privilege separation the token only gets what **both** the user
+and the token are granted:
+
+```bash
+grant() { # grant <path> <roles>
+  pveum acl modify "$1" --roles "$2" --users claude@pve
+  pveum acl modify "$1" --roles "$2" --tokens 'claude@pve!e2e'
+}
+grant /pool/claude-test              PVEVMAdmin,PVEPoolUser
+grant /storage/claude-iso            PVEDatastoreAdmin
+grant /storage/local-lvm             PVEDatastoreUser
+grant /sdn/zones/localnetwork/vmbr0  PVESDNUser
+```
+
+## Setup on the machine that runs the test
+
+```bash
+sudo apt install git curl jq openssl openssh-client xorriso isomd5sum mtools python3-yaml
+```
+
+An AlmaLinux 10 `x86_64_v2` minimal ISO in `~/Downloads` (or `-i <file>`), and
+`~/.config/claude-proxmox/` (mode 700; another path: `PVE_CONF_DIR`):
+
+| File | Content |
+|---|---|
+| `pve.env` | `PVE_URL=https://<proxmox-host>:8006` and `PVE_NODE=<node>`; optional `PVE_POOL`, `PVE_ISO_STORE`, `PVE_DISK_STORE` |
+| `auth.header` | `Authorization: PVEAPIToken=claude@pve!e2e=<secret>` |
+| `ca.pem` | `/etc/pve/pve-root-ca.pem` from the node |
+| `id_ed25519`, `.pub` | SSH key only for the test VM (`ssh-keygen -t ed25519`) |
+| `testvm.yml` | host config from [`homeserver-config.sh`](../alma10-iso/README.md) |
+
+In `testvm.yml` use `install_network: static` with a free address, the public
+key from above as `install_ssh_pubkey`, a domain of its own and the staging CA.
+
+Point DNS records for that domain and its subdomains to the test VM's address.
+The router must allow private addresses for this domain (DNS-rebind
+protection).
