@@ -41,15 +41,6 @@ cloud.
 
 ➡️ **[Install-VPS.md](../Install-VPS.md)**
 
----
-
-### D — Cloud-init self-provision _(coming soon)_
-
-Paste a `user-data` blob into a cloud provider's "Create VM"
-form, walk away, come back to a fully-deployed homeserver. Not
-yet implemented — tracked in
-[issue #106](https://github.com/luckynrslevin/home-server/issues/106).
-
 ## What you'll have when you come back
 
 Whichever path you pick, you should end Step 3 with:

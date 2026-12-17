@@ -26,13 +26,9 @@ and come back when you do:
   AlmaLinux 9 install from USB or PXE on a mini-PC / NUC / repurposed
   laptop. Best when you have hardware in front of you and want
   reproducibility.
-- **[Cloud-init self-provision](Install-CloudInit.md)** — paste a
-  `user-data` blob into your VPS provider's "Create VM" form.
-  *(Coming soon — see the [implementation plan](CloudInit-Self-Provision-Plan.md).)*
 - **[VPS in the cloud](Install-VPS.md)** — pick AlmaLinux 9 at
   Hetzner / DigitalOcean / OVH / Linode, configure SSH access at
-  VM-create time. Manual today; cloud-init route above will
-  automate it.
+  VM-create time.
 - **[Manual install on hardware](Install-Manual.md)** — the
   AlmaLinux 9 Anaconda installer, click-through. Slowest but
   works on any hardware.
