@@ -9,7 +9,7 @@
 #
 # Targets every host in inventory by default. Use --limit to scope:
 #
-#   ansible-playbook -i inventory/hosts.yml playbooks/os-base.yml --limit dnsvserver
+#   ansible-playbook -i inventory/hosts.yml playbooks/os-base.yml --limit homeserver
 - name: Apply os-base baseline
   hosts: all
   become: false

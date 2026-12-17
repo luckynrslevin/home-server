@@ -44,8 +44,7 @@ Assistant + Ente + Paperless + Jellyfin):
 - **Comfortable**: 8 GB RAM, 4 vCPU, 160 GB disk. Recommended.
 
 For a **focused subset** (e.g. just DNS + Caddy + Syncthing):
-1 GB RAM, 1 vCPU, 20 GB disk is enough. (See `dnsvserver` in
-the example inventory for a small-footprint deploy.)
+1 GB RAM, 1 vCPU, 20 GB disk is enough.
 
 ## Step 1 — Provision the VM
 
@@ -109,5 +108,5 @@ Continue with **[Quickstart](Quickstart.md)** → Step 2.
 
 The default `platform_services` + `apps` lists assume a home-LAN
 context (NAS mounts, AirPlay, USB DAC, etc.). On a cloud VPS,
-you'll want to pare them down. The example `dnsvserver` host in
-the inventory is a good template for a small cloud-only deploy.
+you'll want to pare them down to the services that work without
+it.
