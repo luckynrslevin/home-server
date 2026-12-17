@@ -4,7 +4,7 @@ description: CRITICAL — never push credentials, passwords, keys, OR host-speci
 type: feedback
 ---
 
-NEVER push to the public `home-server` repo: (a) any security-relevant information — passwords, API keys, tokens, private keys, vault passwords — OR (b) any host-specific identifiers — real LAN IPs (e.g. `192.168.1.184`), real public domain names, real URLs, NAS volume paths, real Wi-Fi SSIDs, etc. Generic, role-shaped names that double as Ansible inventory keys (`homeserver`, `dnsvserver`, `nas`) are intentional placeholders and are *not* considered identifying — they describe a role, not a specific deployment.
+NEVER push to the public `home-server` repo: (a) any security-relevant information — passwords, API keys, tokens, private keys, vault passwords — OR (b) any host-specific identifiers — real LAN IPs (e.g. `192.168.1.184`), real public domain names, real URLs, NAS volume paths, real Wi-Fi SSIDs, etc. Generic, role-shaped names that double as Ansible inventory keys (`homeserver`, `nas`) are intentional placeholders and are *not* considered identifying — they describe a role, not a specific deployment.
 
 **Why:** The repo is public on GitHub. Credentials in version control are a direct security risk; host-specific values leak LAN topology and break the repo's reusability for other users cloning it. The repo has a private overlay at `home-server-private/` containing `inventory/host_vars/homeserver.yml` and `roles/dashboard/files/dashboard-config.yaml` for exactly this purpose.
 

@@ -1,11 +1,12 @@
 # `host_vars/<hostname>/` — split layout
 
-Each file in this directory mirrors what `homeserver.sh install` writes
+Each file in this example directory mirrors what `homeserver.sh install` writes
 into the private overlay on a real host. To kick-tire a deployment by
 hand (without running install):
 
 ```bash
-cp -r inventory/host_vars/homeserver.example inventory/host_vars/<yourhost>
+mkdir -p inventory/host_vars
+cp -r inventory/examples/homeserver.example inventory/host_vars/<yourhost>
 # Then edit each *.yml — remove the `.example` suffix is implicit:
 # every file in the dir ending in `.yml` is loaded by ansible.
 ```

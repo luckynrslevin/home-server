@@ -503,6 +503,26 @@ ensure_overlay_symlink_intact() {
     exit 1
 }
 
+# Check out <ref> in the current repo without losing the overlay symlink.
+# Older release tags keep tracked example files under inventory/host_vars/;
+# git would replace the symlink with a real directory to write them.
+checkout_release() {
+    local ref=$1 link="" rc=0
+    if [[ -L inventory/host_vars ]]; then
+        link=$(readlink inventory/host_vars)
+        rm inventory/host_vars
+        # Restore tracked files that the symlink was hiding, if any.
+        git checkout --quiet -- inventory/host_vars 2>/dev/null || true
+    fi
+    git checkout --quiet "$ref" || rc=$?
+    if [[ -n "$link" ]]; then
+        # Only git's own files can be in here: the link was in place until now.
+        rm -rf inventory/host_vars
+        ln -s "$link" inventory/host_vars
+    fi
+    return "$rc"
+}
+
 case "$VERB" in
     service)
         # homeserver.sh <service> [<action>] [args...]  →  per-service helper
@@ -638,7 +658,7 @@ case "$VERB" in
                 warn "No v${major}.x tags found. Re-running ansible against current checkout."
             elif [[ "$latest_in_major" != "$current_tag" ]]; then
                 info "Bumping release: $current_tag → $latest_in_major"
-                git checkout --quiet "$latest_in_major"
+                checkout_release "$latest_in_major"
                 # Persist the new tag back to inventory so subsequent
                 # operations agree with the on-disk state. home_server_release
                 # lives in 00-services.yml (next to platform_services + apps).
@@ -667,7 +687,7 @@ PY
                 # Ensure checkout matches inventory even if no bump needed
                 if [[ -n "$current_tag" ]] && ! git describe --tags --exact-match 2>/dev/null | grep -qx "$current_tag"; then
                     info "Checkout drift detected — checking out $current_tag"
-                    git checkout --quiet "$current_tag" || true
+                    checkout_release "$current_tag" || true
                 fi
             fi
         else
@@ -855,10 +875,10 @@ USAGE
             # --- Editor flow (extras, or `--editor` override) ---
             # Optional section files (smtp, tailscale, extras) may not
             # exist yet — seed from the .example template under
-            # inventory/host_vars/homeserver.example/ so the operator
+            # inventory/examples/homeserver.example/ so the operator
             # sees the expected schema + commented defaults.
             if [[ ! -f "$FULL_PATH" ]]; then
-                TEMPLATE="inventory/host_vars/homeserver.example/$FILE.example"
+                TEMPLATE="inventory/examples/homeserver.example/$FILE.example"
                 if [[ -f "$TEMPLATE" ]]; then
                     cp "$TEMPLATE" "$FULL_PATH"
                     info "Seeded $FULL_PATH from $TEMPLATE (edit then save to apply)."
@@ -1830,7 +1850,7 @@ if [[ "$HOME_SERVER_RELEASE" != "main" ]]; then
     if ! git -C "$INSTALL_DIR" rev-parse --verify "$HOME_SERVER_RELEASE" &>/dev/null; then
         git -C "$INSTALL_DIR" fetch --tags --quiet || true
     fi
-    if git -C "$INSTALL_DIR" checkout --quiet "$HOME_SERVER_RELEASE" 2>/dev/null; then
+    if (cd "$INSTALL_DIR" && checkout_release "$HOME_SERVER_RELEASE" 2>/dev/null); then
         ok "home-server checked out at $HOME_SERVER_RELEASE"
     else
         err "Failed to check out $HOME_SERVER_RELEASE — tag doesn't exist."

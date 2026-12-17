@@ -11,7 +11,7 @@
 #
 # Targets every host by default. Use --limit to scope:
 #
-#   ansible-playbook -i inventory/hosts.yml playbooks/os-tailscale.yml --limit dnsvserver
+#   ansible-playbook -i inventory/hosts.yml playbooks/os-tailscale.yml --limit homeserver
 - name: Apply os-tailscale role
   hosts: all
   become: false

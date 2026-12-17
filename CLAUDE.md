@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Ansible automation for a single-host home server (Fedora Server on `homeserver`, AlmaLinux 9 on `dnsvserver`). Every workload runs in podman containers via systemd quadlets. There is no orchestrator — all "deployment" is `ansible-playbook` against one host. The guiding principle is **rebuild over repair**: roles are written so a from-scratch reinstall + restore-from-backup is the supported recovery path, not in-place fixes.
+Ansible automation for a single-host home server (Fedora Server on `homeserver`). Every workload runs in podman containers via systemd quadlets. There is no orchestrator — all "deployment" is `ansible-playbook` against one host. The guiding principle is **rebuild over repair**: roles are written so a from-scratch reinstall + restore-from-backup is the supported recovery path, not in-place fixes.
 
 ## Public/private repo split
 
@@ -14,7 +14,7 @@ This repo is the **public** half. Real inventory and secrets live in a sibling p
 - `inventory/host_vars` (whole dir) → `../home-server-private/inventory/host_vars`
 - (Optional) syncthing identity files under `roles/syncthing/{files,templates}/...`
 
-Per-host config under `inventory/host_vars/<host>/` is the split-file layout: `00-services.yml`, `01-linux-users.yml`, `10-caddy.yml`, `20-extras.yml` (operator-managed), `30-smtp.yml`, `40-pihole.yml`, `50-backup.yml`, `60-tailscale.yml`, plus `apps/<svc>.yml` per deployed app. See `inventory/host_vars/homeserver.example/README.md` for the contract.
+Per-host config under `inventory/host_vars/<host>/` is the split-file layout: `00-services.yml`, `01-linux-users.yml`, `10-caddy.yml`, `20-extras.yml` (operator-managed), `30-smtp.yml`, `40-pihole.yml`, `50-backup.yml`, `60-tailscale.yml`, plus `apps/<svc>.yml` per deployed app. See `inventory/examples/homeserver.example/README.md` for the contract.
 
 `vault.pw` is also a symlink into the private repo. When working on a fresh clone these symlinks may not exist yet — see README.md "Getting Started" for the bootstrap. **Never put real hostnames, IPs, or secrets into the public repo, examples, or GitHub issues/PRs.**
 
