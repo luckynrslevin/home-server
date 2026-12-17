@@ -2,7 +2,7 @@
 
 One config file per host. From it, `build-iso.sh` builds an AlmaLinux 10 USB
 stick that installs the OS without questions and, on first boot, runs
-`homeserver.sh install -y` with the same config. No overlay repo needed.
+`homeserver.sh apply` on the same config. No overlay repo needed.
 
 ```
 homeserver-config.sh  ──►  <host>.yml  ──►  build-iso.sh  ──►  USB stick
@@ -11,8 +11,7 @@ homeserver-config.sh  ──►  <host>.yml  ──►  build-iso.sh  ──► 
                                                      install OS, reboot
                                                                │
                                      first boot: homeserver-firstboot
-                                     → ~/home-server-private (vault-encrypted)
-                                     → homeserver.sh install -y
+                                     → homeserver.sh apply
 ```
 
 ## The config file
@@ -40,11 +39,11 @@ Where the plaintext lives and when it disappears:
 | `<host>.yml` on your desktop | you — after saving it in the password manager |
 | `alma10-<host>-auto.iso` | `build-iso.sh -w` deletes it after writing the stick (`--keep-iso` to keep) |
 | `ks.cfg` on the USB stick | the installer overwrites it at the end of the install (on failure: `build-iso.sh --wipe /dev/sdX`) |
-| `~/.config/homeserver/config.yml`, kickstart copies in `/root` and installer logs on the server | `homeserver-firstboot` after a successful install |
+| kickstart copies in `/root` and installer logs on the server | `homeserver-firstboot` after a successful install |
+| `~/.config/homeserver/config.yml` on the server (mode 600) | stays: the host is deployed from it |
 
-After the first boot the secrets live only vault-encrypted in
-`~/home-server-private/inventory/host_vars/<host>/` (vault password in
-`~/home-server-private/vault.pw`).
+The server therefore holds all its secrets in plaintext, readable by the admin
+user. The copy in your password manager is the master.
 
 ## Prerequisites (Linux desktop, e.g. Mint/Ubuntu)
 
@@ -112,19 +111,19 @@ kickstart, e.g. to review it.
    (`/var/lib/homeserver/firstboot.done`) and never runs again.
 
 If it fails, fix the cause (e.g. a wrong token: edit
-`~/home-server-private/inventory/host_vars/<host>/00-config.yml`) and run
-`sudo systemctl restart homeserver-firstboot`. The plaintext config stays on
-the server until the install succeeds.
+`~/.config/homeserver/config.yml` on the server) and run
+`sudo systemctl restart homeserver-firstboot`.
 
 Then wipe the stick on your desktop: `./build-iso.sh --wipe /dev/sdX` (only
 needed if the installer reported that it could not wipe it; harmless otherwise).
 
 ## Notes
 
-- The local `~/home-server-private` is a plain git repo without remote. Add one
-  if you want (`git remote add origin …`) — or don't: the config file in your
-  password manager is enough to rebuild.
-- Keep using `homeserver.sh add/remove/config` on the server for later changes,
-  and update the config file with `homeserver-config.sh` so a rebuild matches.
+- **Later changes:** edit the file with `homeserver-config.sh` (it also creates
+  secrets for newly selected services), save it in your password manager, copy
+  it to the server and run `~/home-server/homeserver.sh apply <file>`. A branch
+  or tag given as `home_server_release` is checked out by `apply`.
+- `apply` does not uninstall a service that you removed from the file.
+  `homeserver.sh add/remove/config/upgrade` refuse to run on such a host.
 - Routers with DNS-rebind protection (OpenWrt, Fritz!Box) must allow the
   server's domain, see the DNS-provider guide.

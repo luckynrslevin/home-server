@@ -255,9 +255,14 @@ fetch_log
 
 # ------------------------------------------------------------------ 5. verify
 log "running verify tags on the VM"
-# The host config must live in the overlay, not in the repo checkout (#310).
-vssh '[ -L ~/home-server/inventory/host_vars ]' \
-  || die "inventory/host_vars is not a symlink into the private overlay"
+# The host must run from its one config file, and applying it again must work.
+vssh 'grep -qx "inventory = inventory/config.py" ~/home-server/ansible.cfg' \
+  || die "ansible.cfg does not use the config file inventory"
+[[ "$(vssh 'stat -c %a ~/.config/homeserver/config.yml')" == 600 ]] \
+  || die "stored config file is missing or not mode 600"
+log "applying the stored config again"
+vssh "bash ~/home-server/homeserver.sh apply" 2>&1 | redact >"$RESULTS/apply.log" \
+  || { tail -40 "$RESULTS/apply.log" >&2; die "second apply failed"; }
 # Skipped tasks (roles that are not deployed) are hidden: what is listed ran.
 vssh "cd ~/home-server && ANSIBLE_DISPLAY_SKIPPED_HOSTS=false PATH=\$HOME/.local/bin:\$PATH ansible-playbook playbooks/site.yml --limit $HOST --tags verify" 2>&1 \
   | redact | tee "$RESULTS/verify.log"

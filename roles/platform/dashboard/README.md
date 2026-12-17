@@ -11,13 +11,13 @@ The HTML is written to `/var/www/dashboard/index.html` and served by the
 
 ## Auto-discovery contract
 
-There is **no per-host config file** for the dashboard. Every 15 minutes
-the generator (`/usr/local/bin/home-server-dashboard.py`) reads:
+Nothing to configure. Every 15 minutes the generator
+(`/usr/local/bin/home-server-dashboard.py`) reads:
 
-- `inventory/host_vars/<host>/00-services.yml` →
-  `platform_services + apps` decides what to render.
-- `inventory/host_vars/<host>/10-caddy.yml` → `caddy_domain` builds the
-  public URLs.
+- `/etc/home-server-dashboard.json`, written by the role at deploy time from
+  the host's variables (no secrets): `platform_services` + `apps` decide what
+  to render, `caddy_domain` builds the public URLs, the optional
+  `nas_host_display` is shown next to backup paths.
 - `roles/{platform,apps}/<svc>/meta/install.yml` of each enabled
   service:
   - `display_name` → table heading
@@ -29,9 +29,8 @@ the generator (`/usr/local/bin/home-server-dashboard.py`) reads:
   status, and the volumes actually mounted in *that* container (volume-
   type mounts only; bind mounts are filtered out).
 
-Adding a service: `homeserver.sh add <svc>` updates `platform_services`/
-`apps`. The dashboard picks it up on the next 15-min tick. No
-dashboard-specific work needed in the role beyond what's already there.
+Adding a service needs no dashboard-specific work: the next deploy rewrites
+the JSON file.
 
 ## URL hints on `caddy_reverse_proxy_services` entries
 

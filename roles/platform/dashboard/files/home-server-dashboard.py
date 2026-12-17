@@ -6,9 +6,9 @@ Generates a static HTML dashboard showing one table per deployed service:
 - Service name, aggregate status, public links, last backup
 - Per-container: image, image age, podman-auto-update status, mounted volumes
 
-Auto-discovery contract (no per-host config file):
-- Enabled services come from
-  inventory/host_vars/<host>/00-services.yml -> platform_services + apps.
+Auto-discovery contract:
+- Enabled services and the domain come from /etc/home-server-dashboard.json,
+  written by the dashboard role at deploy time (no secrets).
 - Display metadata comes from each role's roles/<layer>/<svc>/meta/install.yml:
     display_name                                        -> dashboard heading
     side_effects.my_linux_users (first entry)           -> rootless user / uid
@@ -27,7 +27,6 @@ import argparse
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 from datetime import datetime
@@ -47,10 +46,9 @@ BACKUP_DIR = "/var/log"
 # rate limit) instead of falling back to "Unknown".
 STATE_PATH = "/var/lib/home-server-dashboard/state.json"
 
-# Default install layout: homeserver.sh deploys to /home/ansible/home-server,
-# inventory is symlinked into the overlay. Both paths are overridable via
-# CLI args / env vars for non-default installs.
-DEFAULT_INVENTORY_DIR = "/home/ansible/home-server/inventory"
+# Default install layout: homeserver.sh deploys to /home/ansible/home-server.
+# Both paths are overridable via CLI args / env vars for other installs.
+DEFAULT_CONFIG = "/etc/home-server-dashboard.json"
 DEFAULT_ROLES_DIR = "/home/ansible/home-server/roles"
 
 # Services that have no UI / no dashboard tile. caddy fronts everything and
@@ -65,15 +63,8 @@ DASHBOARD_HIDDEN_SERVICES = {
 # Inventory + meta loading
 # ---------------------------------------------------------------------------
 
-def _vault_constructor(loader, node):  # noqa: ARG001
-    """Treat !vault tags as opaque None — the dashboard never needs
-    decrypted secrets, so we just skip them without erroring out."""
-    return None
-
-
 def _safe_yaml_load(path):
-    """yaml.safe_load with a !vault constructor that returns None.
-    Returns the parsed doc, or None if the file is missing / empty."""
+    """yaml.safe_load. Returns None if the file is missing or empty."""
     if not os.path.exists(path):
         return None
     if yaml is None:
@@ -81,28 +72,23 @@ def _safe_yaml_load(path):
             "PyYAML required: `dnf install python3-pyyaml` (the dashboard "
             "role's tasks/main.yml installs this on deploy)."
         )
-    Loader = yaml.SafeLoader  # noqa: N806
-    Loader.add_constructor("!vault", _vault_constructor)
     with open(path) as f:
-        return yaml.load(f, Loader=Loader)
+        return yaml.safe_load(f)
 
 
-def load_host_inventory(inventory_dir, host):
-    """Return {platform_services, apps, caddy_domain, nas_host_display}
-    by reading the split host_vars layout directly off disk. Each value
-    defaults to a sensible empty if its file is missing."""
-    base = os.path.join(inventory_dir, "host_vars", host)
-    services_doc = _safe_yaml_load(os.path.join(base, "00-services.yml")) or {}
-    caddy_doc = _safe_yaml_load(os.path.join(base, "10-caddy.yml")) or {}
-    # 20-extras.yml is operator-managed; it can carry nas_host_display
-    # (cosmetic, shown next to backup_share paths) and future
-    # dashboard_overrides hooks.
-    extras_doc = _safe_yaml_load(os.path.join(base, "20-extras.yml")) or {}
+def load_host_config(path):
+    """Return {platform_services, apps, caddy_domain, nas_host_display} from
+    the file the dashboard role writes at deploy time. It holds no secrets."""
+    try:
+        with open(path) as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        doc = {}
     return {
-        "platform_services": services_doc.get("platform_services") or [],
-        "apps": services_doc.get("apps") or [],
-        "caddy_domain": caddy_doc.get("caddy_domain") or "",
-        "nas_host_display": extras_doc.get("nas_host_display") or "",
+        "platform_services": doc.get("platform_services") or [],
+        "apps": doc.get("apps") or [],
+        "caddy_domain": doc.get("caddy_domain") or "",
+        "nas_host_display": doc.get("nas_host_display") or "",
     }
 
 
@@ -830,19 +816,14 @@ def render_dashboard(services, generated_at):
 def parse_args(argv):
     p = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     p.add_argument(
-        "--inventory-dir",
-        default=os.environ.get("HOMESERVER_INVENTORY_DIR", DEFAULT_INVENTORY_DIR),
-        help="Path to inventory/ (default: %(default)s)",
+        "--config",
+        default=os.environ.get("HOMESERVER_DASHBOARD_CONFIG", DEFAULT_CONFIG),
+        help="Host data written by the dashboard role (default: %(default)s)",
     )
     p.add_argument(
         "--roles-dir",
         default=os.environ.get("HOMESERVER_ROLES_DIR", DEFAULT_ROLES_DIR),
         help="Path to roles/ (default: %(default)s)",
-    )
-    p.add_argument(
-        "--host",
-        default=os.environ.get("HOMESERVER_HOST", socket.gethostname().split(".")[0]),
-        help="Hostname to render (default: this machine's short hostname)",
     )
     p.add_argument(
         "--output-dir", default=OUTPUT_DIR,
@@ -857,13 +838,9 @@ def main(argv=None):
     state = load_state(STATE_PATH)
     last_known = state.get("update_status", {}) or {}
 
-    inventory = load_host_inventory(args.inventory_dir, args.host)
+    inventory = load_host_config(args.config)
     if not (inventory["platform_services"] or inventory["apps"]):
-        print(
-            "ERROR: no inventory found at %s for %s — nothing to render."
-            % (args.inventory_dir, args.host),
-            file=sys.stderr,
-        )
+        print("ERROR: no services in %s — nothing to render." % args.config, file=sys.stderr)
         return 1
 
     specs = build_service_specs(inventory, args.roles_dir)

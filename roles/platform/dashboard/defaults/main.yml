@@ -1,5 +1,5 @@
-# Dashboard auto-discovers what to render from the split host_vars layout
-# and each role's meta/install.yml. No per-host config file. See README.
+# Dashboard auto-discovers what to render from the deployed services and each
+# role's meta/install.yml. Nothing to configure. See README.
 
 # Post-install smoke tests (tasks/verify.yml).
 dashboard_run_verification: true

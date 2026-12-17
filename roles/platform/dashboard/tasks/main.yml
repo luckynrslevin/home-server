@@ -1,8 +1,8 @@
 ---
 # Deploy the home server dashboard: static HTML generator.
 # The dashboard script runs every 15 minutes via systemd timer and
-# auto-discovers what to render by reading the split inventory + each
-# role's meta/install.yml (see role README for the contract).
+# auto-discovers what to render from /etc/home-server-dashboard.json and
+# each role's meta/install.yml (see role README for the contract).
 
 - name: Install PyYAML for dashboard script
   become: true
@@ -23,6 +23,19 @@
     path: /etc/home-server-dashboard.yaml
     state: absent
 
+# What the generator needs to know about this host, taken from the variables of
+# this run so that it works with any inventory. No secrets.
+- name: Write the dashboard's host data
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/home-server-dashboard.json
+    mode: "0644"
+    content: >-
+      {{ {'platform_services': platform_services | default([]),
+          'apps': apps | default([]),
+          'caddy_domain': caddy_domain,
+          'nas_host_display': nas_host_display | default('')} | to_nice_json }}
+
 - name: Create dashboard output directory
   become: true
   ansible.builtin.file:
@@ -33,9 +46,8 @@
 - name: Deploy dashboard generator systemd service
   become: true
   ansible.builtin.template:
-    # Templated (not copied) because ExecStart embeds the on-host
-    # inventory + roles paths, which differ per install user
-    # (e.g. /home/ds/home-server/inventory vs /home/ansible/...).
+    # Templated (not copied) because ExecStart embeds the on-host roles path,
+    # which differs per install user.
     src: home-server-dashboard.service.j2
     dest: /etc/systemd/system/home-server-dashboard.service
     mode: "0644"
