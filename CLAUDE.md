@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Ansible automation for a single-host home server (Fedora Server on `homeserver`, AlmaLinux 9 on `dnsvserver`). Every workload runs in podman containers via systemd quadlets. There is no orchestrator — all "deployment" is `ansible-playbook` against one host. The guiding principle is **rebuild over repair**: roles are written so a from-scratch reinstall + restore-from-backup is the supported recovery path, not in-place fixes.
+Ansible automation for a single-host home server (Fedora Server on `homeserver`). Every workload runs in podman containers via systemd quadlets. There is no orchestrator — all "deployment" is `ansible-playbook` against one host. The guiding principle is **rebuild over repair**: roles are written so a from-scratch reinstall + restore-from-backup is the supported recovery path, not in-place fixes.
 
 ## Public/private repo split
 
