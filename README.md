@@ -80,7 +80,7 @@ manual / requires extra setup · **−** absent or actively contrary
 | Polished web UI for daily ops | o | + | + | + | + |
 | Curated application catalog (one-click install) | o | + | + | + | + |
 | Built-in SSO / LDAP across all installed apps | o <br>*(Nextcloud as OIDC provider for apps that support it)* | − | − | − | + |
-| Ready-made VPS image at common hosters | − <br>*(cloud-init self-provision planned)* | + | o | o | o |
+| Ready-made VPS image at common hosters | − | + | o | o | o |
 | One-command install of the *whole* stack | + | o | + | + | + |
 | Mandatory HTTPS for every service via real Let's Encrypt certs | + | o | o | − | + |
 | Tailscale / mesh-VPN integration first-class | + | o | + | o | − |

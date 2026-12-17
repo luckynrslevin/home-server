@@ -89,7 +89,5 @@ If `OK` prints, you're done. Continue with
 
 - Need a **cloud** box, not a physical one: see
   [Install-VPS.md](Install-VPS.md).
-- Want the **fully-automated, paste-once** path on a cloud VPS: see
-  [Install-CloudInit.md](Install-CloudInit.md).
 - Doing a one-off hand-installed box where reproducibility doesn't
   matter: [Install-Manual.md](Install-Manual.md) is faster.

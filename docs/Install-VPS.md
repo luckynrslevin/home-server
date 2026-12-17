@@ -11,11 +11,6 @@ End state: AlmaLinux 9 booted at a hosting provider, you can SSH
 in as a non-root sudo user. Ready for the
 [Quickstart](Quickstart.md).
 
-> [!NOTE]
-> The future [cloud-init self-provisioning](Install-CloudInit.md)
-> path will combine the steps below with the full Ansible deploy
-> in a single paste. Until that lands, this is the manual route.
-
 ## Picking a provider
 
 Any provider that offers AlmaLinux 9 cloud images works. As of
