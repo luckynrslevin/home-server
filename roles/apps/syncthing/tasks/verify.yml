@@ -1,0 +1,56 @@
+---
+# Post-install smoke tests. Hard-fails the playbook when Syncthing is up but
+# not actually usable. Re-runnable with `--tags verify`. Skip with
+# `--skip-tags verify` or set `syncthing_run_verification: false`.
+
+- name: Verify syncthing container is running
+  become: true
+  ansible.builtin.command:
+    cmd: >-
+      su - syncthg -c "podman inspect syncthing
+      --format '{{ '{{' }}.State.Status{{ '}}' }}'"
+  register: _syncthing_verify_running
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: _syncthing_verify_running.stdout | trim == "running"
+
+# Exercises reverse proxy + TLS + the Syncthing GUI in one go.
+- name: Probe the Syncthing health endpoint through Caddy
+  ansible.builtin.uri:
+    url: "https://syncthing.{{ caddy_domain }}/rest/noauth/health"
+    return_content: true
+    timeout: 10
+    # The certificate may still be on its way on a fresh deploy (or come
+    # from a staging CA); the app is what is tested here.
+    validate_certs: false
+  register: _syncthing_verify_health
+  retries: 30
+  delay: 10
+  until: >-
+    _syncthing_verify_health.status == 200 and
+    (_syncthing_verify_health.json.status | default('')) == 'OK'
+
+# Sync traffic does not pass Caddy: the port must be listening and open.
+- name: Verify the sync port accepts connections
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ syncthing_listen_port }}"
+    timeout: 30
+
+- name: Read the open firewall ports
+  become: true
+  ansible.builtin.command:
+    cmd: firewall-cmd --list-ports
+  register: _syncthing_verify_firewall
+  changed_when: false
+
+- name: Assert sync and discovery ports are open
+  ansible.builtin.assert:
+    that:
+      - item in _syncthing_verify_firewall.stdout.split()
+    fail_msg: "{{ item }} is not open in the firewall"
+  loop:
+    - "{{ syncthing_listen_port }}/tcp"
+    - "{{ syncthing_listen_port }}/udp"
+    - "{{ syncthing_discovery_port }}/udp"
