@@ -248,6 +248,17 @@ warn()  { echo -e "${YELLOW}==> WARNING:${NC} $*"; }
 err()   { echo -e "${ERR_RED}==> ERROR:${ERR_NC} $*" >&2; }
 ask()   { echo -en "${BOLD}$*${NC} "; }
 
+# API tokens and auth keys never contain whitespace. A value with spaces is a
+# placeholder or paste error that would only surface later (broken Caddyfile).
+# Usage: require_token <var-name> <value>. No-op for other variables.
+require_token() {
+    [[ "$1" == *_token || "$1" == *_auth_key ]] || return 0
+    if [[ "$2" =~ [[:space:]] ]]; then
+        err "$1 must not contain spaces — use the token itself."
+        exit 1
+    fi
+}
+
 # --- Inventory-as-source-of-truth helpers ---
 # EXISTING_VARS_JSON holds the decrypted host_vars dict from a
 # previous homeserver.sh run. Populated by load_existing_inventory() after
@@ -962,6 +973,7 @@ PY
                 else
                     prompt_default "$vname" "$vprompt" "$vdefault"
                 fi
+                require_token "$vname" "${!vname}"
                 NEW_VALUES["$vname"]="${!vname}"
                 NEW_VAULT["$vname"]="$vvault"
             done 3<<< "$SPEC"
@@ -1903,6 +1915,7 @@ if [[ " $ACME_SINGLE_TOKEN_PROVIDERS " == *" $ACME_PROVIDER "* ]]; then
         prompt_default_hidden caddy_acme_token "$ACME_PROVIDER API token (input hidden)"
     fi
     ACME_TOKEN="$caddy_acme_token"
+    require_token caddy_acme_token "$ACME_TOKEN"
     if [[ -z "$ACME_TOKEN" ]]; then
         err "$ACME_PROVIDER API token is required."
         exit 1

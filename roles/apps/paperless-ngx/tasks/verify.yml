@@ -1,0 +1,49 @@
+---
+# Post-install smoke tests. Hard-fails the play when Paperless-ngx is up but
+# not actually serving. Re-runnable with `--tags verify`. Skip with
+# `--skip-tags verify` or set `paperless_run_verification: false`.
+
+# On a first deploy the units are still pulling their images when the play
+# gets here, so both checks wait (up to 15 minutes) instead of failing at once.
+- name: Verify Paperless containers are running
+  become: true
+  ansible.builtin.command:
+    cmd: >-
+      su - paperless -c "podman inspect {{ item }}
+      --format '{{ '{{' }}.State.Status{{ '}}' }}'"
+  register: _paperless_verify_running
+  changed_when: false
+  retries: 90
+  delay: 10
+  until: _paperless_verify_running.stdout | trim == "running"
+  loop: >-
+    {{ ['paperless-ngx', 'paperless-db', 'paperless-redis', 'paperless-gotenberg']
+       + (['paperless-sftp'] if paperless_sftp_ingest_enabled | bool else []) }}
+
+- name: Verify Paperless database accepts connections
+  become: true
+  ansible.builtin.command:
+    cmd: su - paperless -c "podman exec paperless-db pg_isready -U paperless -d paperless"
+  register: _paperless_verify_db
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: _paperless_verify_db.rc == 0
+
+# Through Caddy: exercises reverse proxy, TLS and the app in one go. The
+# first start runs database migrations, hence the long retry window.
+- name: Probe the Paperless login page through Caddy
+  vars:
+    _host: "paperless.{{ caddy_domain }}"
+    _port: "{{ caddy_listen_port_https | default(443) }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['curl', '--silent', '--show-error', '--fail', '--location', '--max-time', '10',
+          '--resolve', _host ~ ':' ~ _port ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
+         + ['https://' ~ _host ~ ':' ~ _port ~ '/accounts/login/'] }}
+  register: _paperless_verify_login
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: _paperless_verify_login.rc == 0 and 'Paperless' in _paperless_verify_login.stdout
