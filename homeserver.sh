@@ -93,7 +93,7 @@ find_vault_yml() {
     return 1
 }
 
-if [[ "${1:-}" =~ ^(install|add|remove|config|upgrade|backup|restore|uninstall|secret)$ ]]; then
+if [[ "${1:-}" =~ ^(install|apply|add|remove|config|upgrade|backup|restore|uninstall|secret)$ ]]; then
     VERB="$1"
     shift
 elif [[ -n "${1:-}" ]] && _svc_path=$(resolve_role_path "$_self_dir" "$1") && [[ -d "$_svc_path/scripts" ]]; then
@@ -135,6 +135,26 @@ for arg in "$@"; do
 done
 set -- "${NORMALIZED_ARGS[@]:-}"
 
+# apply takes the config file as its one positional argument, before or after
+# the flags.
+APPLY_FILE=""
+if [[ "$VERB" == "apply" ]]; then
+    APPLY_ARGS=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -r) APPLY_ARGS+=("-r" "${2:-}"); shift; [[ $# -gt 0 ]] && shift ;;
+            -*) APPLY_ARGS+=("$1"); shift ;;
+            "") shift ;;
+            *)
+                [[ -z "$APPLY_FILE" ]] || { echo "ERROR: apply takes one config file" >&2; exit 2; }
+                APPLY_FILE="$1"; shift ;;
+        esac
+    done
+    # Resolve now: later steps change the directory.
+    [[ -z "$APPLY_FILE" ]] || APPLY_FILE=$(readlink -f "$APPLY_FILE")
+    set -- "${APPLY_ARGS[@]:-}"
+fi
+
 while getopts ":i:h:v:r:yH" opt; do
     case $opt in
         i) OVERLAY_URL_FLAG="$OPTARG" ;;
@@ -148,6 +168,8 @@ Usage: homeserver.sh [VERB] [flags]
        homeserver.sh <service> [<action>] [args...]
 
 Verbs:
+  apply [<file>]  Install or update this host from its config file
+                  (default: the copy in ~/.config/homeserver/config.yml).
   install         First install or interactive re-install (default).
   add <svc>       Add a service that wasn't deployed before.
   remove <svc>    Remove a service. Data volumes preserved unless --purge.
@@ -197,6 +219,162 @@ USAGE
 done
 
 fi  # end: top-level flag parsing skipped for VERB=service
+
+# Packages and ansible-core. Needs /etc/os-release to be sourced.
+install_prerequisites() {
+info "Installing prerequisites..."
+
+# `pipx` lives in EPEL on AlmaLinux / Rocky / RHEL / CentOS-9 and in
+# the base repos on Fedora. Enable EPEL on the RHEL-9 family before
+# the install; on Fedora the block is skipped.
+#
+# We also install `python3.11` on the RHEL-9 family because:
+#   - AL9's default system Python is 3.9.
+#   - pipx defaults to building its venvs against the system Python.
+#   - ansible-core 2.16+ requires Python ≥ 3.10.
+#   - On Python 3.9, pipx caps us at ansible-core 2.15.x, which has
+#     a parser bug in include_tasks/role-include path resolution
+#     (TypeError: expected str, ... not NoneType) that this project's
+#     Galaxy podman_quadlet role triggers reliably.
+# python3.11 ships in AL9 AppStream; Fedora's system Python is
+# already current so this whole block is a no-op there.
+PIPX_PYTHON_ARG=()
+if [[ "${ID:-}" =~ ^(almalinux|rocky|centos|rhel)$ ]]; then
+    if [[ "${VERSION_ID%%.*}" == 9 ]]; then
+        # EL9: system Python 3.9 caps ansible-core at 2.15 -> use python3.11
+        sudo dnf install -y epel-release python3.11 &>/dev/null \
+            || sudo dnf install -y epel-release python3.11
+        PIPX_PYTHON_ARG=(--python python3.11)
+    else
+        # EL10+: system Python 3.12 is new enough; EPEL still needed for pipx
+        sudo dnf install -y epel-release &>/dev/null \
+            || sudo dnf install -y epel-release
+    fi
+fi
+
+sudo dnf install -y podman git openssl acl python3-pyyaml python3-ruamel-yaml pipx &>/dev/null \
+    || sudo dnf install -y podman git openssl acl python3-pyyaml python3-ruamel-yaml pipx
+
+# Hard-fail if pipx still isn't on PATH — usually means EPEL is
+# misconfigured on AL/Rocky.
+if ! command -v pipx &>/dev/null; then
+    err "pipx not available after install — EPEL likely missing on AlmaLinux/Rocky."
+    err "Try: sudo dnf install -y epel-release && sudo dnf install -y pipx"
+    exit 1
+fi
+
+# Install ansible-core via pipx (latest available for the chosen
+# Python). With python3.11 we get ansible-core 2.18.x; without the
+# override on Fedora we get whatever's current for system Python.
+if ! command -v ansible-playbook &>/dev/null; then
+    pipx install "${PIPX_PYTHON_ARG[@]}" ansible-core &>/dev/null
+    # Inject the full ansible package for built-in collections.
+    pipx inject ansible-core ansible &>/dev/null
+fi
+
+# pipx installs into ~/.local/bin which isn't always on PATH for a
+# fresh AlmaLinux 9 user (depends on ~/.bash_profile sourcing it).
+# Make sure subsequent ansible-playbook calls in this script find it.
+export PATH="$HOME/.local/bin:$PATH"
+
+if ! command -v ansible-playbook &>/dev/null; then
+    err "ansible-playbook not on PATH after pipx install."
+    err "Expected at $HOME/.local/bin/ansible-playbook"
+    exit 1
+fi
+
+ok "Prerequisites installed: $(ansible-playbook --version 2>/dev/null | head -1)"
+}
+
+# A records for <domain> and *.<domain>. Reads CADDY_DOMAIN, ACME_PROVIDER,
+# ACME_TOKEN, DESEC_SUBDOMAIN, SERVER_IP and YES_FLAG.
+setup_dns() {
+if [[ "$ACME_PROVIDER" == "desec" ]]; then
+    # Writes `*.<sub>.dedyn.io` and `<sub>.dedyn.io` → SERVER_IP.
+    # PATCH on the rrset collection is idempotent — safe to re-run.
+    # Also clears `_acme-challenge.<sub>` TXT (issue #170: stale TXT
+    # from a failed previous order). records=[] deletes the rrset.
+    # Non-fatal: existing records keep working even if the token can
+    # no longer be used.
+    api_body=$(cat <<JSON
+[
+  {"subname":"","type":"A","ttl":3600,"records":["$SERVER_IP"]},
+  {"subname":"*","type":"A","ttl":3600,"records":["$SERVER_IP"]},
+  {"subname":"_acme-challenge","type":"TXT","ttl":3600,"records":[]}
+]
+JSON
+)
+    api_resp=$(curl -sS -w "\n%{http_code}" -X PATCH \
+        "https://desec.io/api/v1/domains/${DESEC_SUBDOMAIN}.dedyn.io/rrsets/" \
+        -H "Authorization: Token $ACME_TOKEN" \
+        -H "Content-Type: application/json" \
+        --data-binary "$api_body" 2>&1)
+    api_code=$(echo "$api_resp" | tail -n1)
+    api_body_resp=$(echo "$api_resp" | head -n -1)
+    if [[ "$api_code" == "200" ]]; then
+        ok "deSEC: ${DESEC_SUBDOMAIN}.dedyn.io and *.${DESEC_SUBDOMAIN}.dedyn.io → $SERVER_IP"
+    else
+        warn "deSEC API call failed (HTTP $api_code): $api_body_resp"
+        warn "A records were not updated. Caddy needs the same token for certificates,"
+        warn "so certificate issuance will fail until the token works again."
+    fi
+else
+    echo
+    echo "Create these two A records at $ACME_PROVIDER (once; skip if they exist):"
+    echo
+    printf '    %-40s A   %s\n' "$CADDY_DOMAIN" "$SERVER_IP"
+    printf '    %-40s A   %s\n' "*.$CADDY_DOMAIN" "$SERVER_IP"
+    echo
+    echo "  Most providers want names relative to the zone, e.g. for domain"
+    echo "  'home.example.com' in zone 'example.com': 'home' and '*.home'."
+    echo
+fi
+
+# doh_a <name> — print the A records of <name> via DNS-over-HTTPS
+# (port 443, so it works where outbound port 53 is blocked).
+doh_a() {
+    local name=$1 url
+    for url in "https://dns.google/resolve?name=${name}&type=A" \
+               "https://cloudflare-dns.com/dns-query?name=${name}&type=A"; do
+        if curl -fsS --max-time 5 -H 'accept: application/dns-json' "$url" 2>/dev/null \
+            | python3 -c 'import json,sys; print(" ".join(a["data"] for a in json.load(sys.stdin).get("Answer", []) if a.get("type") == 1))' 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+DNS_CHECK_NAMES=("$CADDY_DOMAIN" "dns-check.$CADDY_DOMAIN")
+dns_attempt=0
+while true; do
+    dns_ok=true
+    for name in "${DNS_CHECK_NAMES[@]}"; do
+        got=$(doh_a "$name" || true)
+        if [[ " $got " == *" $SERVER_IP "* ]]; then
+            ok "DNS: $name → $SERVER_IP"
+        else
+            warn "DNS: $name → ${got:-<no A record>} (expected $SERVER_IP)"
+            dns_ok=false
+        fi
+    done
+    [[ "$dns_ok" == true ]] && break
+    dns_attempt=$((dns_attempt + 1))
+    if [[ "$YES_FLAG" == "true" ]]; then
+        if (( dns_attempt >= 30 )); then
+            warn "DNS records still missing after 5 min — continuing; Caddy's verify step will fail until they exist."
+            break
+        fi
+        sleep 10
+        continue
+    fi
+    ask "Records missing or not propagated yet. [Enter] check again, [s] skip:"
+    read -r dns_answer
+    if [[ "$dns_answer" =~ ^[sS] ]]; then
+        warn "Skipping DNS check — services won't be reachable by name until the records exist."
+        break
+    fi
+done
+}
 
 # --- Require file execution (not pipe) — install verb only ---
 # The install flow has interactive prompts and needs terminal stdin.
@@ -444,6 +622,9 @@ ensure_ansible_cfg() {
     local cfg="$INSTALL_DIR/ansible.cfg"
     local example="$INSTALL_DIR/ansible.cfg.example"
     local target_vault="${VAULT_PW_FILE:-$HOME/.vaultpw}"
+    if grep -qs '^inventory = inventory/config.py' "$cfg"; then
+        return 0
+    fi
     if [[ -f "$cfg" ]]; then
         # Already pointing at a usable vault file? Nothing to do.
         local current
@@ -523,6 +704,14 @@ checkout_release() {
     return "$rc"
 }
 
+# A config-managed host has no split inventory files to edit.
+if [[ "$VERB" =~ ^(add|remove|config|secret|upgrade|install)$ ]] \
+        && grep -qs '^inventory = inventory/config.py' "$INSTALL_DIR/ansible.cfg"; then
+    err "This host is managed by its config file, so '$VERB' does not apply."
+    err "Edit the file (scripts/alma10-iso/homeserver-config.sh), then: homeserver.sh apply <file>"
+    exit 2
+fi
+
 case "$VERB" in
     service)
         # homeserver.sh <service> [<action>] [args...]  →  per-service helper
@@ -600,6 +789,68 @@ case "$VERB" in
         ;;
     install)
         ;;  # Falls through to Step 1 below.
+    apply)
+        # homeserver.sh apply [<config.yml>]: install or update this host from
+        # its one config file. Without a file the stored copy is applied again.
+        # This branch ends with exit: the checkout below may replace this very
+        # script, which is safe only because bash has parsed the whole case.
+        STORED="$HOME/.config/homeserver/config.yml"
+        SOURCE="${APPLY_FILE:-$STORED}"
+        [[ -r "$SOURCE" ]] || { err "Config file not readable: $SOURCE"; exit 1; }
+        SOURCE=$(readlink -f "$SOURCE")
+        if [[ -e "$INSTALL_DIR/inventory/host_vars" || -L "$INSTALL_DIR/inventory/host_vars" ]]; then
+            err "$INSTALL_DIR uses a private overlay (inventory/host_vars), which would override the config file."
+            err "apply does not take over such a host yet (see issue #319)."
+            exit 1
+        fi
+        install_prerequisites
+        cfg() {
+            python3 -c 'import sys,yaml; v=(yaml.safe_load(open(sys.argv[1])) or {}).get(sys.argv[2]); print("" if v is None else v)' \
+                "$SOURCE" "$1"
+        }
+        REF="${RELEASE_FLAG:-$(cfg home_server_release)}"
+        REF="${REF:-main}"
+        cd "$HOME"
+        [[ -d "$INSTALL_DIR/.git" ]] \
+            || git clone --quiet https://github.com/luckynrslevin/home-server.git "$INSTALL_DIR"
+        cd "$INSTALL_DIR"
+        git fetch --quiet --tags origin
+        if git rev-parse --verify --quiet "refs/remotes/origin/$REF" >/dev/null; then
+            git checkout --quiet -B "$REF" "origin/$REF"
+        else
+            git checkout --quiet "$REF" || { err "Release '$REF' does not exist."; exit 1; }
+        fi
+        ok "home-server checked out at $REF"
+        [[ -x inventory/config.py ]] || { err "Release '$REF' cannot be installed from a config file."; exit 1; }
+        python3 scripts/check_config.py "$SOURCE" \
+            || { err "Complete the file with scripts/alma10-iso/homeserver-config.sh, then apply again."; exit 1; }
+        if [[ "$SOURCE" != "$(readlink -f "$STORED")" ]]; then
+            mkdir -p "$(dirname "$STORED")"
+            install -m 600 "$SOURCE" "$STORED"
+            ok "Config stored at $STORED"
+        fi
+        SOURCE="$STORED"
+        chmod 600 "$STORED"
+        ansible-galaxy install -r roles/requirements.yml --force >/dev/null
+        sed -e 's|^inventory = .*|inventory = inventory/config.py|' \
+            -e '/^vault_password_file/d' ansible.cfg.example >ansible.cfg
+        printf '\n[inventory]\n# An unreadable config must fail, not give an empty run.\nany_unparsed_is_failed = True\n' >>ansible.cfg
+        CADDY_DOMAIN="$(cfg caddy_domain)"
+        ACME_PROVIDER="$(cfg caddy_acme_provider)"
+        ACME_TOKEN="$(cfg caddy_acme_token)"
+        DESEC_SUBDOMAIN="$(cfg caddy_acme_subdomain)"
+        SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+        YES_FLAG=true
+        setup_dns
+        info "Deploying..."
+        ansible-playbook playbooks/site.yml
+        # Containers of a fresh install are still starting when the dashboard
+        # was generated during the run.
+        sleep 30
+        sudo systemctl start home-server-dashboard.service 2>/dev/null || true
+        ok "Applied. https://$CADDY_DOMAIN"
+        exit 0
+        ;;
     backup)
         # The backup is a standalone systemd service deployed by the
         # backup role during `install`. Trigger it via systemctl, not
@@ -1437,68 +1688,7 @@ echo
 # ============================================================================
 # Step 1: Install prerequisites
 # ============================================================================
-info "Step 1/7: Installing prerequisites..."
-
-# `pipx` lives in EPEL on AlmaLinux / Rocky / RHEL / CentOS-9 and in
-# the base repos on Fedora. Enable EPEL on the RHEL-9 family before
-# the install; on Fedora the block is skipped.
-#
-# We also install `python3.11` on the RHEL-9 family because:
-#   - AL9's default system Python is 3.9.
-#   - pipx defaults to building its venvs against the system Python.
-#   - ansible-core 2.16+ requires Python ≥ 3.10.
-#   - On Python 3.9, pipx caps us at ansible-core 2.15.x, which has
-#     a parser bug in include_tasks/role-include path resolution
-#     (TypeError: expected str, ... not NoneType) that this project's
-#     Galaxy podman_quadlet role triggers reliably.
-# python3.11 ships in AL9 AppStream; Fedora's system Python is
-# already current so this whole block is a no-op there.
-PIPX_PYTHON_ARG=()
-if [[ "${ID:-}" =~ ^(almalinux|rocky|centos|rhel)$ ]]; then
-    if [[ "${VERSION_ID%%.*}" == 9 ]]; then
-        # EL9: system Python 3.9 caps ansible-core at 2.15 -> use python3.11
-        sudo dnf install -y epel-release python3.11 &>/dev/null \
-            || sudo dnf install -y epel-release python3.11
-        PIPX_PYTHON_ARG=(--python python3.11)
-    else
-        # EL10+: system Python 3.12 is new enough; EPEL still needed for pipx
-        sudo dnf install -y epel-release &>/dev/null \
-            || sudo dnf install -y epel-release
-    fi
-fi
-
-sudo dnf install -y podman git openssl acl python3-pyyaml python3-ruamel-yaml pipx &>/dev/null \
-    || sudo dnf install -y podman git openssl acl python3-pyyaml python3-ruamel-yaml pipx
-
-# Hard-fail if pipx still isn't on PATH — usually means EPEL is
-# misconfigured on AL/Rocky.
-if ! command -v pipx &>/dev/null; then
-    err "pipx not available after install — EPEL likely missing on AlmaLinux/Rocky."
-    err "Try: sudo dnf install -y epel-release && sudo dnf install -y pipx"
-    exit 1
-fi
-
-# Install ansible-core via pipx (latest available for the chosen
-# Python). With python3.11 we get ansible-core 2.18.x; without the
-# override on Fedora we get whatever's current for system Python.
-if ! command -v ansible-playbook &>/dev/null; then
-    pipx install "${PIPX_PYTHON_ARG[@]}" ansible-core &>/dev/null
-    # Inject the full ansible package for built-in collections.
-    pipx inject ansible-core ansible &>/dev/null
-fi
-
-# pipx installs into ~/.local/bin which isn't always on PATH for a
-# fresh AlmaLinux 9 user (depends on ~/.bash_profile sourcing it).
-# Make sure subsequent ansible-playbook calls in this script find it.
-export PATH="$HOME/.local/bin:$PATH"
-
-if ! command -v ansible-playbook &>/dev/null; then
-    err "ansible-playbook not on PATH after pipx install."
-    err "Expected at $HOME/.local/bin/ansible-playbook"
-    exit 1
-fi
-
-ok "Prerequisites installed: $(ansible-playbook --version 2>/dev/null | head -1)"
+install_prerequisites
 
 # ============================================================================
 # Step 2: Clone the repo
@@ -2645,91 +2835,7 @@ ok "Generated split host_vars under inventory/host_vars/$SERVER_HOSTNAME/ (with 
 # provider the operator creates them by hand and we verify.
 info "Step 6.5/7: DNS records for $CADDY_DOMAIN..."
 
-if [[ "$ACME_PROVIDER" == "desec" ]]; then
-    # Writes `*.<sub>.dedyn.io` and `<sub>.dedyn.io` → SERVER_IP.
-    # PATCH on the rrset collection is idempotent — safe to re-run.
-    # Also clears `_acme-challenge.<sub>` TXT (issue #170: stale TXT
-    # from a failed previous order). records=[] deletes the rrset.
-    # Non-fatal: existing records keep working even if the token can
-    # no longer be used.
-    api_body=$(cat <<JSON
-[
-  {"subname":"","type":"A","ttl":3600,"records":["$SERVER_IP"]},
-  {"subname":"*","type":"A","ttl":3600,"records":["$SERVER_IP"]},
-  {"subname":"_acme-challenge","type":"TXT","ttl":3600,"records":[]}
-]
-JSON
-)
-    api_resp=$(curl -sS -w "\n%{http_code}" -X PATCH \
-        "https://desec.io/api/v1/domains/${DESEC_SUBDOMAIN}.dedyn.io/rrsets/" \
-        -H "Authorization: Token $ACME_TOKEN" \
-        -H "Content-Type: application/json" \
-        --data-binary "$api_body" 2>&1)
-    api_code=$(echo "$api_resp" | tail -n1)
-    api_body_resp=$(echo "$api_resp" | head -n -1)
-    if [[ "$api_code" == "200" ]]; then
-        ok "deSEC: ${DESEC_SUBDOMAIN}.dedyn.io and *.${DESEC_SUBDOMAIN}.dedyn.io → $SERVER_IP"
-    else
-        warn "deSEC API call failed (HTTP $api_code): $api_body_resp"
-        warn "A records were not updated. Caddy needs the same token for certificates,"
-        warn "so certificate issuance will fail until the token works again."
-    fi
-else
-    echo
-    echo "Create these two A records at $ACME_PROVIDER (once; skip if they exist):"
-    echo
-    printf '    %-40s A   %s\n' "$CADDY_DOMAIN" "$SERVER_IP"
-    printf '    %-40s A   %s\n' "*.$CADDY_DOMAIN" "$SERVER_IP"
-    echo
-    echo "  Most providers want names relative to the zone, e.g. for domain"
-    echo "  'home.example.com' in zone 'example.com': 'home' and '*.home'."
-    echo
-fi
-
-# doh_a <name> — print the A records of <name> via DNS-over-HTTPS
-# (port 443, so it works where outbound port 53 is blocked).
-doh_a() {
-    local name=$1 url
-    for url in "https://dns.google/resolve?name=${name}&type=A" \
-               "https://cloudflare-dns.com/dns-query?name=${name}&type=A"; do
-        if curl -fsS --max-time 5 -H 'accept: application/dns-json' "$url" 2>/dev/null \
-            | python3 -c 'import json,sys; print(" ".join(a["data"] for a in json.load(sys.stdin).get("Answer", []) if a.get("type") == 1))' 2>/dev/null; then
-            return 0
-        fi
-    done
-    return 1
-}
-
-DNS_CHECK_NAMES=("$CADDY_DOMAIN" "dns-check.$CADDY_DOMAIN")
-dns_attempt=0
-while true; do
-    dns_ok=true
-    for name in "${DNS_CHECK_NAMES[@]}"; do
-        got=$(doh_a "$name" || true)
-        if [[ " $got " == *" $SERVER_IP "* ]]; then
-            ok "DNS: $name → $SERVER_IP"
-        else
-            warn "DNS: $name → ${got:-<no A record>} (expected $SERVER_IP)"
-            dns_ok=false
-        fi
-    done
-    [[ "$dns_ok" == true ]] && break
-    dns_attempt=$((dns_attempt + 1))
-    if [[ "$YES_FLAG" == "true" ]]; then
-        if (( dns_attempt >= 30 )); then
-            warn "DNS records still missing after 5 min — continuing; Caddy's verify step will fail until they exist."
-            break
-        fi
-        sleep 10
-        continue
-    fi
-    ask "Records missing or not propagated yet. [Enter] check again, [s] skip:"
-    read -r dns_answer
-    if [[ "$dns_answer" =~ ^[sS] ]]; then
-        warn "Skipping DNS check — services won't be reachable by name until the records exist."
-        break
-    fi
-done
+setup_dns
 
 # ============================================================================
 # Step 7: Deploy selected services
