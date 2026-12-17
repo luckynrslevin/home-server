@@ -142,18 +142,3 @@
       Either the deploy did not pick up pihole_enable_unbound=true,
       or pihole_dns_upstreams is overriding it.
   when: pihole_enable_unbound | bool
-
-# --- Optional external leak probe (off by default — needs internet) ---
-
-- name: External DNS-leak check via Mullvad (opt-in)
-  ansible.builtin.uri:
-    url: https://am.i.mullvad.net/json
-    return_content: true
-    timeout: 10
-  register: _pihole_verify_mullvad
-  failed_when: >-
-    _pihole_verify_mullvad.json.dns | default([])
-    | selectattr('ip', 'in', ['9.9.9.9','149.112.112.112','1.1.1.1','1.0.0.1','8.8.8.8','8.8.4.4'])
-    | list | length > 0
-  changed_when: false
-  when: pihole_verify_online | bool

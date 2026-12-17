@@ -130,6 +130,12 @@
     - paperless_sftp_ingest_enabled | bool
     - paperless_sftp_scan_subdirs | length > 0
 
+- name: Run post-install verification
+  ansible.builtin.import_tasks: verify.yml
+  when: paperless_run_verification | bool
+  tags:
+    - verify
+
 - name: Register backup manifest
   ansible.builtin.set_fact:
     _backup_manifests: >-

@@ -1,0 +1,6 @@
+# never commit host configs, rendered kickstarts or built ISOs (secrets)
+*.yml
+*.yaml
+*.iso
+ks.cfg
+.work-*/

@@ -145,11 +145,17 @@ sudo firewall-cmd --reload
 
 ### Verifying Unbound works
 
-Use the [Mullvad DNS leak test](https://mullvad.net/en/check) or
-`curl -s https://am.i.mullvad.net/json`. The DNS server IP shown should
-be your own public IP — not a third-party resolver like Quad9 (9.9.9.9)
-or Cloudflare (1.1.1.1). Seeing your own IP confirms Unbound is
-resolving recursively from the root servers.
+The deploy already asserts this (see `tasks/verify.yml`). To check by
+hand, ask Pi-hole for its effective upstreams:
+
+```bash
+sudo -u pihole podman exec pihole pihole-FTL --config dns.upstreams
+```
+
+The list must contain only the local Unbound (`127.0.0.1#<unbound port>`)
+and no third-party resolver like Quad9 (9.9.9.9) or Cloudflare (1.1.1.1).
+With only Unbound as upstream, queries are resolved recursively from the
+root servers.
 
 ## Verifying ad blocking
 
@@ -187,14 +193,6 @@ ansible-playbook playbooks/pihole.yml --skip-tags verify
 
 Disable permanently for a host by setting
 `pihole_run_verification: false` in that host's vars.
-
-#### Optional external-leak probe
-
-Set `pihole_verify_online: true` to also run a Mullvad DNS-leak probe
-(`https://am.i.mullvad.net/json`) from the Pi-hole host. Off by default
-because it requires outbound internet — leave it off for CI or
-disconnected environments. The probe fails if the answer shows a
-well-known external resolver (Quad9/Cloudflare/Google).
 
 ### Quick test
 

@@ -38,11 +38,12 @@ guarantee.
 6. **Console keymap** — default `de`.
 7. **Hostname** — defaults to `inventory_hostname`.
 8. **Rootful `podman-auto-update.timer`** — enabled.
-9. **System DNS via systemd-resolved** — Mullvad base DNS
-   (`base.dns.mullvad.net`, `194.242.2.4` / `2a07:e340::4`) with
-   DoT. Pi-hole hosts get a higher-priority `20-pihole.conf`
-   drop-in from the pihole role that supersedes this — net
-   effect on those hosts is unchanged.
+9. **System DNS** — by default untouched: the host uses the DNS that
+   DHCP / NetworkManager provides. Opt in to fixed upstreams
+   (optionally DNS-over-TLS) with `os_base_dns_servers`; os-base then
+   installs `systemd-resolved` and routes every query through them.
+   Pi-hole hosts get their own `20-pihole.conf` from the pihole role,
+   independent of this setting.
 
 ## Variables
 
@@ -54,9 +55,9 @@ See `defaults/main.yml`. Notable knobs:
 | `os_base_podman_extra_repo` | `""` | Set to e.g. `rhcontainerbot/podman-next` to enable the upstream pre-release COPR on RHEL-family. Stock repo on AL9.4+ already has podman 5.x. |
 | `os_base_dnf_automatic_enabled` | `true` | Set to `false` per-host to opt out of auto security updates. |
 | `os_base_dnf_automatic_apply` | `security` | Or `default` for everything. |
-| `os_base_dns_servers` | Mullvad base IPv4+IPv6 | Set to `[]` to skip the resolved drop-in. |
-| `os_base_dns_hostname` | `base.dns.mullvad.net` | DoT SNI hostname. |
-| `os_base_dns_over_tls` | `true` | Set to `false` for plain DNS. |
+| `os_base_dns_servers` | `[]` | Upstream resolvers to pin system-wide. `[]` keeps the DHCP / NetworkManager DNS. Example: Quad9 `["9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"]`. |
+| `os_base_dns_hostname` | `""` | DoT SNI hostname, e.g. `dns.quad9.net`. Used with `os_base_dns_over_tls`. |
+| `os_base_dns_over_tls` | `false` | `true` = DNS-over-TLS to the servers above (needs outbound TCP 853). |
 | `os_base_aliases_enabled` | `true` | Set to `false` to skip the profile.d drop. |
 | `os_base_timezone` | `Europe/Berlin` | Any tz database name. |
 | `os_base_keymap` | `de` | Any keymap from `localectl list-keymaps`. |
@@ -72,14 +73,16 @@ podman --version                                    # → podman version 5.x.x
 timedatectl | grep "Time zone"                      # → Europe/Berlin
 localectl status | grep "VC Keymap"                 # → VC Keymap: de
 hostnamectl --static                                # matches inventory
-resolvectl status | grep "DNS Servers"              # Mullvad on non-Pi-hole hosts
+resolvectl status | grep "DNS Servers"              # pinned upstreams, or DHCP DNS if none set
 ll                                                  # alias works in fresh shell
 ```
 
-To confirm DNS is actually hitting Mullvad on a non-Pi-hole host:
+To confirm name resolution works (and, when upstreams are pinned,
+which server answers):
 
 ```bash
-resolvectl query --type=TXT id.dns.mullvad.net
+resolvectl query ghcr.io
+resolvectl status | grep -A3 "Global"
 ```
 
 ## Deferred work (separate PRs)

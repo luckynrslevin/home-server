@@ -17,12 +17,14 @@
    different times so no surge. #}
 
 # Global ACME — DNS-01 challenge against {{ caddy_acme_provider }}.
-# All three supported provider plugins (desec / cloudflare / hetzner)
-# are bundled in the custom Caddy image — switching providers is just
-# an inventory change.
+# Credentials come from Podman secrets as environment variables
+# ({$VAR} is substituted when Caddy loads this file), so no token is
+# stored here. Providers: see caddy_acme_providers in the role defaults.
 {
 	acme_dns {{ caddy_acme_provider }} {
-		token {{ caddy_acme_token }}
+{% for key in _caddy_acme_credentials %}
+		{{ key }} {$CADDY_ACME_{{ key | upper }}}
+{% endfor %}
 	}
 {% if caddy_acme_ca | default('') | length > 0 %}
 	# Override ACME directory (default = LE production). Used on test
@@ -31,11 +33,22 @@
 {% endif %}
 }
 
+# Per-site DNS-01 propagation settings (shared snippet).
+(acme_tls) {
+	tls {
+		propagation_delay {{ caddy_acme_propagation_delay }}
+{% if caddy_acme_propagation_timeout | string | length > 0 %}
+		propagation_timeout {{ caddy_acme_propagation_timeout }}
+{% endif %}
+{% if caddy_acme_resolvers | length > 0 %}
+		resolvers {{ caddy_acme_resolvers | join(' ') }}
+{% endif %}
+	}
+}
+
 # Apex — dashboard landing page.
 {{ caddy_domain }} {
-	tls {
-		propagation_delay 2m
-	}
+	import acme_tls
 	root * /srv/dashboard
 	header Cache-Control "no-store, max-age=0"
 	file_server
@@ -44,9 +57,7 @@
 {% for svc in caddy_reverse_proxy_services %}
 # {{ svc.subdomain }} → {{ svc.proto | default('http') }}://localhost:{{ svc.port }}
 {{ svc.subdomain }}.{{ caddy_domain }} {
-	tls {
-		propagation_delay 2m
-	}
+	import acme_tls
 	reverse_proxy {{ svc.proto | default('http') }}://host.containers.internal:{{ svc.port }} {
 {% if (svc.proto | default('http')) == 'https' %}
 		transport http {

@@ -259,11 +259,14 @@
     state: started
 
 # ---------------------------------------------------------------- 9
-# system DNS via systemd-resolved. Use 10-os-base-dns.conf so the
-# pihole role's 20-pihole.conf can outrank it on Pi-hole hosts.
-# AlmaLinux/Rocky/CentOS 9 don't ship systemd-resolved enabled (or
-# even installed) by default — install + enable it so the drop-in
-# below actually does something. Fedora already has it active.
+# system DNS via systemd-resolved — opt-in (os_base_dns_servers, default
+# []). Use 10-os-base-dns.conf so the pihole role's 20-pihole.conf can
+# outrank it on Pi-hole hosts. AlmaLinux/Rocky/CentOS don't ship
+# systemd-resolved enabled (or even installed) by default — when
+# upstreams are requested, install + enable it so the drop-in below
+# actually does something. Fedora already has it active. Without
+# upstreams the host keeps the DHCP / NetworkManager DNS; the pihole
+# role sets up resolved itself where it needs it.
 - name: Install systemd-resolved
   become: true
   ansible.builtin.dnf:
@@ -298,7 +301,7 @@
     mode: "0755"
   when: os_base_dns_servers | length > 0
 
-- name: Configure systemd-resolved DNS (Mullvad / configurable)
+- name: Configure systemd-resolved DNS (opt-in upstream servers)
   become: true
   ansible.builtin.template:
     src: os-base-dns.conf.j2

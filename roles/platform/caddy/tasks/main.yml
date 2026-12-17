@@ -1,15 +1,37 @@
 ---
 
-- name: Assert ACME provider is configured
+- name: Assert ACME provider is supported
   ansible.builtin.assert:
     that:
-      - caddy_acme_provider in ['desec', 'cloudflare', 'hetzner']
-      - caddy_acme_token | length > 0
+      - caddy_acme_provider in caddy_acme_providers
     fail_msg: >-
-      caddy_acme_provider must be one of desec / cloudflare / hetzner
-      and caddy_acme_token must be set (vault-encrypted in host_vars).
+      caddy_acme_provider '{{ caddy_acme_provider }}' is not supported.
+      Use one of: {{ caddy_acme_providers.keys() | join(', ') }}.
       The platform issues real Let's Encrypt certs via DNS-01 — there
       is no internal-CA fallback.
+
+- name: Resolve ACME credentials
+  ansible.builtin.set_fact:
+    _caddy_acme_credentials: >-
+      {{ caddy_acme_credentials
+         if (caddy_acme_credentials | length > 0)
+         else ({caddy_acme_providers[caddy_acme_provider]: caddy_acme_token}
+               if (caddy_acme_providers[caddy_acme_provider] and caddy_acme_token | length > 0)
+               else {}) }}
+  no_log: true
+
+- name: Assert ACME credentials are set
+  ansible.builtin.assert:
+    that:
+      - _caddy_acme_credentials | length > 0
+      - _caddy_acme_credentials.values() | map('string') | select('equalto', '') | list | length == 0
+      - _caddy_acme_credentials.keys() | select('match', '^[a-z][a-z0-9_]*$') | list | length == _caddy_acme_credentials | length
+    fail_msg: >-
+      No usable credentials for provider '{{ caddy_acme_provider }}'.
+      {% if caddy_acme_providers[caddy_acme_provider] %}Set caddy_acme_token (vault-encrypted)
+      or caddy_acme_credentials.{% else %}This provider needs several values: set
+      caddy_acme_credentials (keys as in the caddy-dns/{{ caddy_acme_provider }} docs).{% endif %}
+    quiet: true
 
 - name: Ensure rootless user group exists
   ansible.builtin.group:
@@ -48,6 +70,59 @@
     mode: "0755"
     setype: container_file_t
 
+# ACME credentials → Podman secrets of the webproxy user. The quadlet
+# maps each one to CADDY_ACME_<KEY> in the container environment and
+# the Caddyfile reads it via {$CADDY_ACME_<KEY>}, so no token is
+# written to the Caddyfile, the unit file or `podman inspect` output.
+# A sha256 label lets us skip unchanged secrets (idempotence) and
+# restart Caddy only when a value actually changed.
+- name: Read existing ACME credential secrets
+  become: true
+  become_user: webproxy
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.webproxy.uid }}"
+  ansible.builtin.command:
+    cmd: "podman secret inspect caddy_acme_{{ item }}"
+  loop: "{{ _caddy_acme_credentials.keys() | list }}"
+  register: _caddy_acme_secret_inspect
+  changed_when: false
+  failed_when: false
+
+- name: Create or update ACME credential secrets
+  become: true
+  become_user: webproxy
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.webproxy.uid }}"
+  ansible.builtin.command:
+    cmd: >-
+      podman secret create --replace
+      --label sha256={{ _caddy_acme_credentials[item.item] | string | hash('sha256') }}
+      caddy_acme_{{ item.item }} -
+    stdin: "{{ _caddy_acme_credentials[item.item] | string }}"
+    stdin_add_newline: false
+  loop: "{{ _caddy_acme_secret_inspect.results }}"
+  loop_control:
+    label: "caddy_acme_{{ item.item }}"
+  when: >-
+    item.rc != 0 or
+    ((item.stdout | from_json)[0].Spec.Labels.sha256 | default(''))
+      != (_caddy_acme_credentials[item.item] | string | hash('sha256'))
+  register: _caddy_acme_secret_create
+  no_log: true
+
+# A unit that crash-looped earlier (e.g. image without the provider
+# module) sits in "start request repeated too quickly" and ignores the
+# restart below until reset.
+- name: Reset failed state of caddy.service
+  become: true
+  ansible.builtin.command:
+    cmd: >
+      sudo -u webproxy XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.webproxy.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.webproxy.uid }}/bus
+      systemctl --user reset-failed caddy.service
+  changed_when: false
+  failed_when: false
+
 - name: Save current role path
   ansible.builtin.set_fact:
     caddy_role_path: "{{ role_path }}"
@@ -78,12 +153,52 @@
       - "{{ caddy_listen_port }}/tcp"
       - "{{ caddy_listen_port_https }}/tcp"
 
+- name: Restart Caddy after ACME credential change # noqa: no-handler
+  become: true
+  ansible.builtin.command:
+    cmd: >
+      sudo -u webproxy XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.webproxy.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.webproxy.uid }}/bus
+      systemctl --user restart caddy.service
+  when: _caddy_acme_secret_create is changed
+  changed_when: true
+
+- name: Check that Caddy is running
+  become: true
+  ansible.builtin.command:
+    cmd: >
+      sudo -u webproxy XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.webproxy.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.webproxy.uid }}/bus
+      systemctl --user is-active caddy.service
+  register: _caddy_active
+  retries: 6
+  delay: 5
+  until: _caddy_active.stdout == 'active'
+  changed_when: false
+  failed_when: false
+
+- name: Fail with a hint when Caddy is not running
+  ansible.builtin.fail:
+    msg: >-
+      caddy.service is '{{ _caddy_active.stdout }}'. Most common cause: the image
+      lacks the DNS module for '{{ caddy_acme_provider }}'. Check with:
+      podman run --rm {{ caddy_image }} caddy list-modules | grep dns.providers.{{ caddy_acme_provider }}
+      — and as webproxy: podman run --rm -v caddy-etc:/etc/caddy {{ caddy_image }}
+      caddy validate --config /etc/caddy/Caddyfile (shows the parse error).
+  when: _caddy_active.stdout != 'active'
+
 - name: Reload Caddy configuration # noqa: no-changed-when
   become: true
   ansible.builtin.shell: >
     su - webproxy -c 'podman exec caddy caddy reload --config /etc/caddy/Caddyfile 2>&1'
   changed_when: false
   failed_when: false
+
+- name: Run post-install verification
+  ansible.builtin.import_tasks: verify.yml
+  when: caddy_run_verification | bool
+  tags:
+    - verify
 
 - name: Register backup manifest
   ansible.builtin.set_fact:

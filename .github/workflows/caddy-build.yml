@@ -1,12 +1,24 @@
 name: Build custom Caddy image
 
 # Builds and publishes ghcr.io/luckynrslevin/caddy-acme — the Caddy
-# image bundled with deSEC + Cloudflare + Hetzner DNS-01 plugins.
+# image bundled with a curated set of DNS-01 plugins (see Dockerfile).
 # See caddy-image/README.md for the rationale.
 #
 # Two parallel native-arch jobs (amd64 + arm64) → merge digests into
 # a single multi-platform manifest. Avoids the ~15-20 min QEMU
 # emulation hit you'd get building arm64 on an amd64 runner.
+#
+# Tags:
+#   main (push / weekly cron / manual run on main)
+#       -> :latest + :<run-number>          (what the caddy role pulls)
+#   manual run on any other branch ("Run workflow" -> pick branch)
+#       -> :test-<branch> + :test-<branch>-<run-number>
+#          never touches :latest, so production hosts with
+#          AutoUpdate=registry are unaffected. Test a branch build on a
+#          test host by setting in its inventory:
+#            caddy_image: ghcr.io/luckynrslevin/caddy-acme:test-<branch>
+#   pull_request
+#       -> build only, nothing pushed
 
 on:
   push:
@@ -112,14 +124,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Compute tags
+        id: tags
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            primary="latest"
+            secondary="$RUN_NUMBER"
+          else
+            # Docker tags: [A-Za-z0-9_.-], max 128 chars.
+            branch=$(printf '%s' "$REF_NAME" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_.-' '-' | cut -c1-100)
+            primary="test-${branch}"
+            secondary="test-${branch}-${RUN_NUMBER}"
+          fi
+          echo "primary=$primary" >> "$GITHUB_OUTPUT"
+          echo "secondary=$secondary" >> "$GITHUB_OUTPUT"
+          echo "Publishing :$primary and :$secondary"
+
       - name: Create manifest list and push
         working-directory: /tmp/digests
         run: |
           docker buildx imagetools create \
-            --tag "${IMAGE_NAME}:latest" \
-            --tag "${IMAGE_NAME}:${{ github.run_number }}" \
+            --tag "${IMAGE_NAME}:${{ steps.tags.outputs.primary }}" \
+            --tag "${IMAGE_NAME}:${{ steps.tags.outputs.secondary }}" \
             $(printf "${IMAGE_NAME}@sha256:%s " *)
 
       - name: Inspect resulting image
         run: |
-          docker buildx imagetools inspect "${IMAGE_NAME}:latest"
+          docker buildx imagetools inspect "${IMAGE_NAME}:${{ steps.tags.outputs.primary }}"

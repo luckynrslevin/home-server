@@ -434,6 +434,10 @@ KEY_TO_SPLIT_FILE = {
     "caddy_acme_provider": "10-caddy.yml",
     "caddy_acme_subdomain": "10-caddy.yml",
     "caddy_acme_token": "10-caddy.yml",
+    "caddy_acme_ca": "10-caddy.yml",
+    "caddy_acme_propagation_delay": "10-caddy.yml",
+    "caddy_acme_propagation_timeout": "10-caddy.yml",
+    "caddy_acme_resolvers": "10-caddy.yml",
     "caddy_reverse_proxy_services": "10-caddy.yml",
     # 30-smtp.yml
     "smtp_host": "30-smtp.yml",

@@ -1,5 +1,8 @@
 # Automated regression testing on `homeserver2`
 
+> Testing the unattended **install from scratch** on a throwaway Proxmox VM:
+> see [scripts/proxmox-test](../scripts/proxmox-test/README.md).
+
 The project ships an automated E2E regression test that exercises the
 full deploy → app → backup chain on a dedicated test host. It catches
 the kinds of bugs that previously needed an hour of manual testing

@@ -248,6 +248,17 @@ warn()  { echo -e "${YELLOW}==> WARNING:${NC} $*"; }
 err()   { echo -e "${ERR_RED}==> ERROR:${ERR_NC} $*" >&2; }
 ask()   { echo -en "${BOLD}$*${NC} "; }
 
+# API tokens and auth keys never contain whitespace. A value with spaces is a
+# placeholder or paste error that would only surface later (broken Caddyfile).
+# Usage: require_token <var-name> <value>. No-op for other variables.
+require_token() {
+    [[ "$1" == *_token || "$1" == *_auth_key ]] || return 0
+    if [[ "$2" =~ [[:space:]] ]]; then
+        err "$1 must not contain spaces — use the token itself."
+        exit 1
+    fi
+}
+
 # --- Inventory-as-source-of-truth helpers ---
 # EXISTING_VARS_JSON holds the decrypted host_vars dict from a
 # previous homeserver.sh run. Populated by load_existing_inventory() after
@@ -469,8 +480,12 @@ ensure_overlay_symlink_intact() {
     local overlay="$HOME/home-server-private/inventory/host_vars/$target"
     # No overlay present → operator is running without one; nothing to guard.
     [[ -d "$overlay" ]] || return 0
-    # Symlink resolves into the overlay → all good.
-    if [[ -L "$hv" ]] && [[ "$(readlink -f "$hv" 2>/dev/null)" == "$(readlink -f "$overlay")" ]]; then
+    # Resolves into the overlay → all good. Either inventory/host_vars/<host>
+    # itself is the symlink, or (current install layout) the whole
+    # inventory/host_vars dir is — then <host> is a plain dir *inside* the
+    # overlay and must not be treated as broken (the old -L check did, and
+    # its "rm -rf" fix would have deleted the overlay's host dir).
+    if [[ -e "$hv" ]] && [[ "$(readlink -f "$hv" 2>/dev/null)" == "$(readlink -f "$overlay")" ]]; then
         return 0
     fi
     err "Overlay symlink missing or broken:"
@@ -481,7 +496,8 @@ ensure_overlay_symlink_intact() {
     err "Without this, any inventory change you make here would NOT reach"
     err "the overlay repo and would be silently lost on the next pull."
     err
-    err "Fix with:"
+    err "Check first that nothing in $hv is missing from the overlay"
+    err "(diff -r '$hv' '$overlay'), then fix with:"
     err "  rm -rf '$hv'"
     err "  ln -sfn '$overlay' '$hv'"
     exit 1
@@ -756,7 +772,7 @@ PY
 Usage: homeserver.sh config <section> [--editor] [-y]
 
 Sections:
-  caddy       deSEC subdomain + API token (regenerates caddy_domain)
+  caddy       Domain (deSEC: subdomain) + DNS provider API token
               → file: 10-caddy.yml      → playbook: caddy.yml
   smtp        SMTP relay (host/port/user/from/encryption/password)
               → file: 30-smtp.yml       → playbook: site.yml
@@ -871,10 +887,18 @@ USAGE
             SPEC=""
             case "$SECTION" in
                 caddy)
-                    # Two operator-supplied vars; caddy_domain is derived
-                    # below from caddy_acme_subdomain.
-                    SPEC='caddy_acme_subdomain|deSEC subdomain (without .dedyn.io)||false|false'
-                    SPEC+=$'\ncaddy_acme_token|deSEC API token (input hidden)||true|true'
+                    # Provider is kept; to switch providers edit
+                    # 10-caddy.yml (`config caddy --editor`).
+                    # deSEC: caddy_domain is derived below from
+                    # caddy_acme_subdomain. Others: asked directly.
+                    _cfg_provider=$(inv_get caddy_acme_provider)
+                    if [[ "${_cfg_provider:-desec}" == "desec" ]]; then
+                        SPEC='caddy_acme_subdomain|deSEC subdomain (without .dedyn.io)||false|false'
+                        SPEC+=$'\ncaddy_acme_token|deSEC API token (input hidden)||true|true'
+                    else
+                        SPEC='caddy_domain|Domain for this server||false|false'
+                        SPEC+=$'\ncaddy_acme_token|'"$_cfg_provider"' API token (input hidden)||true|true'
+                    fi
                     ;;
                 smtp)
                     SPEC='smtp_host|SMTP host|smtp.mailbox.org|false|false'
@@ -949,6 +973,7 @@ PY
                 else
                     prompt_default "$vname" "$vprompt" "$vdefault"
                 fi
+                require_token "$vname" "${!vname}"
                 NEW_VALUES["$vname"]="${!vname}"
                 NEW_VAULT["$vname"]="$vvault"
             done 3<<< "$SPEC"
@@ -1406,9 +1431,16 @@ info "Step 1/7: Installing prerequisites..."
 # already current so this whole block is a no-op there.
 PIPX_PYTHON_ARG=()
 if [[ "${ID:-}" =~ ^(almalinux|rocky|centos|rhel)$ ]]; then
-    sudo dnf install -y epel-release python3.11 &>/dev/null \
-        || sudo dnf install -y epel-release python3.11
-    PIPX_PYTHON_ARG=(--python python3.11)
+    if [[ "${VERSION_ID%%.*}" == 9 ]]; then
+        # EL9: system Python 3.9 caps ansible-core at 2.15 -> use python3.11
+        sudo dnf install -y epel-release python3.11 &>/dev/null \
+            || sudo dnf install -y epel-release python3.11
+        PIPX_PYTHON_ARG=(--python python3.11)
+    else
+        # EL10+: system Python 3.12 is new enough; EPEL still needed for pipx
+        sudo dnf install -y epel-release &>/dev/null \
+            || sudo dnf install -y epel-release
+    fi
 fi
 
 sudo dnf install -y podman git openssl acl python3-pyyaml python3-ruamel-yaml pipx &>/dev/null \
@@ -1822,32 +1854,116 @@ DEFAULT_GATEWAY_DETECTED=$(ip route show default 2>/dev/null | awk '{print $3; e
 DEFAULT_NETWORK_DETECTED=$(ip -4 addr show "$DEFAULT_IFACE" 2>/dev/null | grep inet | awk '{print $2}' | head -1)
 DEFAULT_USER=$(whoami)
 
-# --- TLS via deSEC + Let's Encrypt ---
+# --- TLS via Let's Encrypt DNS-01 ---
+# Caddy proves domain ownership by creating _acme-challenge TXT records
+# through the DNS provider's API. The provider lists mirror
+# caddy_acme_providers in roles/platform/caddy/defaults/main.yml.
+ACME_SINGLE_TOKEN_PROVIDERS="desec dode cloudflare hetzner duckdns"
+ACME_MULTI_CRED_PROVIDERS="ionos inwx netcup porkbun"
 echo
-echo -e "${BOLD}--- deSEC + Let's Encrypt ---${NC}"
+echo -e "${BOLD}--- TLS certificates (Let's Encrypt via DNS-01) ---${NC}"
 echo
-echo "Caddy issues real Let's Encrypt certs via DNS-01 against deSEC."
-echo "Every device gets a green padlock with no per-device CA install."
-echo "Sign up at https://desec.io/ first if you haven't:"
-echo "  1. Register an account and confirm via email."
-echo "  2. Claim a *.dedyn.io subdomain at first sign-in."
-echo "  3. Create an API token in Token Management."
-echo "See docs/Setup-Guide/01-deSEC-account.md for the click-by-click."
+echo "Caddy issues real Let's Encrypt certs by creating DNS TXT records"
+echo "through your DNS provider's API. Every device gets a green padlock"
+echo "with no per-device CA install. You need, once, at your provider:"
+echo "  1. an API token (see docs/Setup-Guide/01-DNS-provider.md), and"
+echo "  2. two A records -> this server's LAN IP ($SERVER_IP):"
+echo "       <domain>   and   *.<domain>"
+echo "     (deSEC only: homeserver.sh writes them for you)."
 echo
-prompt_default        caddy_acme_subdomain "deSEC subdomain (without .dedyn.io)" ""
-DESEC_SUBDOMAIN="$caddy_acme_subdomain"
-if [[ -z "$DESEC_SUBDOMAIN" ]]; then
-    err "deSEC subdomain is required."
+echo "Supported providers: $ACME_SINGLE_TOKEN_PROVIDERS"
+echo "  (also $ACME_MULTI_CRED_PROVIDERS — they need several credentials:"
+echo "   set caddy_acme_credentials in 20-extras.yml first, see the doc)"
+echo "  Note: deSEC has suspended new *.dedyn.io registrations."
+echo
+prompt_default caddy_acme_provider "DNS provider" ""
+ACME_PROVIDER="${caddy_acme_provider,,}"
+if [[ " $ACME_SINGLE_TOKEN_PROVIDERS $ACME_MULTI_CRED_PROVIDERS " != *" $ACME_PROVIDER "* ]]; then
+    err "Unsupported DNS provider '$ACME_PROVIDER'."
+    err "Use one of: $ACME_SINGLE_TOKEN_PROVIDERS $ACME_MULTI_CRED_PROVIDERS"
     exit 1
 fi
-prompt_default_hidden caddy_acme_token     "deSEC API token (input hidden)"
-DESEC_TOKEN="$caddy_acme_token"
-if [[ -z "$DESEC_TOKEN" ]]; then
-    err "deSEC token is required."
-    exit 1
+
+DESEC_SUBDOMAIN=""
+if [[ "$ACME_PROVIDER" == "desec" ]]; then
+    prompt_default caddy_acme_subdomain "deSEC subdomain (without .dedyn.io)" ""
+    DESEC_SUBDOMAIN="$caddy_acme_subdomain"
+    if [[ -z "$DESEC_SUBDOMAIN" ]]; then
+        err "deSEC subdomain is required."
+        exit 1
+    fi
+    CADDY_DOMAIN="${DESEC_SUBDOMAIN}.dedyn.io"
+else
+    prompt_default caddy_domain "Domain for this server (services become <name>.<domain>, e.g. home.example.com)" ""
+    CADDY_DOMAIN="${caddy_domain,,}"
+    if [[ ! "$CADDY_DOMAIN" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]]; then
+        err "Invalid domain '$CADDY_DOMAIN'."
+        exit 1
+    fi
 fi
-CADDY_DOMAIN="${DESEC_SUBDOMAIN}.dedyn.io"
-ok "Caddy domain: $CADDY_DOMAIN"
+
+ACME_TOKEN=""
+if [[ " $ACME_SINGLE_TOKEN_PROVIDERS " == *" $ACME_PROVIDER "* ]]; then
+    # A token from the inventory belongs to the inventory's provider —
+    # never offer it as default after switching providers.
+    _inv_provider="$(inv_get caddy_acme_provider)"
+    if [[ -n "$_inv_provider" && "$_inv_provider" != "$ACME_PROVIDER" && "$YES_FLAG" != "true" ]]; then
+        ask "$ACME_PROVIDER API token (input hidden; provider changed from $_inv_provider, old token not reused):"
+        read -rs caddy_acme_token
+        echo
+    else
+        prompt_default_hidden caddy_acme_token "$ACME_PROVIDER API token (input hidden)"
+    fi
+    ACME_TOKEN="$caddy_acme_token"
+    require_token caddy_acme_token "$ACME_TOKEN"
+    if [[ -z "$ACME_TOKEN" ]]; then
+        err "$ACME_PROVIDER API token is required."
+        exit 1
+    fi
+else
+    _acme_creds="$(inv_get caddy_acme_credentials)"
+    if [[ -z "$_acme_creds" || "$_acme_creds" == "{}" ]]; then
+        err "Provider '$ACME_PROVIDER' needs caddy_acme_credentials (several values)."
+        err "Add them vault-encrypted to inventory/host_vars/$SERVER_HOSTNAME/20-extras.yml"
+        err "(see docs/Setup-Guide/01-DNS-provider.md), then re-run homeserver.sh."
+        exit 1
+    fi
+fi
+
+# Let's Encrypt staging: untrusted certs, but no production rate limits.
+# Meant for test hosts that are rebuilt often.
+ACME_STAGING_URL="https://acme-staging-v02.api.letsencrypt.org/directory"
+ACME_CA="$(inv_get caddy_acme_ca)"
+if [[ "$YES_FLAG" != "true" ]]; then
+    staging_default="n"; [[ -n "$ACME_CA" ]] && staging_default="y"
+    ask "Use Let's Encrypt STAGING CA (test hosts only, browsers will warn) [y/n, default $staging_default]:"
+    read -r staging_answer
+    staging_answer="${staging_answer:-$staging_default}"
+    if [[ "$staging_answer" =~ ^[yYjJ] ]]; then ACME_CA="$ACME_STAGING_URL"; else ACME_CA=""; fi
+fi
+
+# Caddy normally confirms the TXT record by querying the provider's
+# nameservers directly on port 53. Networks that only let Pi-hole talk
+# to outside DNS servers block that; detect it and disable the check
+# (Let's Encrypt itself validates from outside and is unaffected).
+ACME_PROPAGATION_TIMEOUT="$(inv_get caddy_acme_propagation_timeout)"
+if [[ -z "$ACME_PROPAGATION_TIMEOUT" ]]; then
+    if ! python3 -c '
+import socket, struct, sys
+q = struct.pack(">HHHHHH", 0x1234, 0x0100, 1, 0, 0, 0)
+q += b"".join(bytes([len(p)]) + p.encode() for p in "example.com".split(".")) + b"\x00"
+q += struct.pack(">HH", 1, 1)
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.settimeout(3)
+s.sendto(q, ("9.9.9.9", 53))
+data, _ = s.recvfrom(512)
+sys.exit(0 if data[:2] == b"\x12\x34" else 1)
+' 2>/dev/null; then
+        ACME_PROPAGATION_TIMEOUT="-1"
+        warn "Outbound DNS (port 53) is blocked here — Caddy's own propagation check will be skipped."
+    fi
+fi
+ok "Caddy domain: $CADDY_DOMAIN (provider: $ACME_PROVIDER${ACME_CA:+, LE staging CA})"
 
 prompt_default ansible_user            "Your username"                "$DEFAULT_USER"
 SERVER_USER="$ansible_user"
@@ -1903,14 +2019,15 @@ ok "SMTP relay configured."
 echo
 echo -e "${BOLD}--- Service Selection ---${NC}"
 echo
-echo "Caddy + Nextcloud are always deployed (front-door reverse proxy"
-echo "+ household OIDC identity provider). For the rest, defaults"
-echo "follow the recommended baseline; previous \`deploy_services\`"
-echo "from inventory takes priority."
+echo "Caddy is always deployed (front-door reverse proxy). Nextcloud is"
+echo "recommended (household OIDC identity provider) but optional. Defaults"
+echo "follow the recommended baseline; previous \`platform_services\` /"
+echo "\`apps\` from inventory take priority."
 echo
 
 declare -A SERVICES=(
     [dashboard]="Status dashboard showing all services"
+    [nextcloud]="Nextcloud (files, calendar, contacts; OIDC identity provider for SSO)"
     [backup]="Nightly backup to a NAS via NFS (needs LAN-reachable NAS)"
     [pihole]="Pi-hole DNS ad-blocker"
     [entephoto]="Ente Photos (self-hosted photo storage)"
@@ -1921,11 +2038,14 @@ declare -A SERVICES=(
     [music-assistant]="Music Assistant music server (optional local Squeezelite player on hosts with a USB DAC)"
 )
 
-SELECTED_SERVICES=(caddy nextcloud)
+SELECTED_SERVICES=(caddy)
 
-SERVICE_ORDER=(dashboard backup pihole entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
+# nextcloud used to be force-selected; an inventory (or config file,
+# see scripts/alma10-iso/) without it now stays without it (#307).
+SERVICE_ORDER=(dashboard backup pihole nextcloud entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
 declare -A SERVICE_DEFAULT_YES=(
     [dashboard]=1
+    [nextcloud]=1
     [backup]=1
     [pihole]=1
     [entephoto]=1
@@ -2251,6 +2371,12 @@ if existing_raw:
     except json.JSONDecodeError:
         pass
 
+# Layer 3a: caddy is mandatory but has no meta/install.yml, so its service
+# account never comes from Layer 1. Without it a fresh inventory fails at
+# caddy "Ensure rootless user group exists" (my_linux_users.webproxy undefined).
+# 1011 is free among the role metas; an existing inventory value (Layer 2) wins.
+merged.setdefault('webproxy', {'uid': 1011, 'gid': 1011})
+
 # Layer 3: always include the operator's primary login user (the host's
 # SERVER_USER) at uid 1000 so my_linux_users is never missing the root
 # operator account.
@@ -2273,13 +2399,17 @@ PY
 cat << YAML
 $_split_header
 ##################################################################################################
-### Caddy reverse-proxy + Let's Encrypt via deSEC DNS-01
+### Caddy reverse-proxy + Let's Encrypt via DNS-01
 caddy_domain: "$CADDY_DOMAIN"
-caddy_acme_provider: "desec"
-caddy_acme_subdomain: "$DESEC_SUBDOMAIN"
+caddy_acme_provider: "$ACME_PROVIDER"
 YAML
-echo ""
-vault_encrypt "$DESEC_TOKEN" "caddy_acme_token"
+[[ -n "$DESEC_SUBDOMAIN" ]] && echo "caddy_acme_subdomain: \"$DESEC_SUBDOMAIN\""
+[[ -n "$ACME_CA" ]] && echo "caddy_acme_ca: \"$ACME_CA\""
+[[ -n "$ACME_PROPAGATION_TIMEOUT" ]] && echo "caddy_acme_propagation_timeout: \"$ACME_PROPAGATION_TIMEOUT\""
+if [[ -n "$ACME_TOKEN" ]]; then
+    echo ""
+    vault_encrypt "$ACME_TOKEN" "caddy_acme_token"
+fi
 echo ""
 
 # caddy_reverse_proxy_services: union of (each selected role's meta
@@ -2519,22 +2649,22 @@ ok "Generated split host_vars under inventory/host_vars/$SERVER_HOSTNAME/ (with 
 # is written here. See roles/platform/dashboard/README.md.
 
 # ============================================================================
-# Step 6.5: deSEC API — upsert A records + clear stale ACME challenge TXT
+# Step 6.5: DNS records — <domain> and *.<domain> → SERVER_IP
 # ============================================================================
-# Writes `*.<sub>.dedyn.io` and `<sub>.dedyn.io` → SERVER_IP so LAN
-# clients (Pi-hole) and roaming Tailscale clients both resolve every
-# Caddy subdomain to this host's LAN IP. Caddy then issues a wildcard
-# LE cert against deSEC's DNS-01 challenge during the deploy below.
-# PATCH on the rrset collection is idempotent — safe to re-run.
-#
-# Also clears `_acme-challenge.<sub>` TXT. Mitigates issue #170:
-# Caddy's deSEC plugin occasionally leaves stale TXT records from
-# a failed previous order, and the apex + wildcard cert challenges
-# race on the same TXT name. Starting from a clean state ensures
-# Caddy's first DNS-01 round sees only its own values; sending the
-# rrset with records=[] tells deSEC to delete it. No-op if absent.
-info "Step 6.5/7: Writing A records + clearing stale _acme-challenge TXT at deSEC..."
-api_body=$(cat <<JSON
+# LAN clients (Pi-hole) and roaming Tailscale clients resolve every
+# Caddy name to this host's LAN IP. The records are set once at the
+# DNS provider. Only deSEC's API is driven from here; for every other
+# provider the operator creates them by hand and we verify.
+info "Step 6.5/7: DNS records for $CADDY_DOMAIN..."
+
+if [[ "$ACME_PROVIDER" == "desec" ]]; then
+    # Writes `*.<sub>.dedyn.io` and `<sub>.dedyn.io` → SERVER_IP.
+    # PATCH on the rrset collection is idempotent — safe to re-run.
+    # Also clears `_acme-challenge.<sub>` TXT (issue #170: stale TXT
+    # from a failed previous order). records=[] deletes the rrset.
+    # Non-fatal: existing records keep working even if the token can
+    # no longer be used.
+    api_body=$(cat <<JSON
 [
   {"subname":"","type":"A","ttl":3600,"records":["$SERVER_IP"]},
   {"subname":"*","type":"A","ttl":3600,"records":["$SERVER_IP"]},
@@ -2542,22 +2672,76 @@ api_body=$(cat <<JSON
 ]
 JSON
 )
-api_resp=$(curl -sS -w "\n%{http_code}" -X PATCH \
-    "https://desec.io/api/v1/domains/${DESEC_SUBDOMAIN}.dedyn.io/rrsets/" \
-    -H "Authorization: Token $DESEC_TOKEN" \
-    -H "Content-Type: application/json" \
-    --data-binary "$api_body" 2>&1)
-api_code=$(echo "$api_resp" | tail -n1)
-api_body_resp=$(echo "$api_resp" | head -n -1)
-if [[ "$api_code" == "200" ]]; then
-    ok "deSEC: ${DESEC_SUBDOMAIN}.dedyn.io and *.${DESEC_SUBDOMAIN}.dedyn.io → $SERVER_IP"
+    api_resp=$(curl -sS -w "\n%{http_code}" -X PATCH \
+        "https://desec.io/api/v1/domains/${DESEC_SUBDOMAIN}.dedyn.io/rrsets/" \
+        -H "Authorization: Token $ACME_TOKEN" \
+        -H "Content-Type: application/json" \
+        --data-binary "$api_body" 2>&1)
+    api_code=$(echo "$api_resp" | tail -n1)
+    api_body_resp=$(echo "$api_resp" | head -n -1)
+    if [[ "$api_code" == "200" ]]; then
+        ok "deSEC: ${DESEC_SUBDOMAIN}.dedyn.io and *.${DESEC_SUBDOMAIN}.dedyn.io → $SERVER_IP"
+    else
+        warn "deSEC API call failed (HTTP $api_code): $api_body_resp"
+        warn "A records were not updated. Caddy needs the same token for certificates,"
+        warn "so certificate issuance will fail until the token works again."
+    fi
 else
-    err "deSEC API call failed (HTTP $api_code):"
-    echo "$api_body_resp" >&2
-    err "Check that the subdomain '$DESEC_SUBDOMAIN' exists in your deSEC account"
-    err "and the token has write access. Then re-run homeserver.sh."
-    exit 1
+    echo
+    echo "Create these two A records at $ACME_PROVIDER (once; skip if they exist):"
+    echo
+    printf '    %-40s A   %s\n' "$CADDY_DOMAIN" "$SERVER_IP"
+    printf '    %-40s A   %s\n' "*.$CADDY_DOMAIN" "$SERVER_IP"
+    echo
+    echo "  Most providers want names relative to the zone, e.g. for domain"
+    echo "  'home.example.com' in zone 'example.com': 'home' and '*.home'."
+    echo
 fi
+
+# doh_a <name> — print the A records of <name> via DNS-over-HTTPS
+# (port 443, so it works where outbound port 53 is blocked).
+doh_a() {
+    local name=$1 url
+    for url in "https://dns.google/resolve?name=${name}&type=A" \
+               "https://cloudflare-dns.com/dns-query?name=${name}&type=A"; do
+        if curl -fsS --max-time 5 -H 'accept: application/dns-json' "$url" 2>/dev/null \
+            | python3 -c 'import json,sys; print(" ".join(a["data"] for a in json.load(sys.stdin).get("Answer", []) if a.get("type") == 1))' 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+DNS_CHECK_NAMES=("$CADDY_DOMAIN" "dns-check.$CADDY_DOMAIN")
+dns_attempt=0
+while true; do
+    dns_ok=true
+    for name in "${DNS_CHECK_NAMES[@]}"; do
+        got=$(doh_a "$name" || true)
+        if [[ " $got " == *" $SERVER_IP "* ]]; then
+            ok "DNS: $name → $SERVER_IP"
+        else
+            warn "DNS: $name → ${got:-<no A record>} (expected $SERVER_IP)"
+            dns_ok=false
+        fi
+    done
+    [[ "$dns_ok" == true ]] && break
+    dns_attempt=$((dns_attempt + 1))
+    if [[ "$YES_FLAG" == "true" ]]; then
+        if (( dns_attempt >= 30 )); then
+            warn "DNS records still missing after 5 min — continuing; Caddy's verify step will fail until they exist."
+            break
+        fi
+        sleep 10
+        continue
+    fi
+    ask "Records missing or not propagated yet. [Enter] check again, [s] skip:"
+    read -r dns_answer
+    if [[ "$dns_answer" =~ ^[sS] ]]; then
+        warn "Skipping DNS check — services won't be reachable by name until the records exist."
+        break
+    fi
+done
 
 # ============================================================================
 # Step 7: Deploy selected services

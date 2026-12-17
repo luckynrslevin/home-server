@@ -82,11 +82,6 @@ pihole_verify_random_count: 5
 pihole_verify_canary_blocked: "ad.doubleclick.net"
 pihole_verify_canary_legit: "example.com"
 
-# Opt-in external-leak probe via Mullvad's `am.i.mullvad.net/json`.
-# Requires outbound internet from the Pi-hole host. Off by default so
-# verification works in offline/CI/restricted environments.
-pihole_verify_online: false
-
 # Backup manifest — consumed by the backup role and restore playbook.
 backup_manifest:
   service_user: pihole

@@ -13,6 +13,12 @@ Volume=caddy-config.volume:/config
 Volume=caddy-etc.volume:/etc/caddy
 Volume=/var/www/dashboard:/srv/dashboard:ro
 
+# DNS-01 credentials (Podman secrets created by tasks/main.yml),
+# read by the Caddyfile as {$CADDY_ACME_<KEY>}.
+{% for key in _caddy_acme_credentials | default({}) %}
+Secret=caddy_acme_{{ key }},type=env,target=CADDY_ACME_{{ key | upper }}
+{% endfor %}
+
 PublishPort={{ caddy_listen_port }}:80/tcp
 {% if caddy_domain %}
 PublishPort={{ caddy_listen_port_https }}:443/tcp
