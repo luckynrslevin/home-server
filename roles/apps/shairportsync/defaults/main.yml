@@ -6,3 +6,7 @@ shairportsync_airplay_name: "{{ ansible_facts['hostname'] }}"
 
 # Audio output device
 shairportsync_audio_device: "/dev/snd"
+
+# Run tasks/verify.yml at the end of deploy: AirPlay port answering,
+# container running, firewall open. Skipped without an audio device.
+shairportsync_run_verification: true

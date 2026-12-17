@@ -5,6 +5,10 @@ syncthing_gui_port: 8384
 syncthing_listen_port: 22000
 syncthing_discovery_port: 21027
 
+# Run tasks/verify.yml at the end of deploy: container running, GUI
+# reachable through Caddy, sync ports listening and open.
+syncthing_run_verification: true
+
 # Backup manifest — consumed by the backup role and restore playbook.
 backup_manifest:
   service_user: syncthg

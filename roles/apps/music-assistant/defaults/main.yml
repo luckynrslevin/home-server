@@ -48,6 +48,10 @@ music_assistant_web_port: 8095
 # the actual fully-qualified subdomains under your caddy_domain.
 music_assistant_internal_hosts: []
 
+# Run tasks/verify.yml at the end of deploy: containers running, web UI
+# reachable through Caddy, player not crash-looping.
+music_assistant_run_verification: true
+
 # Backup manifest — consumed by the backup role and restore playbook.
 # music-assistant-data holds the SQLite library DB, provider config,
 # player config, and queue state. Small (well under 1 GB).

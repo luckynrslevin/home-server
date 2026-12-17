@@ -1,0 +1,47 @@
+---
+# Post-install smoke tests. Re-runnable with `--tags verify`. Skip with
+# `--skip-tags verify` or set `shairportsync_run_verification: false`.
+# Like the deployment itself, the checks only apply to hosts with an audio
+# device.
+
+- name: Check for the audio device
+  ansible.builtin.stat:
+    path: "{{ shairportsync_audio_device }}"
+  register: _shairport_verify_audio
+
+- name: Verify shairport-sync
+  when: _shairport_verify_audio.stat.exists
+  block:
+    - name: Verify shairport-sync accepts AirPlay connections
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 7000
+        timeout: 120
+
+    # Rootful container, hence no `su`. Checked after the port so that a
+    # crash loop does not pass on a lucky moment.
+    - name: Verify shairport-sync container is running
+      become: true
+      ansible.builtin.command:
+        cmd: podman inspect shairport-sync --format '{{ '{{' }}.State.Status{{ '}}' }}'
+      register: _shairport_verify_running
+      changed_when: false
+      retries: 30
+      delay: 10
+      until: _shairport_verify_running.stdout | trim == "running"
+
+    - name: Read the open firewall ports
+      become: true
+      ansible.builtin.command:
+        cmd: firewall-cmd --list-ports
+      register: _shairport_verify_firewall
+      changed_when: false
+
+    - name: Assert AirPlay and mDNS ports are open
+      ansible.builtin.assert:
+        that:
+          - item in _shairport_verify_firewall.stdout.split()
+        fail_msg: "{{ item }} is not open in the firewall"
+      loop:
+        - 7000/tcp
+        - 5353/udp

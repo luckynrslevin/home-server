@@ -62,6 +62,10 @@ jellyfin_extra_media_mounts: []
 #         opts: "ro,noatime,vers=4,_netdev" }
 jellyfin_nas_mounts: []
 
+# Run tasks/verify.yml at the end of deploy: container running, reachable
+# through Caddy, setup wizard complete, admin login and libraries.
+jellyfin_run_verification: true
+
 # Backup manifest — consumed by the backup role and restore playbook.
 # The role's .volume files have no `VolumeName=`, so podman auto-prefixes
 # the actual volume names with `systemd-`. The backup script passes

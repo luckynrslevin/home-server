@@ -46,3 +46,9 @@
           - 32768-60999/udp
           - 6000-6009/udp
           - 319-320/udp
+
+- name: Run post-install verification
+  ansible.builtin.import_tasks: verify.yml
+  when: shairportsync_run_verification | bool
+  tags:
+    - verify
