@@ -189,6 +189,7 @@ task POST "/nodes/$NODE/qemu" \
   --data-urlencode "scsihw=virtio-scsi-pci" --data-urlencode "scsi0=$DISK_STORE:64,discard=on" \
   --data-urlencode "cpu=x86-64-v2-AES" --data-urlencode "cores=4" --data-urlencode "memory=8192" \
   --data-urlencode "net0=virtio,bridge=vmbr0" \
+  --data-urlencode "audio0=device=ich9-intel-hda,driver=none" \
   --data-urlencode "ide2=$ISO_STORE:iso/$ISO_NAME,media=cdrom" \
   --data-urlencode "boot=order=scsi0;ide2"
 VMID="$id"
