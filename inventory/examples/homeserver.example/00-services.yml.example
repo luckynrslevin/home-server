@@ -40,8 +40,6 @@ apps:
   # - nextcloud
   # - paperless-ngx
   # - immich
-  # - entephoto
-  # - entephoto-export
   # - jellyfin
   # - music-assistant
   # - shairportsync

@@ -120,12 +120,12 @@ def discover_role_timer_units(roles_dir, service):
     """Parse the role's quadlets to find `*.timer[.j2]` units.
 
     Used by gather_service to surface "Scheduled — next at <time>"
-    for oneshot+timer services (e.g. entephoto-export, backup) whose
+    for oneshot+timer services (e.g. backup) whose
     container only exists during the brief daily run. Without this,
     such services badge "Stopped" between runs, which is technically
     accurate but UX-misleading.
 
-    Returns a set of systemd unit names like {"entephoto-export.timer"}.
+    Returns a set of systemd unit names like {"home-server-backup.timer"}.
     """
     units = set()
     for layer in ("platform", "apps"):
@@ -146,7 +146,7 @@ def discover_role_timer_units(roles_dir, service):
 def discover_role_container_names(roles_dir, service):
     """Parse the role's quadlets to find which container names it owns.
 
-    Why: roles that share a rootless user (entephoto + entephoto-export)
+    Why: roles that share a rootless user
     can't be distinguished by `podman ps --user <u>` alone — both would
     return the union. Filtering the dashboard's container list by names
     declared in each role's own quadlets keeps the per-role tables
@@ -232,9 +232,8 @@ def build_service_specs(inventory, roles_dir):
             if not sub:
                 continue
             # `hidden: true` keeps the caddy route but skips the dashboard
-            # link — useful for internal subdomains (e.g. Ente's auth/cast/
-            # accounts/photos-s3 backplanes that Caddy must proxy but the
-            # operator doesn't browse to).
+            # link — useful for internal subdomains that Caddy
+            # must proxy but the operator doesn't browse to.
             if r.get("hidden"):
                 continue
             label = r.get("label") or sub.replace("-", " ").title()
@@ -252,12 +251,11 @@ def build_service_specs(inventory, roles_dir):
             # `su - <user>` into the rootless user that owns nothing.
             "rootful": bool(meta.get("rootful")),
             # Allowlist of container names owned by this role's quadlets.
-            # Filters podman ps output so co-tenant roles (e.g. entephoto +
-            # entephoto-export both running as `entephoto`) don't show
-            # each other's containers.
+            # Filters podman ps output so co-tenant roles running as the same
+            # user don't show each other's containers.
             "container_names": discover_role_container_names(roles_dir, svc),
             # Systemd .timer units the role owns. Used so a
-            # oneshot+timer service (entephoto-export, backup) badges
+            # oneshot+timer service (like backup) badges
             # "Scheduled — next at …" instead of a misleading
             # "Stopped" between fires.
             "timer_units": discover_role_timer_units(roles_dir, svc),
@@ -692,7 +690,7 @@ def render_status_badge(running, next_run=None):
     """Three-state badge:
       Running   — at least one container is up
       Scheduled — no containers, but a systemd timer is armed
-                  (oneshot+timer services like entephoto-export / backup)
+                  (oneshot+timer services like backup)
       Stopped   — neither
     """
     if running:

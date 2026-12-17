@@ -4,7 +4,6 @@ A working outbound SMTP relay lets the homeserver's apps send email
 for things like:
 
 - Account invitations and password reset links (Nextcloud, Paperless)
-- Email-verification one-time-passwords (Ente Photos)
 - Share notifications (Nextcloud)
 - Alerts and audit notifications (future)
 
@@ -72,7 +71,7 @@ it in your `$EDITOR` and auto-apply via `playbooks/site.yml`):
 
 ```yaml
 ##################################################################################################
-### SMTP relay (project-level — used by Nextcloud, Ente, Paperless, …)
+### SMTP relay (project-level — used by Nextcloud, Paperless, …)
 smtp_host: "smtp.mailbox.org"
 smtp_port: 587
 smtp_username: "you@mailbox.org"
@@ -111,13 +110,12 @@ can use anything at that domain.
 ## Verification
 
 After setting the vars and re-running the role(s) that consume SMTP
-(Nextcloud, Ente, Paperless), the easiest end-to-end test is to
+(Nextcloud, Paperless), the easiest end-to-end test is to
 trigger a real email:
 
 - **Nextcloud**: Settings → Personal → Email → "Send test email" button.
 - **Paperless**: try the password-reset flow on the login page (you'll
   receive a reset link if SMTP works).
-- **Ente**: signup with a fresh email (verification OTP delivered).
 
 If a test fails, check:
 
@@ -153,4 +151,3 @@ The main account password is never touched.
 ## See also
 
 - [#153](https://github.com/luckynrslevin/home-server/issues/153) — tracking issue for project-level SMTP wiring.
-- [#148](https://github.com/luckynrslevin/home-server/issues/148) — Ente self-host UX, where SMTP is one of the planned fixes.

@@ -48,9 +48,9 @@ good first stops:
   password homeserver.sh generated and stored in your vault.
 - **Syncthing** (`https://syncthing.<sub>.dedyn.io/`) — set up a
   folder share between this server and your laptop / phone.
-- **Ente Photos** (`https://photos.<sub>.dedyn.io/`) — sign up
-  inside the app (this is *your* instance), install the iOS or
-  Android client, point it at your subdomain, start uploading.
+- **Immich** (`https://photos.<sub>.dedyn.io/`) — log in with the
+  admin credentials from your vault, install the iOS or Android app,
+  point it at your subdomain, start uploading.
 - **Paperless-NGX** (`https://paperless.<sub>.dedyn.io/`) — log
   in with the admin credentials from your vault, drop a PDF into
   the consume folder, watch OCR + tagging happen.
@@ -88,7 +88,7 @@ your data.
 
 ## Where to next
 
-- **Add more devices** — install the Ente / Syncthing / Jellyfin /
+- **Add more devices** — install the Immich / Syncthing / Jellyfin /
   Music Assistant mobile apps, point them at your subdomain.
 - **Add a service later** — `homeserver.sh add <service>` on the server.
   Run `homeserver.sh add` with no args to see what's available.

@@ -27,14 +27,8 @@ caddy_acme_provider: "desec"                   # also: cloudflare, hetzner
 caddy_reverse_proxy_services:
   - {subdomain: pihole,      port: 8443, proto: https, path: /admin, label: "Admin UI"}
   - {subdomain: syncthing,   port: 8384, proto: https, label: "Web UI"}
-  - {subdomain: photos,      port: 3000, label: "Photos"}
-  - {subdomain: accounts,    port: 3001, hidden: true}   # Ente internal
-  - {subdomain: cast,        port: 3002, hidden: true}   # Ente internal
-  - {subdomain: auth,        port: 3003, hidden: true}   # Ente internal
-  - {subdomain: photos-api,  port: 8080, path: /ping, label: "API"}
-  - {subdomain: photos-s3,   port: 3900, hidden: true}   # Ente internal
   - {subdomain: paperless,   port: 8000, label: "Web UI"}
   - {subdomain: jellyfin,    port: 8096, label: "Web UI"}
   - {subdomain: music,       port: 8095, label: "Web UI"}
   - {subdomain: cloud,       port: 8090, label: "Web UI"}  # nextcloud
-  - {subdomain: immich,      port: 2283, label: "Photos"}  # immich (→ photos after Ente removal)
+  - {subdomain: photos,      port: 2283, label: "Photos"}  # immich

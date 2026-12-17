@@ -3,7 +3,7 @@
 [Immich](https://immich.app/) — self-hosted photo and video backup with
 iOS/Android auto-upload, timeline, albums and sharing. Deployed as a
 rootless Podman pod (server + Postgres/VectorChord + Valkey, optional
-machine-learning). Successor to the `entephoto` role, see
+machine-learning). Successor to Ente Photos, see
 [#299](https://github.com/luckynrslevin/home-server/issues/299).
 
 ## Container images
@@ -40,7 +40,7 @@ the database unable to start. To upgrade:
 |----------|---------|---------|
 | `immich_version` | `v3.4.1` | Server + ML image tag. |
 | `immich_listen_port` | `2283` | Host port Caddy reverse-proxies. Not opened in the firewall. |
-| `immich_subdomain` | `immich` | `https://<sub>.<caddy_domain>`. Switch to `photos` after Ente is removed (also in `caddy_reverse_proxy_services`). |
+| `immich_subdomain` | `photos` | `https://<sub>.<caddy_domain>`. Keep in step with `caddy_reverse_proxy_services`. |
 | `immich_ml_enabled` | `false` | Deploy the ML container and enable smart search / face recognition / OCR. Needs several GB RAM + CPU. |
 | `immich_admin_email` | `admin@<caddy_domain>` | Admin login (Immich logs in by e-mail). |
 | `immich_admin_password` | (required, vault) | Bootstrap admin password. |
@@ -129,14 +129,18 @@ Verification flags a leftover ML container.
 
 ## Migrating from Ente Photos
 
-Both roles run side by side (`immich` on `immich.`, Ente on `photos.`).
-Suggested path:
+The `entephoto` and `entephoto-export` roles were removed (#299). A host
+that still runs them must migrate **before** it is upgraded, because the
+new release can neither export from Ente nor remove it:
 
 1. Run a fresh `entephoto-export` (originals + Takeout-style JSON
    sidecars on the NAS).
-2. Import with [`immich-go`](https://github.com/simulot/immich-go)
+2. Deploy Immich and import with
+   [`immich-go`](https://github.com/simulot/immich-go)
    (`upload from-google-photos` understands the sidecars) using an API key
    created in the Immich UI.
 3. Switch the mobile apps to Immich and verify.
-4. Remove `entephoto` / `entephoto-export`, then move Immich to `photos.`
-   (follow-up to #299).
+4. `homeserver.sh remove entephoto-export`, then
+   `homeserver.sh remove entephoto`.
+5. Upgrade, and change the Immich entry in `caddy_reverse_proxy_services`
+   from `immich` to `photos`.

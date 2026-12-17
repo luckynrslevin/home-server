@@ -167,7 +167,7 @@ Verbs:
 Service helpers:
   Each role under roles/<svc>/scripts/ may ship operator helpers.
   Run `homeserver.sh <svc>` (no action) to list a service's helpers.
-  Example: `homeserver.sh entephoto-export export-now`
+  Example: `homeserver.sh caddy restore-certs`
 
 Flags (for install):
   -i <url>     Private overlay repo URL (otherwise prompted).
@@ -187,7 +187,7 @@ Examples:
                                                   # first install with overlay URL
   bash homeserver.sh -y                           # rebuild non-interactive
   bash homeserver.sh add jellyfin                 # deploy a new service
-  bash homeserver.sh entephoto-export export-now  # run a service helper
+  bash homeserver.sh caddy restore-certs         # run a service helper
 USAGE
             exit 0
             ;;
@@ -713,7 +713,7 @@ PY
         KEY="${1:-}"
         if [[ -z "$KEY" ]]; then
             err "Usage: homeserver.sh secret <inventory-key> [HOST]"
-            err "Example: homeserver.sh secret entephoto_export_account_password"
+            err "Example: homeserver.sh secret paperless_admin_password"
             err "         homeserver.sh secret pihole_api_password homeserver2"
             exit 2
         fi
@@ -2009,10 +2009,10 @@ TIMEZONE="$paperless_time_zone"
 echo
 echo -e "${BOLD}--- SMTP relay (required) ---${NC}"
 echo
-echo "Nextcloud (password resets, share notifications), Ente Photos"
-echo "(signup OTPs) and Paperless need an external SMTP relay to send"
-echo "mail. See docs/SMTP-Setup.md for picking a provider (Mailbox.org"
-echo "/ Posteo / etc.) and generating an app password."
+echo "Nextcloud (password resets, share notifications) and Paperless"
+echo "need an external SMTP relay to send mail. See docs/SMTP-Setup.md"
+echo "for picking a provider (Mailbox.org / Posteo / etc.) and"
+echo "generating an app password."
 echo
 prompt_default        smtp_host       "SMTP host"                    "smtp.mailbox.org"
 SMTP_HOST="$smtp_host"
@@ -2050,8 +2050,7 @@ declare -A SERVICES=(
     [nextcloud]="Nextcloud (files, calendar, contacts; OIDC identity provider for SSO)"
     [backup]="Nightly backup to a NAS via NFS (needs LAN-reachable NAS)"
     [pihole]="Pi-hole DNS ad-blocker"
-    [immich]="Immich photo + video backup (replaces Ente Photos, see #299)"
-    [entephoto]="Ente Photos (self-hosted photo storage)"
+    [immich]="Immich photo + video backup"
     [paperless-ngx]="Paperless-NGX document management (OCR + search)"
     [syncthing]="Syncthing file synchronization"
     [shairportsync]="Shairport-sync AirPlay audio receiver (needs audio device)"
@@ -2063,13 +2062,12 @@ SELECTED_SERVICES=(caddy)
 
 # nextcloud used to be force-selected; an inventory (or config file,
 # see scripts/alma10-iso/) without it now stays without it (#307).
-SERVICE_ORDER=(dashboard backup pihole immich nextcloud entephoto paperless-ngx syncthing shairportsync jellyfin music-assistant)
+SERVICE_ORDER=(dashboard backup pihole immich nextcloud paperless-ngx syncthing shairportsync jellyfin music-assistant)
 declare -A SERVICE_DEFAULT_YES=(
     [dashboard]=1
     [nextcloud]=1
     [backup]=1
     [pihole]=1
-    [entephoto]=1
     [paperless-ngx]=1
 )
 
@@ -2239,18 +2237,6 @@ resolve_secret() {
 }
 
 resolve_secret PIHOLE_PW            pihole_api_password         rand -base64 24
-resolve_secret ENTEPHOTO_DB_PW      entephoto_db_password       rand -base64 24
-resolve_secret ENTEPHOTO_GARAGE_RPC   entephoto_garage_rpc_secret    rand -hex 32
-resolve_secret ENTEPHOTO_GARAGE_ADMIN entephoto_garage_admin_token   rand -base64 24
-resolve_secret ENTEPHOTO_ENC_KEY    entephoto_encryption_key    rand -base64 32
-# Hash key is 64-byte base64; tr strips the trailing newline from openssl.
-existing_hash=$(inv_get entephoto_hash_key)
-if [[ -n "$existing_hash" ]]; then
-    ENTEPHOTO_HASH_KEY="$existing_hash"
-else
-    ENTEPHOTO_HASH_KEY=$(openssl rand -base64 64 | tr -d '\n')
-fi
-resolve_secret ENTEPHOTO_JWT        entephoto_jwt_secret        rand -hex 32
 resolve_secret PAPERLESS_SECRET_KEY paperless_secret_key        rand -hex 32
 resolve_secret PAPERLESS_DB_PW      paperless_db_password       rand -base64 24
 resolve_secret PAPERLESS_ADMIN_PW   paperless_admin_password    rand -base64 24
@@ -2503,7 +2489,7 @@ if [[ -n "${SMTP_HOST:-}" ]]; then
     cat << YAML
 $_split_header
 ##################################################################################################
-### SMTP relay (project-level — used by Nextcloud, Ente, Paperless)
+### SMTP relay (project-level — used by Nextcloud, Paperless)
 # See docs/SMTP-Setup.md for provider/credential setup + rotation.
 smtp_host: "$SMTP_HOST"
 smtp_port: $SMTP_PORT
@@ -2563,46 +2549,6 @@ music_assistant_squeezelite_mac: "$MUSIC_ASSISTANT_MAC"
 # music_assistant_player_enabled: false
 YAML
     } > "$APPS_DIR/music-assistant.yml"
-fi
-
-# --- apps/entephoto.yml ---
-if is_selected entephoto; then
-    {
-    cat << YAML
-$_split_header
-##################################################################################################
-### Ente Photos
-# Public URLs of the Ente services. Without these, the web client
-# auto-detects http://<host_ip>:<port> from defaults and pops a
-# 'developer settings' dialog at signup. Setting them here makes
-# Caddy the canonical entry point and uses real LE certs.
-entephoto_api_url: "https://photos-api.${CADDY_DOMAIN}"
-entephoto_photos_url: "https://photos.${CADDY_DOMAIN}"
-# Caddy reverse-proxies the photos-s3 subdomain on standard 443, so
-# the endpoint uses the default https port — both the browser and the
-# museum pod hit the same caddy listener that way.
-entephoto_s3_endpoint: "photos-s3.${CADDY_DOMAIN}"
-entephoto_s3_host: "photos-s3.${CADDY_DOMAIN}"
-# false here flips Ente's presigned upload URLs to https://, which
-# matches the Caddy-fronted endpoint above and avoids browser
-# mixed-content errors.
-entephoto_s3_local_buckets: false
-YAML
-    echo ""
-    vault_encrypt "$ENTEPHOTO_DB_PW" "entephoto_db_password"
-    echo ""
-    vault_encrypt "$ENTEPHOTO_GARAGE_RPC" "entephoto_garage_rpc_secret"
-    echo ""
-    vault_encrypt "$ENTEPHOTO_GARAGE_ADMIN" "entephoto_garage_admin_token"
-    echo ""
-    vault_encrypt "$ENTEPHOTO_ENC_KEY" "entephoto_encryption_key"
-    echo ""
-    vault_encrypt "$ENTEPHOTO_HASH_KEY" "entephoto_hash_key"
-    echo ""
-    vault_encrypt "$ENTEPHOTO_JWT" "entephoto_jwt_secret"
-    echo ""
-    echo "entephoto_admin_user_ids: []"
-    } > "$APPS_DIR/entephoto.yml"
 fi
 
 # --- apps/paperless.yml ---

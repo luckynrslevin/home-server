@@ -39,9 +39,9 @@ Override all NAS variables per-host in inventory.
 ## Secrets
 
 `smtp_password` is read from the project-level `smtp_*` vault entries
-(shared with Ente, Paperless, Nextcloud) and rendered into the deployed
+(shared with Paperless, Nextcloud) and rendered into the deployed
 backup script. File mode is `0700` root-owned to keep it out of
-unprivileged hands; same trust boundary as the rendered `museum.yaml`.
+unprivileged hands; same trust boundary as other rendered service configs.
 
 ## Firewall ports
 
@@ -63,10 +63,10 @@ backup-<host>/
 
 Method is derivable from the file extension (`.tar.gz` / `.sql.gz` /
 neither). One flat tier under `<app>` keeps paths intuitive — `ls
-backup-<host>/entephoto/` shows every backed-up artifact for that
+backup-<host>/immich/` shows every backed-up artifact for that
 service at a glance.
 
-`<app>` is the role name (entephoto, paperless-ngx, …). One share per
+`<app>` is the role name (immich, paperless-ngx, …). One share per
 host eliminates the prior cross-share consistency problem (DB dump on
 `backup-tar` could end up out of sync with rsync mirror on
 `backup-photos` since DSM snapshots were per-share and unaware of the
@@ -198,10 +198,6 @@ across the project:
 | pihole         | `systemd-pihole-dnsmasq`          | tar     |
 | syncthing      | `systemd-syncthing-config`        | tar     |
 | syncthing      | `systemd-syncthing-data`          | rsync   |
-| entephoto      | `ente_db` (Postgres)              | pgdump  |
-| entephoto      | `entephoto-museum-config`         | tar     |
-| entephoto      | `entephoto-garage-data`           | rsync   |
-| entephoto      | `entephoto-garage-meta`           | rsync   |
 | paperless-ngx  | `paperless` (Postgres)            | pgdump  |
 | paperless-ngx  | `paperless-redis-data`            | tar     |
 | paperless-ngx  | `paperless-data`                  | tar     |

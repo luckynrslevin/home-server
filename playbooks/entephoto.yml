@@ -1,7 +1,0 @@
-- name: Install Ente Photos pod on my home server
-  hosts: homeservers
-  become: true
-  gather_facts: true
-
-  roles:
-    - entephoto
