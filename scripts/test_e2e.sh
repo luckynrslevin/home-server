@@ -293,7 +293,7 @@ phase "Phase 9: ./homeserver.sh add backup -y"
 # Test overlay should carry backup_nas_ip already; if not, the install
 # walker prompts. -y mode requires it to be in inventory.
 ./homeserver.sh add backup -y 2>&1 | tail -30
-ok "backup added (role verify passed inline, snapshot-trigger probe was off)"
+ok "backup added (role verify passed inline)"
 
 # =============================================================================
 # PHASE 10: trigger backup now (don't wait until 02:00) and wait for completion
