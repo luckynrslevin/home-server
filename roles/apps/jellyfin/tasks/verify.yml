@@ -1,0 +1,77 @@
+---
+# Post-install smoke tests. Hard-fails the playbook when Jellyfin is up but
+# not actually usable. Re-runnable with `--tags verify`. Skip with
+# `--skip-tags verify` or set `jellyfin_run_verification: false`.
+
+- name: Verify jellyfin container is running
+  become: true
+  ansible.builtin.command:
+    cmd: >-
+      su - jellyfin -c "podman inspect jellyfin
+      --format '{{ '{{' }}.State.Status{{ '}}' }}'"
+  register: _jellyfin_verify_running
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: _jellyfin_verify_running.stdout | trim == "running"
+
+# Exercises reverse proxy + TLS + Jellyfin in one go.
+- name: Probe /System/Info/Public through Caddy
+  ansible.builtin.uri:
+    url: "https://jellyfin.{{ caddy_domain }}/System/Info/Public"
+    return_content: true
+    timeout: 10
+    # The certificate may still be on its way on a fresh deploy (or come
+    # from a staging CA); the app is what is tested here.
+    validate_certs: false
+  register: _jellyfin_verify_info
+  retries: 30
+  delay: 10
+  until: _jellyfin_verify_info.status == 200
+
+- name: Assert the setup wizard is complete
+  ansible.builtin.assert:
+    that:
+      - _jellyfin_verify_info.json.StartupWizardCompleted | default(false)
+    fail_msg: >-
+      Jellyfin still shows the setup wizard: anyone on the network could
+      claim the admin account.
+  when: jellyfin_admin_password | length > 0
+
+- name: Verify admin login and libraries
+  when: jellyfin_admin_password | length > 0
+  block:
+    - name: Verify admin login
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8096/Users/AuthenticateByName"
+        method: POST
+        body_format: json
+        body:
+          Username: "{{ jellyfin_admin_user }}"
+          Pw: "{{ jellyfin_admin_password }}"
+        headers:
+          Authorization: 'MediaBrowser Client="ansible-verify", Device="home-server", DeviceId="home-server-verify", Version="1.0"'
+        status_code: [200]
+        return_content: true
+      register: _jellyfin_verify_auth
+      no_log: true
+
+    - name: Read the configured libraries
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8096/Library/VirtualFolders"
+        headers:
+          Authorization: 'MediaBrowser Token="{{ _jellyfin_verify_auth.json.AccessToken }}"'
+        return_content: true
+      register: _jellyfin_verify_libs
+      no_log: true
+
+    - name: Assert every configured library exists
+      ansible.builtin.assert:
+        that:
+          - >-
+            jellyfin_libraries | map(attribute='name')
+            | difference(_jellyfin_verify_libs.json | map(attribute='Name')) | length == 0
+        fail_msg: >-
+          Missing Jellyfin libraries:
+          {{ jellyfin_libraries | map(attribute='name')
+             | difference(_jellyfin_verify_libs.json | map(attribute='Name')) | join(', ') }}
