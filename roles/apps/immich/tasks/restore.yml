@@ -14,7 +14,7 @@
 #      startup integrity check refuses to boot when a folder it has seen
 #      before lacks its marker.
 #   4. Start immich-server and queue thumbnail + transcode jobs so the
-#      missing derivatives are regenerated in the background.
+#      derivatives are regenerated in the background.
 
 - name: "IMMICH: wait for postgres to be ready"
   ansible.builtin.command:
@@ -113,7 +113,7 @@
   no_log: true
   failed_when: false
 
-- name: "IMMICH: queue missing thumbnails and transcodes"
+- name: "IMMICH: queue thumbnail and transcode regeneration"
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ immich_listen_port | default(2283) }}/api/jobs/{{ item }}"
     method: PUT
@@ -122,7 +122,9 @@
     body_format: json
     body:
       command: start
-      force: false
+      # "Missing only" (force: false) would do nothing: the restored DB still
+      # lists the derivatives although their files are not in the backup.
+      force: true
     status_code: [200]
   loop:
     - thumbnailGeneration
@@ -137,5 +139,5 @@
       may take hours on a single-CPU host.'
          if (_immich_restore_login.status | default(0)) == 201
          else 'Could not log in with the inventory admin password (changed in
-      the UI?). Start "Generate Thumbnails" and "Transcode Videos" (Missing)
+      the UI?). Start "Generate Thumbnails" and "Transcode Videos" (All)
       manually under Administration → Jobs.' }}
