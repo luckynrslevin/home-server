@@ -254,6 +254,9 @@ fetch_log
 
 # ------------------------------------------------------------------ 5. verify
 log "running verify tags on the VM"
+# The host config must live in the overlay, not in the repo checkout (#310).
+vssh '[ -L ~/home-server/inventory/host_vars ]' \
+  || die "inventory/host_vars is not a symlink into the private overlay"
 # Skipped tasks (roles that are not deployed) are hidden: what is listed ran.
 vssh "cd ~/home-server && ANSIBLE_DISPLAY_SKIPPED_HOSTS=false PATH=\$HOME/.local/bin:\$PATH ansible-playbook playbooks/site.yml --limit $HOST --tags verify" 2>&1 \
   | redact | tee "$RESULTS/verify.log"
