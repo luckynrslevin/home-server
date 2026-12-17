@@ -274,10 +274,8 @@ every deployed service:
 This list is generated from the [open `planned-app` issues](https://github.com/luckynrslevin/home-server/issues?q=is%3Aissue+is%3Aopen+label%3Aplanned-app) on GitHub and refreshed by a workflow whenever an issue is opened, closed, or (un)labeled. To propose something new, open an issue with the `planned-app` label.
 
 <!-- planned-app-start -->
-- [Cloud-init self-provisioning: one-paste deploy to any VPS provider](https://github.com/luckynrslevin/home-server/issues/106) (#106)
 - [Add Home Assistant role](https://github.com/luckynrslevin/home-server/issues/204) (#204)
 - [Add Mealie role](https://github.com/luckynrslevin/home-server/issues/205) (#205)
 - [Add IoT stack role (Mosquitto + InfluxDB + Grafana + Telegraf)](https://github.com/luckynrslevin/home-server/issues/206) (#206)
 - [Add Uptime Kuma role](https://github.com/luckynrslevin/home-server/issues/207) (#207)
-- [Replace Ente Photos with Immich](https://github.com/luckynrslevin/home-server/issues/299) (#299)
 <!-- planned-app-end -->
