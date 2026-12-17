@@ -16,7 +16,6 @@ my_linux_users:
   syncthg:         {uid: 1003, gid: 1003}   # syncthing
   pihole:          {uid: 1005, gid: 1005}
   paperless:       {uid: 1007, gid: 1007}
-  entephoto:       {uid: 1008, gid: 1008}   # also used by entephoto-export
   shairport:       {uid: 1011, gid: 1011}
   jellyfin:        {uid: 1012, gid: 1012}
   music-assistant: {uid: 1014, gid: 1014}

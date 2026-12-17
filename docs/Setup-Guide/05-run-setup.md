@@ -23,7 +23,7 @@ notes.
 
 > [!TIP]
 > The SMTP prompt accepts skipping (`n`), but several apps
-> (Nextcloud password resets, Ente signup OTPs, Paperless
+> (Nextcloud password resets, share notifications, Paperless
 > notifications) need a working relay to be useful day-to-day.
 > See [SMTP-Setup.md](../SMTP-Setup.md) for picking a provider
 > (Mailbox.org / Posteo / etc.) and generating an app password.

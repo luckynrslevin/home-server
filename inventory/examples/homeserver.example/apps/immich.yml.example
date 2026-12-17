@@ -13,7 +13,7 @@ immich_db_password: !vault |
 ###
 ### Optional overrides (defaults in roles/apps/immich/defaults/main.yml):
 # immich_admin_email: "admin@example.dedyn.io"   # Immich login (e-mail format)
-# immich_subdomain: immich                        # switch to "photos" after Ente is removed
+# immich_subdomain: photos
 # immich_ml_enabled: false                        # smart search / faces; needs RAM + CPU
 # immich_config_overrides:                        # deep-merged into immich.json
 #   ffmpeg:

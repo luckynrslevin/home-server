@@ -18,7 +18,6 @@
       - caddy
       - pihole
       - syncthing
-      - entephoto
       - paperless-ngx
       - jellyfin
       - nextcloud

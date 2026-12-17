@@ -7,7 +7,7 @@ homeserver reachable from your laptop at
 `https://<your-name>.dedyn.io/` — green padlock, no warnings, no
 per-device cert install. The dashboard shows every service that's
 running and lets you click straight into Pi-hole, Syncthing,
-Paperless, Ente Photos, Jellyfin, Music Assistant.
+Paperless, Immich, Jellyfin, Music Assistant.
 
 > [!NOTE]
 > Prefer one long page over a wizard? See

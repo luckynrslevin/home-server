@@ -34,8 +34,6 @@ your overrides to `20-extras.yml` (operator-owned, never touched).
 - **Secrets**: encrypt with `ansible-vault encrypt_string '<value>' --name '<var_name>'`
 - **Generate password / key material**:
   - `openssl rand -base64 24` — passwords / DB creds
-  - `openssl rand -base64 32` — entephoto encryption key
-  - `openssl rand -base64 64` — entephoto hash key
   - `openssl rand -hex 32` — JWT / Django secret keys
 - **Skip what you don't deploy**: drop a service from `apps:` in
   `00-services.yml` and the matching `apps/<name>.yml` file → that

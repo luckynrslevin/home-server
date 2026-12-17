@@ -22,10 +22,9 @@ immich_valkey_image: "docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c335
 # in the firewall.
 immich_listen_port: 2283
 
-# Subdomain Caddy serves Immich at. During the Ente → Immich transition
-# this stays "immich" (Ente still owns "photos"). After Ente is removed,
-# switch to "photos" here AND in caddy_reverse_proxy_services.
-immich_subdomain: "immich"
+# Subdomain Caddy serves Immich at. Keep it in step with the entry in
+# caddy_reverse_proxy_services.
+immich_subdomain: "photos"
 
 immich_time_zone: "Europe/Berlin"
 

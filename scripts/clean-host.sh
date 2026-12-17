@@ -10,7 +10,7 @@
 #
 # This removes:
 #   - All rootless and rootful containers, volumes, images
-#   - Service users (shairport, syncthg, pihole, jukebox, entephoto,
+#   - Service users (shairport, syncthg, pihole, jukebox,
 #     paperless, jellyfin, webproxy, music-assistant, nextcloud, immich)
 #   - Systemd units (dashboard, backup timers)
 #   - Deployed scripts and configs
@@ -37,7 +37,7 @@ if [[ $EUID -eq 0 ]]; then
     exit 1
 fi
 
-SERVICE_USERS=(shairport syncthg pihole jukebox entephoto paperless jellyfin webproxy music-assistant nextcloud immich)
+SERVICE_USERS=(shairport syncthg pihole jukebox paperless jellyfin webproxy music-assistant nextcloud immich)
 
 # ---- Stop and remove containers ----
 info "Stopping containers and cleaning podman state..."

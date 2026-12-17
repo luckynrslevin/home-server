@@ -37,7 +37,7 @@ Pick on price + region + your existing accounts.
 ## Sizing
 
 For the full default stack (Pi-hole + Caddy + Syncthing + Music
-Assistant + Ente + Paperless + Jellyfin):
+Assistant + Immich + Paperless + Jellyfin):
 
 - **Minimum**: 4 GB RAM, 2 vCPU, 80 GB disk. Tight; works for one
   user.

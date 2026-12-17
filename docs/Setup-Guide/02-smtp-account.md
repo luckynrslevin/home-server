@@ -4,7 +4,7 @@
 > [← Step 1: deSEC account](01-deSEC-account.md) · **Step 2: SMTP account** · [Step 3: Install OS →](03-install-os.md)
 
 The homeserver sends email for things like Nextcloud invitations,
-Paperless password resets, Ente verification codes, and (in the
+Paperless password resets, Nextcloud share notifications, and (in the
 future) backup-failure alerts. It does that through a real mail
 provider — no Postfix on the box, no fighting residential-IP
 blocklists.

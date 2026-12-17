@@ -3,7 +3,7 @@
 #  for these. Omit the whole file to disable email entirely.)
 
 ##################################################################################################
-### SMTP relay (project-level — used by Nextcloud, Ente, Paperless, backup alerts).
+### SMTP relay (project-level — used by Nextcloud, Paperless, backup alerts).
 ### See docs/SMTP-Setup.md for provider setup.
 ###
 ### >>> YOU MUST SET:

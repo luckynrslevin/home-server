@@ -3,7 +3,7 @@
 #
 # Uses backup_manifest declarations from each role's defaults/main.yml
 # as the single source of truth for volume names, methods, and NAS shares.
-# Special post-restore logic (pihole listsCache, entephoto DB restore) is
+# Special post-restore logic (pihole listsCache, database restores) is
 # handled by per-role hooks in roles/<service>/tasks/restore.yml.
 #
 # Image-version pinning (PR #281 capture + PR #282 pin):
@@ -22,7 +22,7 @@
 # Restore a single service:
 #   ansible-playbook playbooks/restore.yml --limit homeserver --tags pihole
 #   ansible-playbook playbooks/restore.yml --limit homeserver --tags syncthing
-#   ansible-playbook playbooks/restore.yml --limit homeserver --tags entephoto
+#   ansible-playbook playbooks/restore.yml --limit homeserver --tags immich
 #
 # Prerequisites:
 #   - Services must be deployed first (playbooks/site.yml) so users,
@@ -50,7 +50,6 @@
       - caddy
       - pihole
       - syncthing
-      - entephoto
       - paperless-ngx
       - jellyfin
       - nextcloud
@@ -126,16 +125,6 @@
         svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'syncthing') | first }}"
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'syncthing') | list | length > 0
       tags: [syncthing]
-
-    - name: Restore entephoto
-      ansible.builtin.include_tasks:
-        file: tasks/restore_generic.yml
-        apply:
-          tags: [entephoto]
-      vars:
-        svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'entephoto') | first }}"
-      when: _restore_manifests | selectattr('_role_name', 'equalto', 'entephoto') | list | length > 0
-      tags: [entephoto]
 
     - name: Restore paperless-ngx
       ansible.builtin.include_tasks:

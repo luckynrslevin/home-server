@@ -169,7 +169,7 @@ The `tasks/verify.yml` change is the higher-value deliverable — it
 runs at every deploy, not just E2E test runs.
 
 Out of scope today (next PRs):
-- paperless-ngx, jellyfin, entephoto, syncthing, music-assistant verify + E2E phases.
+- paperless-ngx, jellyfin, syncthing, music-assistant verify + E2E phases.
 - Restore round-trip verification (boot a restored snapshot, confirm fixtures come back).
 - GitHub Actions matrix run on PRs with a `needs-e2e` label.
 - Nightly cron + mail-on-failure.

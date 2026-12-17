@@ -42,7 +42,7 @@ the dashboard consumes:
 |----------|-----------------------------------|--------|
 | `label`  | subdomain, title-cased            | Link text on the dashboard. |
 | `path`   | `/`                               | Appended to the URL — useful for apps whose root isn't the UI (e.g. Pi-hole → `/admin`). |
-| `hidden` | `false`                           | `true` keeps the Caddy reverse-proxy route but hides the link from the dashboard. Used for internal subdomains (Ente's `accounts`/`cast`/`auth`/`photos-s3` backplanes). |
+| `hidden` | `false`                           | `true` keeps the Caddy reverse-proxy route but hides the link from the dashboard. Used for internal subdomains. |
 
 Example (`roles/platform/pihole/meta/install.yml`):
 
