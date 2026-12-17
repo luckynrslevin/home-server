@@ -1,8 +1,11 @@
 # NAS setup (Synology, DSM 7.x)
 
 One-time operator setup so the project's backup script can write to
-the NAS, and trigger a consistency snapshot after each successful
-nightly run. Repeat for every home-server host.
+the NAS, and the NAS keeps daily point-in-time snapshots of each
+host's backup share. Repeat for every home-server host.
+
+The home server never connects to the NAS via SSH — snapshots are
+scheduled entirely on the NAS side (step 3).
 
 Prereq: NAS volume must be **Btrfs** (Storage Manager → Storage shows
 the underlying filesystem). Without Btrfs there are no snapshots.
@@ -38,173 +41,45 @@ this share (typically only one — the host the share is named after).
 Package Center → install **Snapshot Replication**. No configuration
 yet — we set policy in step 3.
 
-## 3. Per-share snapshot policy
+## 3. Per-share snapshot schedule
 
 Snapshot Replication → **Snapshots** tab → select `backup-<host>` →
 **Settings**:
 
-- **Schedule** tab — disable the hourly default. Add one custom rule:
-  - Daily at **05:00** (well after the 02:00 backup completes —
-    generous margin for slow nights). This is the fallback in case
-    the script-triggered snapshot fails.
+- **Schedule** tab — disable the hourly default. Add one rule:
+  - Daily, **after** the backup window. With the default
+    `backup_time: "02:00:00"`, **05:00** leaves a generous margin for
+    slow nights. If you change `backup_time`, move the snapshot
+    accordingly.
 - **Retention** tab — **Advanced**:
-  - Latest snapshots: **24**
   - Daily: **7**
   - Weekly: **4**
+  - (optional) Monthly: **3**
 
-Save. Retention applies to all snapshots on the share — both DSM-
-scheduled and script-triggered.
+Save. Snapshot Replication should now show the schedule for the share;
+the first snapshot appears after the next scheduled run.
 
-## 4. NAS-side user for the snapshot trigger
+> If a backup run is still in progress or failed when the snapshot is
+> taken, that snapshot may hold a partial run — restore from the
+> previous day's snapshot instead. The failure mail of the backup
+> script tells you which nights are affected.
 
-Control Panel → User & Group → **Create**:
+## Migrating from the SSH snapshot trigger
 
-| Field | Value |
-|---|---|
-| Username | `homeserver-backup` |
-| Password | (random, doesn't matter — we use SSH key auth) |
-| Description | "Home-server backup script — snapshot trigger only" |
-| Disallow the user to change account password | yes |
-| User groups | `users` (default) |
+Earlier versions triggered a snapshot via SSH after each backup
+(`backup_nas_snapshot_*` vars, removed in #301). After upgrading:
 
-Application permissions → restrict everything (no DSM web, no File
-Station, etc.). Only SSH is needed.
-
-## 5. Enable SSH on the NAS
-
-Control Panel → Terminal & SNMP → **Enable SSH service**. Take note
-of the configured port — many Synology setups use **1022** (default
-when DSM auto-configures around an existing service on 22). If yours
-isn't 22, set `backup_nas_snapshot_port` in inventory accordingly.
-
-## 6. Sudoers entry for the snapshot CLI
-
-`synosharesnapshot` requires root. SSH in to the NAS as your admin
-user one time and add a sudoers drop-in for the new user — one line
-per share to keep the wildcard tight:
-
-```
-echo 'homeserver-backup ALL=(root) NOPASSWD: /usr/syno/sbin/synosharesnapshot create backup-homeserver*' \
-    | sudo tee /etc/sudoers.d/snapshot-trigger > /dev/null
-echo 'homeserver-backup ALL=(root) NOPASSWD: /usr/syno/sbin/synosharesnapshot create backup-homeserver2*' \
-    | sudo tee -a /etc/sudoers.d/snapshot-trigger > /dev/null
-sudo chmod 0440 /etc/sudoers.d/snapshot-trigger
-```
-
-(Add one line per home-server host. The trailing `*` lets the
-hardcoded `--retry 3 desc=…` flags through without weakening the
-share-name lock.)
-
-## 7. SSH key pair per host
-
-On each home-server host (as root):
-
-```bash
-ssh-keygen -t ed25519 -N '' -C "$(hostname)-backup-snapshot" -f /root/.ssh/nas-snapshot
-chmod 0400 /root/.ssh/nas-snapshot
-cat /root/.ssh/nas-snapshot.pub
-```
-
-Copy the printed public key. On the NAS, append it to
-`homeserver-backup`'s `authorized_keys` with the locked command
-matching that host's share. SSH in to the NAS, then:
-
-```bash
-mkdir -p /var/services/homes/homeserver-backup/.ssh
-chmod 0700 /var/services/homes/homeserver-backup/.ssh
-chown -R homeserver-backup:users /var/services/homes/homeserver-backup/.ssh
-
-# Edit and append one line per host (replace the AAAA… key blob):
-sudo tee -a /var/services/homes/homeserver-backup/.ssh/authorized_keys <<'EOF'
-command="sudo /usr/syno/sbin/synosharesnapshot create backup-homeserver --retry 3 desc=home-server-backup",no-port-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA… homeserver
-command="sudo /usr/syno/sbin/synosharesnapshot create backup-homeserver2 --retry 3 desc=home-server-backup",no-port-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA… homeserver2
-EOF
-
-sudo chown homeserver-backup:users /var/services/homes/homeserver-backup/.ssh/authorized_keys
-sudo chmod 0600 /var/services/homes/homeserver-backup/.ssh/authorized_keys
-```
-
-(DSM may require enabling "User Home" service first — Control Panel →
-User & Group → Advanced → User Home.)
-
-### Login shell must be real (not `nologin`)
-
-DSM assigns `/sbin/nologin` to most non-DSM-admin user accounts by
-default, and **silently resets the shell back to `nologin` after any
-GUI-side change to the user** — including a password change, a group
-membership toggle, or a DSM update. With `nologin` set, the SSH forced
-command above never executes: sshd runs `$SHELL -c "<forced cmd>"`
-and `nologin -c …` just prints a refusal. You'll see:
-
-```
-$ sudo ssh -i /root/.ssh/nas-snapshot -p 1022 homeserver-backup@nas
-Permission denied, please try again.
-```
-
-(misleadingly identical to a sudo / SSH auth failure — but the cert
-auth succeeded; it's the shell rejecting the forced command at the
-other end).
-
-Set the shell to a real one **once at setup time and again any time
-you touch the user via the DSM GUI**:
-
-```bash
-sudo sed -i 's|^\(homeserver-backup:.*\):/sbin/nologin$|\1:/bin/sh|' /etc/passwd
-# Verify:
-grep ^homeserver-backup /etc/passwd   # last field should be /bin/sh
-```
-
-This is safe because the `command=...,no-pty,no-port-forwarding,no-X11-forwarding`
-directives in `authorized_keys` (above) still pin the connection to a
-single forced command — even with `/bin/sh` as the shell, the key
-can't be used for an interactive session.
-
-## 8. Smoke test from the host
-
-```bash
-ssh -p <nas-ssh-port> -i /root/.ssh/nas-snapshot homeserver-backup@nas
-```
-
-(`<nas-ssh-port>` defaults to 22; many Synology setups use 1022 — match what step 5 showed.)
-
-Expected output:
-
-```
-PTY allocation request failed on channel 0
-Snapshot [GMT+02-2026.06.12-09.44.58] was created from share [backup-homeserver]
-Connection to nas closed.
-```
-
-The `PTY allocation request failed` line is your `no-pty` directive
-doing its job — harmless. A `Snapshot [...] was created` line means
-the chain (SSH cert → forced command → sudo NOPASSWD → synosharesnapshot)
-is end-to-end healthy.
-
-Should print a `Snapshot created` line and exit 0. Snapshot Replication
-in DSM should immediately show one new snapshot in the share's history.
-
-If it fails, check:
-- `sudo tail /var/log/auth.log` on the NAS for the SSH attempt
-- `synosharesnapshot list backup-<host>` to confirm whether it created
-  anything
-
-## 9. Inventory wiring
-
-In `inventory/host_vars/<host>/20-extras.yml` (operator-managed,
-never touched by `homeserver.sh install`):
-
-```yaml
-backup_nas_snapshot_user: homeserver-backup
-# Override if NAS sshd isn't on the default port 22:
-backup_nas_snapshot_port: 1022
-# backup_nas_snapshot_key_path: defaults to /root/.ssh/nas-snapshot
-```
-
-Without `backup_nas_snapshot_user`, the snapshot-trigger step is
-skipped (the deploy is otherwise identical).
+1. Make sure the daily schedule from step 3 is in place.
+2. Delete `backup_nas_snapshot_user`, `backup_nas_snapshot_port` and
+   `backup_nas_snapshot_key_path` from
+   `inventory/host_vars/<host>/20-extras.yml` (they are ignored now).
+3. Optional cleanup:
+   - NAS: delete the `homeserver-backup` user, remove
+     `/etc/sudoers.d/snapshot-trigger`, disable SSH if nothing else
+     needs it.
+   - Home server: `sudo rm /root/.ssh/nas-snapshot /root/.ssh/nas-snapshot.pub`
 
 ## Future hosts
 
-For each new home-server host: repeat steps 1 (create share + NFS
-perms), 6 (sudoers — append one line), 7 (key + authorized_keys —
-append one line), 9 (inventory).
+For each new home-server host: repeat step 1 (create share + NFS
+perms) and step 3 (snapshot schedule).

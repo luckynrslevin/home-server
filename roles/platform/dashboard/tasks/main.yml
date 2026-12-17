@@ -64,3 +64,9 @@
     name: home-server-dashboard.timer
     enabled: true
     state: started
+
+- name: Run post-install verification
+  ansible.builtin.import_tasks: verify.yml
+  when: dashboard_run_verification | bool
+  tags:
+    - verify

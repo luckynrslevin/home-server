@@ -38,3 +38,7 @@ Environment=IMMICH_MACHINE_LEARNING_URL=http://localhost:3003
 HealthCmd=curl -fsS -m 2 http://localhost:2283/api/server/ping
 HealthInterval=30s
 HealthStartPeriod=120s
+
+[Service]
+# Room for the first image download, which happens during unit start.
+TimeoutStartSec=900

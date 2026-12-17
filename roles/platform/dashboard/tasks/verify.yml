@@ -1,0 +1,27 @@
+---
+# Post-install smoke tests: the generator produced a page, keeps refreshing
+# it, and Caddy serves it on the apex domain.
+
+- name: Verify dashboard timer is enabled and active
+  become: true
+  ansible.builtin.command:
+    cmd: "systemctl {{ item }} home-server-dashboard.timer"
+  loop: [is-enabled, is-active]
+  changed_when: false
+
+- name: Probe the dashboard through Caddy
+  vars:
+    _port: "{{ caddy_listen_port_https | default(443) }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10',
+          '--resolve', caddy_domain ~ ':' ~ _port ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
+         + ['https://' ~ caddy_domain ~ ':' ~ _port ~ '/'] }}
+  register: _dashboard_verify_page
+  changed_when: false
+  retries: 12
+  delay: 10
+  until: >-
+    _dashboard_verify_page.rc == 0
+    and '<title>Home Server Dashboard</title>' in _dashboard_verify_page.stdout

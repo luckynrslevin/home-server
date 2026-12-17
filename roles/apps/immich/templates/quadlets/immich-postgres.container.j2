@@ -19,3 +19,7 @@ Environment=POSTGRES_INITDB_ARGS=--data-checksums
 HealthCmd=pg_isready -U {{ immich_db_user }} -d {{ immich_db_name }}
 HealthInterval=10s
 HealthStartPeriod=40s
+
+[Service]
+# Room for the first image download, which happens during unit start.
+TimeoutStartSec=900

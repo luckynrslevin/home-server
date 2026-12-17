@@ -27,6 +27,9 @@ SMTP credentials and every generated service password.
   default. For generated secrets you choose: keep all (default) or decide one
   by one (keep / regenerate). Changing the DNS provider always asks for a new
   token.
+- API tokens containing spaces are rejected (placeholder or paste error).
+- The proposed release is the newest tag that contains the unattended
+  install, otherwise `main`.
 - New roles are picked up automatically: secrets and settings come from
   `roles/*/*/meta/install.yml`.
 

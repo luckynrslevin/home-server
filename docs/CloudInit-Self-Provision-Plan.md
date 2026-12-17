@@ -165,8 +165,7 @@ break on a cloud host:
 
 We need named **deploy presets** for the common use cases:
 
-- `cloud-vserver-dns` — caddy + pihole + dashboard (matches today's
-  `dnsvserver` purpose).
+- `cloud-vserver-dns` — caddy + pihole + dashboard.
 - `cloud-vserver-files` — caddy + dashboard + paperless-ngx +
   syncthing + (optional) entephoto with object-storage backend.
 - `cloud-vserver-full` — caddy + dashboard + entephoto + paperless +

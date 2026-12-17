@@ -74,12 +74,22 @@ def hidden(prompt, confirm=False):
         return v
 
 def ask_secret(key, prompt, confirm=False):
-    """Value typed by the user (token, password). Keep existing on Enter."""
-    if old.get(key):
-        v = getpass.getpass(f"{prompt} [Enter = keep existing]: ")
-        new[key] = v if v else old[key]
-    else:
-        new[key] = hidden(prompt, confirm)
+    """Value typed by the user (token, password). Keep existing on Enter.
+    API tokens never contain whitespace (passwords may)."""
+    cur = old.get(key)
+    while True:
+        if cur:
+            v = getpass.getpass(f"{prompt} [Enter = keep existing]: ") or str(cur)
+        else:
+            v = hidden(prompt, confirm)
+        if key.endswith("_token"):
+            v = v.strip()
+            if not v or any(c.isspace() for c in v):
+                print("  a token must not contain spaces — paste the API token itself")
+                cur = None
+                continue
+        new[key] = v
+        return
 
 def generate(cmd):
     out = subprocess.run(cmd, shell=True, check=True, capture_output=True, text=True).stdout
@@ -113,13 +123,15 @@ def local_tz():
         link = os.path.realpath("/etc/localtime")
         return link.split("zoneinfo/")[-1] if "zoneinfo/" in link else "Europe/Berlin"
 
-def latest_tag():
-    try:
-        tags = subprocess.run(["git", "-C", repo, "tag", "--list", "v*", "--sort=-v:refname"],
-                              capture_output=True, text=True).stdout.split()
-        return tags[0] if tags else "main"
-    except Exception:
-        return "main"
+def has_installer(ref):
+    """False for releases that predate the unattended install."""
+    return subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{ref}:scripts/alma10-iso/build-iso.sh"],
+                          capture_output=True).returncode == 0
+
+def default_release():
+    tags = subprocess.run(["git", "-C", repo, "tag", "--list", "v*", "--sort=-v:refname"],
+                          capture_output=True, text=True).stdout.split()
+    return tags[0] if tags and has_installer(tags[0]) else "main"
 
 meta = {}
 for f in sorted(glob.glob(os.path.join(repo, "roles", "*", "*", "meta", "install.yml"))):
@@ -161,7 +173,11 @@ if ask("install_network", "Network (dhcp / static)", "dhcp", r"dhcp|static") == 
 
 # ------------------------------------------------------------------ release / services
 section("home-server release and services")
-ask("home_server_release", "Release tag or branch", latest_tag(), r"[A-Za-z0-9._/-]+")
+prev = str(old.get("home_server_release", ""))
+if re.fullmatch(r"v\d+(\.\d+)*", prev) and not has_installer(prev):
+    print(f"  {prev} predates the unattended install — not offered again")
+    del old["home_server_release"]
+ask("home_server_release", "Release tag or branch", default_release(), r"[A-Za-z0-9._/-]+")
 platform = ["caddy", "dashboard"]
 for svc, label in (("pihole", "Pi-hole DNS ad-blocker"), ("backup", "Nightly backup to a NAS")):
     prev = old.get("platform_services")

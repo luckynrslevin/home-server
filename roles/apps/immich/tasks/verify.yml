@@ -11,7 +11,9 @@
       --format '{{ '{{' }}.State.Status{{ '}}' }}'"
   register: _immich_verify_running
   changed_when: false
-  failed_when: _immich_verify_running.stdout | trim != "running"
+  retries: 30
+  delay: 10
+  until: _immich_verify_running.stdout | trim == "running"
   loop: >-
     {{ ['immich-server', 'immich-postgres', 'immich-valkey']
        + (['immich-machine-learning'] if immich_ml_enabled | bool else []) }}
@@ -37,6 +39,11 @@
     # app chain here, not CA pinning.
     validate_certs: false
   register: _immich_verify_ping
+  retries: 30
+  delay: 10
+  until: >-
+    _immich_verify_ping.status == 200 and
+    (_immich_verify_ping.json.res | default('')) == 'pong'
   failed_when: >-
     _immich_verify_ping.status != 200 or
     (_immich_verify_ping.json.res | default('')) != 'pong'

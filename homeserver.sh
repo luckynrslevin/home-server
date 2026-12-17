@@ -248,6 +248,17 @@ warn()  { echo -e "${YELLOW}==> WARNING:${NC} $*"; }
 err()   { echo -e "${ERR_RED}==> ERROR:${ERR_NC} $*" >&2; }
 ask()   { echo -en "${BOLD}$*${NC} "; }
 
+# API tokens and auth keys never contain whitespace. A value with spaces is a
+# placeholder or paste error that would only surface later (broken Caddyfile).
+# Usage: require_token <var-name> <value>. No-op for other variables.
+require_token() {
+    [[ "$1" == *_token || "$1" == *_auth_key ]] || return 0
+    if [[ "$2" =~ [[:space:]] ]]; then
+        err "$1 must not contain spaces — use the token itself."
+        exit 1
+    fi
+}
+
 # --- Inventory-as-source-of-truth helpers ---
 # EXISTING_VARS_JSON holds the decrypted host_vars dict from a
 # previous homeserver.sh run. Populated by load_existing_inventory() after
@@ -492,6 +503,26 @@ ensure_overlay_symlink_intact() {
     exit 1
 }
 
+# Check out <ref> in the current repo without losing the overlay symlink.
+# Older release tags keep tracked example files under inventory/host_vars/;
+# git would replace the symlink with a real directory to write them.
+checkout_release() {
+    local ref=$1 link="" rc=0
+    if [[ -L inventory/host_vars ]]; then
+        link=$(readlink inventory/host_vars)
+        rm inventory/host_vars
+        # Restore tracked files that the symlink was hiding, if any.
+        git checkout --quiet -- inventory/host_vars 2>/dev/null || true
+    fi
+    git checkout --quiet "$ref" || rc=$?
+    if [[ -n "$link" ]]; then
+        # Only git's own files can be in here: the link was in place until now.
+        rm -rf inventory/host_vars
+        ln -s "$link" inventory/host_vars
+    fi
+    return "$rc"
+}
+
 case "$VERB" in
     service)
         # homeserver.sh <service> [<action>] [args...]  →  per-service helper
@@ -627,7 +658,7 @@ case "$VERB" in
                 warn "No v${major}.x tags found. Re-running ansible against current checkout."
             elif [[ "$latest_in_major" != "$current_tag" ]]; then
                 info "Bumping release: $current_tag → $latest_in_major"
-                git checkout --quiet "$latest_in_major"
+                checkout_release "$latest_in_major"
                 # Persist the new tag back to inventory so subsequent
                 # operations agree with the on-disk state. home_server_release
                 # lives in 00-services.yml (next to platform_services + apps).
@@ -656,7 +687,7 @@ PY
                 # Ensure checkout matches inventory even if no bump needed
                 if [[ -n "$current_tag" ]] && ! git describe --tags --exact-match 2>/dev/null | grep -qx "$current_tag"; then
                     info "Checkout drift detected — checking out $current_tag"
-                    git checkout --quiet "$current_tag" || true
+                    checkout_release "$current_tag" || true
                 fi
             fi
         else
@@ -773,7 +804,7 @@ Sections:
   tailscale   Tailscale auth key
               → file: 60-tailscale.yml  → playbook: os-tailscale.yml
   extras      Operator overrides (Pi-hole DNS records, Jellyfin mounts,
-              MA internal hosts, NAS snapshot trigger, custom Caddy entries)
+              MA internal hosts, custom Caddy entries)
               → file: 20-extras.yml     (editor-only; you re-run a playbook)
 
 By default each section walks its variables interactively (pre-filled
@@ -844,10 +875,10 @@ USAGE
             # --- Editor flow (extras, or `--editor` override) ---
             # Optional section files (smtp, tailscale, extras) may not
             # exist yet — seed from the .example template under
-            # inventory/host_vars/homeserver.example/ so the operator
+            # inventory/examples/homeserver.example/ so the operator
             # sees the expected schema + commented defaults.
             if [[ ! -f "$FULL_PATH" ]]; then
-                TEMPLATE="inventory/host_vars/homeserver.example/$FILE.example"
+                TEMPLATE="inventory/examples/homeserver.example/$FILE.example"
                 if [[ -f "$TEMPLATE" ]]; then
                     cp "$TEMPLATE" "$FULL_PATH"
                     info "Seeded $FULL_PATH from $TEMPLATE (edit then save to apply)."
@@ -962,6 +993,7 @@ PY
                 else
                     prompt_default "$vname" "$vprompt" "$vdefault"
                 fi
+                require_token "$vname" "${!vname}"
                 NEW_VALUES["$vname"]="${!vname}"
                 NEW_VAULT["$vname"]="$vvault"
             done 3<<< "$SPEC"
@@ -1812,38 +1844,13 @@ else
     fi
 fi
 
-# Switch the checkout to <ref> although inventory/hosts.yml and
-# inventory/host_vars are already symlinks into the overlay: git refuses
-# ("untracked working tree files would be overwritten") when the target
-# ref has tracked files below a symlinked path, e.g. new *.example files.
-# So: unlink, restore the tracked inventory/, switch, link again.
-checkout_release() {
-    local ref="$1" hosts_t hv_t rc
-    hosts_t=$(readlink "$INSTALL_DIR/inventory/hosts.yml" 2>/dev/null || true)
-    hv_t=$(readlink "$INSTALL_DIR/inventory/host_vars" 2>/dev/null || true)
-    [[ -n "$hosts_t" ]] && rm -f "$INSTALL_DIR/inventory/hosts.yml"
-    [[ -n "$hv_t" ]] && rm -f "$INSTALL_DIR/inventory/host_vars"
-    git -C "$INSTALL_DIR" checkout --quiet -- inventory/ 2>/dev/null || true
-    rc=0
-    git -C "$INSTALL_DIR" checkout --quiet "$ref" 2>/dev/null || rc=$?
-    if [[ -n "$hosts_t" ]]; then
-        rm -f "$INSTALL_DIR/inventory/hosts.yml"
-        ln -s "$hosts_t" "$INSTALL_DIR/inventory/hosts.yml"
-    fi
-    if [[ -n "$hv_t" ]]; then
-        rm -rf "$INSTALL_DIR/inventory/host_vars"
-        ln -s "$hv_t" "$INSTALL_DIR/inventory/host_vars"
-    fi
-    return "$rc"
-}
-
 # Switch the home-server checkout to the resolved tag.
 # `git -C` runs git in that dir without polluting cwd.
 if [[ "$HOME_SERVER_RELEASE" != "main" ]]; then
     if ! git -C "$INSTALL_DIR" rev-parse --verify "$HOME_SERVER_RELEASE" &>/dev/null; then
         git -C "$INSTALL_DIR" fetch --tags --quiet || true
     fi
-    if checkout_release "$HOME_SERVER_RELEASE"; then
+    if (cd "$INSTALL_DIR" && checkout_release "$HOME_SERVER_RELEASE" 2>/dev/null); then
         ok "home-server checked out at $HOME_SERVER_RELEASE"
     else
         err "Failed to check out $HOME_SERVER_RELEASE — tag doesn't exist."
@@ -1928,6 +1935,7 @@ if [[ " $ACME_SINGLE_TOKEN_PROVIDERS " == *" $ACME_PROVIDER "* ]]; then
         prompt_default_hidden caddy_acme_token "$ACME_PROVIDER API token (input hidden)"
     fi
     ACME_TOKEN="$caddy_acme_token"
+    require_token caddy_acme_token "$ACME_TOKEN"
     if [[ -z "$ACME_TOKEN" ]]; then
         err "$ACME_PROVIDER API token is required."
         exit 1
@@ -2660,16 +2668,14 @@ fi
 
 # Ensure 20-extras.yml exists with a stable header. Operator-managed
 # file the tool never touches again — overrides (Pi-hole DNS records,
-# Jellyfin NFS mounts, Caddy extras, NAS snapshot trigger config, etc.)
-# go here.
+# Jellyfin NFS mounts, Caddy extras, etc.) go here.
 if [[ ! -f "$HOST_VARS_DIR/20-extras.yml" ]]; then
     cat > "$HOST_VARS_DIR/20-extras.yml" << 'YAML'
 # EDIT FREELY — homeserver.sh never touches this file.
 #
 # Operator-managed host_vars: anything the install tool does not
 # write itself lives here. Add overrides (custom Pi-hole DNS records,
-# Jellyfin NFS mounts, Caddy extras, NAS snapshot trigger config, etc.)
-# below.
+# Jellyfin NFS mounts, Caddy extras, etc.) below.
 ##################################################################################################
 YAML
 fi

@@ -15,3 +15,7 @@ Pod=immich.pod
 HealthCmd=redis-cli ping
 HealthInterval=10s
 HealthStartPeriod=10s
+
+[Service]
+# Room for the first image download, which happens during unit start.
+TimeoutStartSec=900

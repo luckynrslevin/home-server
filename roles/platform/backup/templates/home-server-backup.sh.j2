@@ -21,10 +21,11 @@ set -euo pipefail
 #   One share = one Btrfs subvolume = one snapshot scope, so a Synology
 #   snapshot of this share captures ALL of this host's backups at once.
 #
-# After a successful run, the script SSH's to the NAS and triggers a
-# Btrfs snapshot of the host share — so the snapshot timestamp aligns
-# with the moment the on-disk state is mutually consistent across all
-# of a service's volumes (pgdump matches rsync matches tar).
+# Point-in-time history comes from NAS-side snapshots of the host
+# share, scheduled daily in Synology Snapshot Replication (see
+# docs/NAS-Setup.md). Schedule them after backup_time so each snapshot
+# captures a finished run. The script itself never talks to the NAS
+# beyond the NFS mount.
 #
 # On any error, an email is sent via the project SMTP config.
 #
@@ -45,11 +46,6 @@ MOUNT_OPTS="noatime,hard,_netdev,vers=4"
 RETENTION_DAYS=7
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 ERRORS=0
-
-# Snapshot trigger config (optional — empty user = skip).
-NAS_SNAPSHOT_USER="{{ backup_nas_snapshot_user | default('') }}"
-NAS_SNAPSHOT_KEY="{{ backup_nas_snapshot_key_path | default('/root/.ssh/nas-snapshot') }}"
-NAS_SNAPSHOT_PORT="{{ backup_nas_snapshot_port | default(22) }}"
 
 # --- Logging (off the NFS mount, so logs survive mount failures) ---
 LOG_FILE="/var/log/home-server-backup.log"
@@ -287,26 +283,6 @@ start_service {{ svc.service_user }} {{ my_linux_users[svc.service_user].uid }} 
 
 # =======================================================================
 log "=== Backup finished ($ERRORS errors) ==="
-
-# --- Trigger a NAS-side snapshot (only when error-free) ---
-# Captures a Btrfs snapshot of $HOST_SHARE NOW, so every snapshot's
-# timestamp aligns with a point-in-time-consistent backup state.
-# Snapshot failure is logged but NOT fatal — the data is on NAS, only
-# the snapshot marker is missing. Tomorrow's DSM-scheduled fallback
-# snapshot (or the next nightly run) catches up.
-if [ "$ERRORS" -eq 0 ] && [ -n "$NAS_SNAPSHOT_USER" ]; then
-  log "Triggering NAS snapshot of $HOST_SHARE"
-  if ssh -o StrictHostKeyChecking=accept-new \
-         -o BatchMode=yes \
-         -p "$NAS_SNAPSHOT_PORT" \
-         -i "$NAS_SNAPSHOT_KEY" \
-         "$NAS_SNAPSHOT_USER@$NAS_HOST" \
-         >>"$LOG_FILE" 2>&1; then
-    log "NAS snapshot trigger: ok"
-  else
-    log_error "NAS snapshot trigger failed (data is safely on NAS; only the consistency marker is missing)"
-  fi
-fi
 
 # Email alert fires from the EXIT trap (see send_failure_alert above).
 [ "$ERRORS" -eq 0 ] || exit 1

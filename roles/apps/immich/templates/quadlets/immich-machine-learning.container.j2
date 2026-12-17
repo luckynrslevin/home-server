@@ -13,3 +13,7 @@ Volume=immich-ml-cache.volume:/cache
 
 Environment=TZ={{ immich_time_zone }}
 Environment=MACHINE_LEARNING_MODEL_REVISION=v2
+
+[Service]
+# Room for the first image download, which happens during unit start.
+TimeoutStartSec=900

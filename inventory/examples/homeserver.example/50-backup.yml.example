@@ -7,7 +7,7 @@
 ##################################################################################################
 ### Backup — nightly NAS backup of every role that declares a backup_manifest.
 ### See docs/NAS-Setup.md for one-time NAS-side setup (per-host share,
-### NFS exports, snapshot trigger SSH key).
+### NFS exports, daily snapshot schedule).
 ###
 ### >>> YOU MUST SET:
 backup_nas_hostname: "nas"                      # NAS hostname / SSH alias
@@ -22,5 +22,5 @@ backup_time: "21:00:00"                         # local time of the systemd time
 # isn't on the LAN yet, or you're testing).
 # backup_enabled: true
 
-# Optional snapshot-trigger SSH config (sends a post-backup signal to
-# the NAS to take a Btrfs snapshot) goes in 20-extras.yml.
+# Point-in-time history: schedule daily snapshots of backup-<host> in
+# Synology Snapshot Replication, after backup_time (docs/NAS-Setup.md).

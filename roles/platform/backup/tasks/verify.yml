@@ -1,7 +1,7 @@
 ---
 # Post-deploy smoke tests for the backup chain. Hard-fails the play
-# when any link in the chain (timer → script → NAS NFS mount → SSH
-# snapshot trigger) is broken. Re-runnable with `--tags verify`. Skip
+# when any link in the chain (timer → script → NAS NFS mount) is
+# broken. Re-runnable with `--tags verify`. Skip
 # with `--skip-tags verify` or set `backup_run_verification: false`.
 
 - name: Verify home-server-backup.timer is enabled + active # noqa: command-instead-of-module
@@ -58,37 +58,6 @@
       ansible.builtin.file:
         path: /mnt/_backup-verify
         state: absent
-
-# Optional: verify the SSH-based snapshot trigger end-to-end. This
-# ACTUALLY CREATES A SNAPSHOT on the NAS every time it runs (the
-# authorized_keys forced command is the snapshot create call — we
-# can't dry-run it). Off by default so every routine deploy doesn't
-# pollute the snapshot list. The E2E test runner flips this on; for
-# day-to-day deploys the post-backup snapshot logged in the nightly
-# log gives the same signal at no extra cost.
-- name: Verify SSH-based snapshot trigger reaches the NAS (creates a real snapshot)
-  become: true
-  ansible.builtin.command:
-    cmd: >-
-      ssh -o BatchMode=yes -o ConnectTimeout=10
-      -i {{ backup_nas_snapshot_key_path }}
-      -p {{ backup_nas_snapshot_port }}
-      {{ backup_nas_snapshot_user }}@{{ backup_nas_hostname }}
-  register: _bk_verify_snapshot_trigger
-  changed_when: false
-  # Exit 0 + "was created from share" in the output = healthy.
-  # Common failure modes: shell got reset to /sbin/nologin on the
-  # NAS (DSM auto-resets after user-edit ops — see docs/NAS-Setup.md),
-  # sudoers drop-in was wiped on DSM update, SSH key not in
-  # authorized_keys yet.
-  failed_when: >-
-    _bk_verify_snapshot_trigger.rc != 0 or
-    "was created from share" not in (_bk_verify_snapshot_trigger.stdout
-                                     + _bk_verify_snapshot_trigger.stderr)
-  when:
-    - backup_verify_snapshot_trigger | default(false) | bool
-    - backup_nas_snapshot_user | default('') | length > 0
-    - backup_nas_snapshot_key_path | default('') | length > 0
 
 # Last-run health: parse the script's own log. Only meaningful AFTER
 # the first scheduled run has happened — on a brand-new install the
