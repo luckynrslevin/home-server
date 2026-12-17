@@ -1,0 +1,19 @@
+# See roles/pihole/meta/install.yml for schema reference.
+
+display_name: "Caddy"
+description: "Reverse proxy with Let's Encrypt certificates (mandatory)"
+
+inventory_vars: []
+
+side_effects:
+  my_linux_users:
+    webproxy:
+      uid: 1011
+      gid: 1011
+
+playbooks:
+  - playbooks/caddy.yml
+
+on_remove:
+  inventory_vars_to_clear: []
+  volumes_to_preserve_unless_purge: []

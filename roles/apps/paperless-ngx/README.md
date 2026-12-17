@@ -24,6 +24,7 @@ Gotenberg (document conversion).
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `paperless_admin_user` | `admin` | Admin account created on first startup. |
+| `paperless_url` | `https://paperless.<caddy_domain>` | Public URL of the web UI; also Django's trusted CSRF origin. |
 | `paperless_time_zone` | `Europe/Berlin` | Timezone for timestamps and scheduler. |
 | `paperless_ocr_language` | `deu+eng` | OCR languages (ISO 639-2, `+` separated). |
 | `paperless_enable_gotenberg` | `true` | Enable Gotenberg for Office doc conversion. |
