@@ -12,7 +12,6 @@ This repo is the **public** half. Real inventory and secrets live in a sibling p
 
 - `inventory/hosts.yml` → `../home-server-private/inventory/hosts.yml`
 - `inventory/host_vars` (whole dir) → `../home-server-private/inventory/host_vars`
-- (Optional) syncthing identity files under `roles/syncthing/{files,templates}/...`
 
 Per-host config under `inventory/host_vars/<host>/` is the split-file layout: `00-services.yml`, `01-linux-users.yml`, `10-caddy.yml`, `20-extras.yml` (operator-managed), `30-smtp.yml`, `40-pihole.yml`, `50-backup.yml`, `60-tailscale.yml`, plus `apps/<svc>.yml` per deployed app. See `inventory/examples/homeserver.example/README.md` for the contract.
 
