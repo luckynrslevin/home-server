@@ -66,7 +66,7 @@ Roughly in order:
   section (`00-services.yml`, `10-caddy.yml`, `30-smtp.yml`,
   `40-pihole.yml`, …, plus `apps/<svc>.yml` per deployed app),
   with vault-encrypted secrets in the relevant files. See
-  `inventory/host_vars/homeserver.example/README.md` for the
+  `inventory/examples/homeserver.example/README.md` for the
   layout contract.
 - If you provide a private overlay repo URL, the inventory is
   written there and selective symlinks (`inventory/hosts.yml` and

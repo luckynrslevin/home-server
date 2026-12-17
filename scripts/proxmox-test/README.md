@@ -20,7 +20,7 @@ The server installs the code **from GitHub**, so a branch must be pushed before
 | 2 | Upload it to the ISO storage | upload error |
 | 3 | Delete the old test VM (same name, in the test pool), create a new one | the static IP answers although no test VM exists |
 | 4 | Wait until `/var/lib/homeserver/firstboot.done` exists | first boot fails or takes longer than `TIMEOUT_MIN` (90) |
-| 5 | Run `site.yml --tags verify` on the VM | a check fails, or a deployed service ran no check |
+| 5 | Run `site.yml --tags verify` on the VM | `inventory/host_vars` is not a symlink into the overlay, a check fails, or a deployed service ran no check |
 | 6 | From this machine: resolve every Caddy site and request it | DNS does not point to the VM, HTTP status is not 200, certificate is for another name |
 | always | Delete the ISO on Proxmox and locally (it contains all secrets) | |
 
