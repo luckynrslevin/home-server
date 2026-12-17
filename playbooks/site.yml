@@ -62,6 +62,7 @@
     - { role: jellyfin,        when: "'jellyfin' in (deploy_services | default([]))" }
     - { role: music-assistant, when: "'music-assistant' in (deploy_services | default([]))" }
     - { role: nextcloud,       when: "'nextcloud' in (deploy_services | default([]))" }
+    - { role: immich,          when: "'immich' in (deploy_services | default([]))" }
     - role: backup
       when: >-
         ('backup' in (deploy_services | default([])))

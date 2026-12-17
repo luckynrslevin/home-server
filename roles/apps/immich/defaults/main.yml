@@ -1,0 +1,118 @@
+---
+# --------------------------------------------------------------------------
+# Container images — PINNED on purpose.
+#
+# Immich ships breaking changes (API, DB schema, required Postgres
+# extension versions) regularly, so unlike most roles in this repo the
+# Immich quadlets do NOT declare AutoUpdate=registry. Upgrades are a
+# deliberate act: bump immich_version and copy the postgres/valkey
+# references from the matching release's docker-compose.yml:
+#   https://github.com/immich-app/immich/releases/download/<version>/docker-compose.yml
+# Never move the postgres image to a different major / extension version
+# without reading the release notes.
+# --------------------------------------------------------------------------
+immich_version: "v3.4.1"
+immich_server_image: "ghcr.io/immich-app/immich-server:{{ immich_version }}"
+immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_version }}"
+immich_postgres_image: "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23"
+immich_valkey_image: "docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
+
+# Host port the pod publishes immich-server (container :2283) on. Caddy
+# fronts this at https://<immich_subdomain>.<caddy_domain>/. Not opened
+# in the firewall.
+immich_listen_port: 2283
+
+# Subdomain Caddy serves Immich at. During the Ente → Immich transition
+# this stays "immich" (Ente still owns "photos"). After Ente is removed,
+# switch to "photos" here AND in caddy_reverse_proxy_services.
+immich_subdomain: "immich"
+
+immich_time_zone: "Europe/Berlin"
+
+# Machine learning (smart search, face recognition, OCR, duplicate
+# detection). Off by default: the ML container needs several GB of RAM
+# and noticeable CPU, which a single-CPU host can't spare. When false,
+# no ML container is deployed and ML is disabled in the server config
+# so no jobs queue up against a missing service.
+immich_ml_enabled: false
+
+# Admin account created on first start via POST /api/auth/admin-sign-up.
+# Immich logs in by e-mail address; it doesn't have to be deliverable.
+immich_admin_email: "admin@{{ caddy_domain }}"
+immich_admin_name: "Admin"
+# Set immich_admin_password from a vault-encrypted secret in host_vars.
+immich_admin_password: ""
+
+# Postgres. Immich only supports [A-Za-z0-9] in the DB password —
+# generate with `openssl rand -hex 24`.
+immich_db_user: "immich"
+immich_db_name: "immich"
+immich_db_password: ""
+
+# Optional read-only host directories mounted into immich-server for
+# Immich "external libraries" (e.g. an existing photo archive). Each
+# entry: { src: /host/path, dest: /mnt/external/<name> }.
+# Register the library in the Immich admin UI after deploy.
+immich_external_libraries: []
+
+# --------------------------------------------------------------------------
+# Server configuration (rendered to immich.json, IMMICH_CONFIG_FILE).
+#
+# Declarative: settings in this file are read-only in the admin UI.
+# Change them here (or via immich_config_overrides in host_vars) and
+# re-run the playbook. Keys not listed keep Immich's defaults.
+# Reference: https://docs.immich.app/install/config-file
+# --------------------------------------------------------------------------
+immich_config_base:
+  server:
+    externalDomain: "https://{{ immich_subdomain }}.{{ caddy_domain }}"
+  # machineLearning.enabled is injected from immich_ml_enabled in
+  # tasks/main.yml (as a real boolean, not a templated string).
+  # Versions are pinned in this role; upgrades go through the repo.
+  newVersionCheck:
+    enabled: false
+  # Immich's built-in DB dumps would land in the rsync'ed data volume
+  # and duplicate the backup role's pgdump — keep them off.
+  backup:
+    database:
+      enabled: false
+  # Software transcoding only, tuned for a small (single-CPU) host:
+  # transcode only when required, one heavy job at a time.
+  ffmpeg:
+    accel: "disabled"
+    transcode: "required"
+    preset: "ultrafast"
+    targetResolution: "720"
+    threads: 0
+  job:
+    thumbnailGeneration:
+      concurrency: 1
+    metadataExtraction:
+      concurrency: 2
+    videoConversion:
+      concurrency: 1
+    library:
+      concurrency: 2
+
+# Deep-merged on top of immich_config_base.
+immich_config_overrides: {}
+
+# Run tasks/verify.yml at the end of deploy: containers running,
+# /api/server/ping through Caddy, version matches immich_version, admin
+# login works and the live config reflects immich_ml_enabled.
+immich_run_verification: true
+
+# Backup manifest — consumed by the backup role and restore playbook.
+#   immich-data           originals, uploads, profile pictures → rsync
+#                         (only differences go to the NAS)
+#   immich-thumbs         regenerable (thumbnail job) → not backed up
+#   immich-encoded-video  regenerable (transcode job) → not backed up
+#   immich-ml-cache       downloaded models → not backed up
+backup_manifest:
+  service_user: immich
+  service_unit: immich-pod
+  volumes:
+    - { name: immich-data, method: rsync }
+  databases:
+    - { container: immich-postgres, db_user: immich, db_name: immich, method: pgdump }
+  post_restore_tasks: restore.yml

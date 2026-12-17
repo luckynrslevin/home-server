@@ -54,6 +54,7 @@
       - paperless-ngx
       - jellyfin
       - nextcloud
+      - immich
     _restorable_services: >-
       {{ _all_restorable_services
          | intersect(deploy_services | default(_all_restorable_services)) }}
@@ -165,4 +166,14 @@
         svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'nextcloud') | first }}"
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'nextcloud') | list | length > 0
       tags: [nextcloud]
+
+    - name: Restore immich
+      ansible.builtin.include_tasks:
+        file: tasks/restore_generic.yml
+        apply:
+          tags: [immich]
+      vars:
+        svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'immich') | first }}"
+      when: _restore_manifests | selectattr('_role_name', 'equalto', 'immich') | list | length > 0
+      tags: [immich]
 

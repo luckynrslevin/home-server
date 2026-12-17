@@ -199,7 +199,12 @@
 # --- Run post-restore hook if defined ---
 - name: "{{ svc._role_name | upper }}: run post-restore tasks"
   ansible.builtin.include_tasks:
-    file: "{{ playbook_dir }}/../roles/{{ svc._role_name }}/tasks/{{ svc.post_restore_tasks }}"
+    file: "{{ lookup('ansible.builtin.first_found', [
+                playbook_dir + '/../roles/platform/' + svc._role_name + '/tasks/' + svc.post_restore_tasks,
+                playbook_dir + '/../roles/apps/'     + svc._role_name + '/tasks/' + svc.post_restore_tasks]) }}"
+    # Without this, `restore.yml --tags <service>` skips every task in the hook.
+    apply:
+      tags: ["{{ svc._role_name }}"]
   when: svc.post_restore_tasks is defined
 
 # --- User-facing secret drift warning ---

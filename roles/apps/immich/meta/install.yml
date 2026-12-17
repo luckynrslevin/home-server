@@ -1,0 +1,52 @@
+# See roles/pihole/meta/install.yml for schema reference.
+
+display_name: "Immich"
+description: "Self-hosted photo + video backup (iOS/Android auto-upload, timeline, albums, sharing)"
+
+inventory_vars:
+  - name: immich_admin_password
+    type: secret
+    generator: "openssl rand -base64 24"
+    vault: true
+    # Bootstrap value used for the admin-sign-up on first start. After
+    # that the user owns the live password via the Immich web UI.
+    # Inventory may drift out of sync.
+    user_facing: true
+  - name: immich_db_password
+    type: secret
+    # Immich only accepts [A-Za-z0-9] in the DB password.
+    generator: "openssl rand -hex 24"
+    vault: true
+
+side_effects:
+  caddy_reverse_proxy_services:
+    # During the Ente → Immich transition Ente still owns "photos".
+    # After Ente is removed, switch this entry and immich_subdomain to
+    # "photos".
+    - { subdomain: immich, port: 2283, label: "Photos" }
+  my_linux_users:
+    immich:
+      uid: 1016
+      gid: 1016
+
+playbooks:
+  - playbooks/immich.yml
+  - playbooks/caddy.yml
+  - playbooks/dashboard.yml
+
+on_remove:
+  inventory_vars_to_clear: []
+  # Both passwords are paired with preserved-by-default state in
+  # immich-postgres-data (postgres role password + admin user hash).
+  # Regenerating them while the volume survives breaks DB auth and locks
+  # the operator out. --purge removes the volume, then regenerating is
+  # correct.
+  inventory_vars_to_clear_on_purge:
+    - immich_admin_password
+    - immich_db_password
+  volumes_to_preserve_unless_purge:
+    - immich-data
+    - immich-postgres-data
+    - immich-thumbs
+    - immich-encoded-video
+    - immich-ml-cache

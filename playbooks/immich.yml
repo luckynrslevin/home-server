@@ -1,0 +1,7 @@
+- name: Deploy Immich on home server
+  hosts: homeservers
+  become: true
+  gather_facts: true
+
+  roles:
+    - immich

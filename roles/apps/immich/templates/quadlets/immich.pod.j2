@@ -1,0 +1,20 @@
+[Unit]
+Description=immich
+After=network-online.target
+Wants=network-online.target
+
+[Pod]
+PodName=immich
+Network=immich.network
+
+# immich-server listens on container :2283; Caddy fronts at host
+# :{{ immich_listen_port }}. Not opened in the firewall.
+PublishPort={{ immich_listen_port }}:2283/tcp
+
+# Postgres shares the pod's IPC namespace; Immich's compose gives the
+# database 128 MB of /dev/shm (podman's default is 64 MB), which vector
+# index builds need.
+PodmanArgs=--shm-size=128m
+
+[Install]
+WantedBy=default.target

@@ -21,3 +21,4 @@ my_linux_users:
   jellyfin:        {uid: 1012, gid: 1012}
   music-assistant: {uid: 1014, gid: 1014}
   nextcloud:       {uid: 1015, gid: 1015}
+  immich:          {uid: 1016, gid: 1016}

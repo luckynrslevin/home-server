@@ -37,3 +37,4 @@ caddy_reverse_proxy_services:
   - {subdomain: jellyfin,    port: 8096, label: "Web UI"}
   - {subdomain: music,       port: 8095, label: "Web UI"}
   - {subdomain: cloud,       port: 8090, label: "Web UI"}  # nextcloud
+  - {subdomain: immich,      port: 2283, label: "Photos"}  # immich (→ photos after Ente removal)
