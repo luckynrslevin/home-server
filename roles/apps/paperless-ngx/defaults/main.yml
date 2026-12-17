@@ -35,9 +35,10 @@ paperless_enable_gotenberg: true
 #                            error/duplicates area. Cleaner scan-reattempt
 #                            workflow; skipped docs just vanish.
 #
-# All three default False (paperless's own defaults).
-paperless_consumer_recursive: false
-paperless_consumer_subdirs_as_tags: false
+# The first two default to true here (paperless's own default is false), so
+# that sorting scans into folders tags them without extra configuration.
+paperless_consumer_recursive: true
+paperless_consumer_subdirs_as_tags: true
 paperless_consumer_delete_duplicates: false
 
 # OIDC (opt-in). When enabled, paperless federates auth to an
