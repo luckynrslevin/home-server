@@ -9,6 +9,10 @@ paperless_gotenberg_image: "docker.io/gotenberg/gotenberg:8"
 # After initial setup, change the password via the web UI.
 paperless_admin_user: "admin"
 
+# Public URL of the web UI: used for absolute links and as Django's trusted
+# CSRF origin, without which login through Caddy fails with 403.
+paperless_url: "https://paperless.{{ caddy_domain }}"
+
 # Timezone for document timestamps and scheduler.
 paperless_time_zone: "Europe/Berlin"
 

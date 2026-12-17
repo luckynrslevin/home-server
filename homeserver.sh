@@ -1297,6 +1297,10 @@ PY
             err "Run \`homeserver.sh add\` (no args) to list services."
             exit 2
         fi
+        if [[ "$SERVICE" == "caddy" ]]; then
+            err "caddy is mandatory and cannot be removed."
+            exit 2
+        fi
         ensure_install_dir
         ensure_ansible_on_path
         if ! META=$(resolve_meta_install "$INSTALL_DIR" "$SERVICE"); then

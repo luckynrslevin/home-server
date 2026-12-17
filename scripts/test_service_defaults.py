@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Checks for playbooks/lookup_plugins/service_defaults.py against the real roles.
+
+    python3 scripts/test_service_defaults.py      (needs ansible-core + PyYAML)
+"""
+import glob
+import importlib.util
+import os
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+spec = importlib.util.spec_from_file_location(
+    "service_defaults", os.path.join(REPO, "playbooks", "lookup_plugins", "service_defaults.py"))
+sd = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sd)
+
+everything = sorted(p.split(os.sep)[-3] for p in glob.glob(os.path.join(REPO, "roles/*/*/meta/install.yml")))
+
+users = sd.linux_users(everything)
+uids = [u["uid"] for u in users.values()]
+assert len(uids) == len(set(uids)), f"UID collision: {users}"
+assert 1000 not in uids, "1000 belongs to the admin user"
+assert sd.linux_users([]) == {"webproxy": {"uid": 1011, "gid": 1011}}
+
+routes = sd.proxy_routes(everything)
+subs = [r["subdomain"] for r in routes]
+assert subs == sorted(set(subs)), f"duplicate or unsorted subdomains: {subs}"
+assert sd.proxy_routes(["dashboard", "os-base"]) == []
+
+assert sd.linux_users(["jellyfin"], {"jellyfin": {"uid": 2000}})["jellyfin"] == {"uid": 2000, "gid": 1012}
+merged = sd.proxy_routes(["jellyfin"], [{"subdomain": "jellyfin", "port": 1}, {"subdomain": "extra", "port": 2}])
+assert [(r["subdomain"], r["port"]) for r in merged] == [("extra", 2), ("jellyfin", 1)]
+assert merged[1]["label"] == "Web UI", "an override keeps the other keys"
+
+print(f"OK: {len(users)} users, {len(routes)} routes from {len(everything)} roles")
+sys.exit(0)

@@ -8,3 +8,15 @@
 # the split-layout 00-services.yml.
 
 deploy_services: "{{ (platform_services | default([])) + (apps | default([])) }}"
+
+# Service accounts and Caddy routes come from the selected roles
+# (meta/install.yml). To change or add single entries, set the *_override
+# variable: it is merged per user name / per subdomain. A host that defines
+# my_linux_users or caddy_reverse_proxy_services itself replaces the whole
+# derived value (host_vars written by homeserver.sh do that).
+my_linux_users: >-
+  {{ lookup('service_defaults', 'my_linux_users', deploy_services,
+            overrides=my_linux_users_override | default({})) }}
+caddy_reverse_proxy_services: >-
+  {{ lookup('service_defaults', 'caddy_reverse_proxy_services', deploy_services,
+            overrides=caddy_reverse_proxy_services_override | default([])) }}
