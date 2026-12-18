@@ -123,7 +123,12 @@ needed if the installer reported that it could not wipe it; harmless otherwise).
   secrets for newly selected services), save it in your password manager, copy
   it to the server and run `~/home-server/homeserver.sh apply <file>`. A branch
   or tag given as `home_server_release` is checked out by `apply`.
-- `apply` does not uninstall a service that you removed from the file.
-  `homeserver.sh add/remove/config/upgrade` refuse to run on such a host.
+- `apply` does not uninstall a service that you removed from the file; use
+  `homeserver.sh remove <service> [--purge]` for that. It also removes the
+  service (and with `--purge` its secrets) from the stored file, so update
+  your master copy afterwards. `homeserver.sh upgrade` moves to the newest
+  release of the current major, applies it and stores the new
+  `home_server_release` the same way. `add`, `config` and `secret` refuse to
+  run on such a host: edit the file and apply it.
 - Routers with DNS-rebind protection (OpenWrt, Fritz!Box) must allow the
   server's domain, see the DNS-provider guide.

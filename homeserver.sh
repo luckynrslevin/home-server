@@ -376,6 +376,81 @@ while true; do
 done
 }
 
+# apply_config [<file>]: install or update this host from its config file;
+# without a file the stored copy is applied again. Callers must exit right
+# after it: the checkout may replace this very script, and bash would go on
+# reading the new file at the old offset.
+apply_config() {
+    STORED="$HOME/.config/homeserver/config.yml"
+    SOURCE="${1:-$STORED}"
+    [[ -r "$SOURCE" ]] || { err "Config file not readable: $SOURCE"; exit 1; }
+    SOURCE=$(readlink -f "$SOURCE")
+    if [[ -e "$INSTALL_DIR/inventory/host_vars" || -L "$INSTALL_DIR/inventory/host_vars" ]]; then
+        err "$INSTALL_DIR uses a private overlay (inventory/host_vars), which would override the config file."
+        err "apply does not take over such a host yet (see issue #319)."
+        exit 1
+    fi
+    install_prerequisites
+    cfg() {
+        python3 -c 'import sys,yaml; v=(yaml.safe_load(open(sys.argv[1])) or {}).get(sys.argv[2]); print("" if v is None else v)' \
+            "$SOURCE" "$1"
+    }
+    REF="${RELEASE_FLAG:-$(cfg home_server_release)}"
+    REF="${REF:-main}"
+    cd "$HOME"
+    [[ -d "$INSTALL_DIR/.git" ]] \
+        || git clone --quiet https://github.com/luckynrslevin/home-server.git "$INSTALL_DIR"
+    cd "$INSTALL_DIR"
+    git fetch --quiet --tags origin
+    if git rev-parse --verify --quiet "refs/remotes/origin/$REF" >/dev/null; then
+        TARGET_OBJ="origin/$REF"
+    elif git rev-parse --verify --quiet "refs/tags/$REF" >/dev/null; then
+        TARGET_OBJ="refs/tags/$REF"
+    else
+        err "Release '$REF' does not exist."; exit 1
+    fi
+    # Look before switching: an older release must not leave the host half-way.
+    git cat-file -e "$TARGET_OBJ:inventory/config.py" 2>/dev/null \
+        || { err "Release '$REF' cannot be installed from a config file; nothing was changed."; exit 1; }
+    if [[ "$TARGET_OBJ" == origin/* ]]; then
+        git checkout --quiet -B "$REF" "$TARGET_OBJ"
+    else
+        git checkout --quiet "$TARGET_OBJ"
+    fi
+    ok "home-server checked out at $REF"
+    python3 scripts/check_config.py "$SOURCE" \
+        || { err "Complete the file with scripts/alma10-iso/homeserver-config.sh, then apply again."; exit 1; }
+    if [[ "$SOURCE" != "$(readlink -f "$STORED")" ]]; then
+        mkdir -p "$(dirname "$STORED")"
+        install -m 600 "$SOURCE" "$STORED"
+        ok "Config stored at $STORED"
+    fi
+    SOURCE="$STORED"
+    chmod 600 "$STORED"
+    ansible-galaxy install -r roles/requirements.yml --force >/dev/null
+    sed -e 's|^inventory = .*|inventory = inventory/config.py|' \
+        -e '/^vault_password_file/d' ansible.cfg.example >ansible.cfg
+    printf '\n[inventory]\n# An unreadable config must fail, not give an empty run.\nany_unparsed_is_failed = True\n' >>ansible.cfg
+    CADDY_DOMAIN="$(cfg caddy_domain)"
+    ACME_PROVIDER="$(cfg caddy_acme_provider)"
+    ACME_TOKEN="$(cfg caddy_acme_token)"
+    DESEC_SUBDOMAIN="$(cfg caddy_acme_subdomain)"
+    SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+    YES_FLAG=true
+    setup_dns
+    info "Deploying..."
+    ansible-playbook playbooks/site.yml
+    # Containers of a fresh install are still starting when the dashboard
+    # was generated during the run.
+    sleep 30
+    sudo systemctl start home-server-dashboard.service 2>/dev/null || true
+    # -r is stored, so that later applies and upgrades stay on that release.
+if [[ -n "$RELEASE_FLAG" ]]; then
+    python3 scripts/edit_config.py "$STORED" set home_server_release "$RELEASE_FLAG"
+fi
+ok "Applied. https://$CADDY_DOMAIN"
+}
+
 # --- Require file execution (not pipe) — install verb only ---
 # The install flow has interactive prompts and needs terminal stdin.
 # When piped via `curl ... | bash`, stdin is consumed by the stream.
@@ -622,7 +697,7 @@ ensure_ansible_cfg() {
     local cfg="$INSTALL_DIR/ansible.cfg"
     local example="$INSTALL_DIR/ansible.cfg.example"
     local target_vault="${VAULT_PW_FILE:-$HOME/.vaultpw}"
-    if grep -qs '^inventory = inventory/config.py' "$cfg"; then
+    if config_managed; then
         return 0
     fi
     if [[ -f "$cfg" ]]; then
@@ -643,9 +718,22 @@ ensure_ansible_cfg() {
     info "Regenerated $cfg (vault_password_file → $target_vault)"
 }
 
+# True on a host that is deployed from its config file.
+config_managed() {
+    grep -qs '^inventory = inventory/config.py' "$INSTALL_DIR/ansible.cfg"
+}
+
 resolve_target_host() {
-    # Use -h flag if given; otherwise system hostname.
-    printf '%s' "${HOSTNAME_FLAG:-$(hostname -s)}"
+    # -h flag; else, on a host deployed from its config file, the name in it;
+    # else the system hostname.
+    if [[ -n "${HOSTNAME_FLAG:-}" ]]; then
+        printf '%s' "$HOSTNAME_FLAG"
+    elif config_managed && [[ -r "$HOME/.config/homeserver/config.yml" ]]; then
+        python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1]))["install_hostname"], end="")' \
+            "$HOME/.config/homeserver/config.yml"
+    else
+        printf '%s' "$(hostname -s)"
+    fi
 }
 
 # Guard against a broken overlay symlink for <target>'s host_vars dir.
@@ -705,8 +793,7 @@ checkout_release() {
 }
 
 # A config-managed host has no split inventory files to edit.
-if [[ "$VERB" =~ ^(add|remove|config|secret|upgrade|install)$ ]] \
-        && grep -qs '^inventory = inventory/config.py' "$INSTALL_DIR/ansible.cfg"; then
+if [[ "$VERB" =~ ^(add|config|secret|install)$ ]] && config_managed; then
     err "This host is managed by its config file, so '$VERB' does not apply."
     err "Edit the file (scripts/alma10-iso/homeserver-config.sh), then: homeserver.sh apply <file>"
     exit 2
@@ -790,65 +877,8 @@ case "$VERB" in
     install)
         ;;  # Falls through to Step 1 below.
     apply)
-        # homeserver.sh apply [<config.yml>]: install or update this host from
-        # its one config file. Without a file the stored copy is applied again.
-        # This branch ends with exit: the checkout below may replace this very
-        # script, which is safe only because bash has parsed the whole case.
-        STORED="$HOME/.config/homeserver/config.yml"
-        SOURCE="${APPLY_FILE:-$STORED}"
-        [[ -r "$SOURCE" ]] || { err "Config file not readable: $SOURCE"; exit 1; }
-        SOURCE=$(readlink -f "$SOURCE")
-        if [[ -e "$INSTALL_DIR/inventory/host_vars" || -L "$INSTALL_DIR/inventory/host_vars" ]]; then
-            err "$INSTALL_DIR uses a private overlay (inventory/host_vars), which would override the config file."
-            err "apply does not take over such a host yet (see issue #319)."
-            exit 1
-        fi
-        install_prerequisites
-        cfg() {
-            python3 -c 'import sys,yaml; v=(yaml.safe_load(open(sys.argv[1])) or {}).get(sys.argv[2]); print("" if v is None else v)' \
-                "$SOURCE" "$1"
-        }
-        REF="${RELEASE_FLAG:-$(cfg home_server_release)}"
-        REF="${REF:-main}"
-        cd "$HOME"
-        [[ -d "$INSTALL_DIR/.git" ]] \
-            || git clone --quiet https://github.com/luckynrslevin/home-server.git "$INSTALL_DIR"
-        cd "$INSTALL_DIR"
-        git fetch --quiet --tags origin
-        if git rev-parse --verify --quiet "refs/remotes/origin/$REF" >/dev/null; then
-            git checkout --quiet -B "$REF" "origin/$REF"
-        else
-            git checkout --quiet "$REF" || { err "Release '$REF' does not exist."; exit 1; }
-        fi
-        ok "home-server checked out at $REF"
-        [[ -x inventory/config.py ]] || { err "Release '$REF' cannot be installed from a config file."; exit 1; }
-        python3 scripts/check_config.py "$SOURCE" \
-            || { err "Complete the file with scripts/alma10-iso/homeserver-config.sh, then apply again."; exit 1; }
-        if [[ "$SOURCE" != "$(readlink -f "$STORED")" ]]; then
-            mkdir -p "$(dirname "$STORED")"
-            install -m 600 "$SOURCE" "$STORED"
-            ok "Config stored at $STORED"
-        fi
-        SOURCE="$STORED"
-        chmod 600 "$STORED"
-        ansible-galaxy install -r roles/requirements.yml --force >/dev/null
-        sed -e 's|^inventory = .*|inventory = inventory/config.py|' \
-            -e '/^vault_password_file/d' ansible.cfg.example >ansible.cfg
-        printf '\n[inventory]\n# An unreadable config must fail, not give an empty run.\nany_unparsed_is_failed = True\n' >>ansible.cfg
-        CADDY_DOMAIN="$(cfg caddy_domain)"
-        ACME_PROVIDER="$(cfg caddy_acme_provider)"
-        ACME_TOKEN="$(cfg caddy_acme_token)"
-        DESEC_SUBDOMAIN="$(cfg caddy_acme_subdomain)"
-        SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
-        YES_FLAG=true
-        setup_dns
-        info "Deploying..."
-        ansible-playbook playbooks/site.yml
-        # Containers of a fresh install are still starting when the dashboard
-        # was generated during the run.
-        sleep 30
-        sudo systemctl start home-server-dashboard.service 2>/dev/null || true
-        ok "Applied. https://$CADDY_DOMAIN"
+        # homeserver.sh apply [<config.yml>]
+        apply_config "$APPLY_FILE"
         exit 0
         ;;
     backup)
@@ -883,6 +913,27 @@ case "$VERB" in
         ensure_ansible_on_path
         ensure_install_dir
         TARGET=$(resolve_target_host)
+        if config_managed; then
+            # Newest release of the current major, then apply it. The release is
+            # written to the stored config once the deployment succeeded.
+            STORED="$HOME/.config/homeserver/config.yml"
+            current_tag=$(python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1])).get("home_server_release") or "", end="")' "$STORED")
+            if [[ "$current_tag" =~ ^v([0-9]+)\..* ]]; then
+                git -C "$INSTALL_DIR" fetch --tags --quiet || true
+                latest=$(git -C "$INSTALL_DIR" tag --list "v${BASH_REMATCH[1]}.*" --sort=-v:refname | head -1)
+                if [[ -n "$latest" && "$latest" != "$current_tag" ]]; then
+                    info "Bumping release: $current_tag → $latest"
+                    RELEASE_FLAG="$latest"
+                else
+                    ok "Already on the latest ${current_tag%%.*}.x release ($current_tag)."
+                fi
+            else
+                info "No release tag pinned (home_server_release: ${current_tag:-unset}); applying the current state of it."
+            fi
+            apply_config
+            [[ -z "$RELEASE_FLAG" ]] || warn "home_server_release is now $RELEASE_FLAG in $STORED — update your master copy of the config file."
+            exit 0
+        fi
         cd "$INSTALL_DIR"
         VAULT_PW_FILE="$HOME/.vaultpw"
         ensure_ansible_cfg
@@ -1559,10 +1610,13 @@ PY
             exit 1
         fi
         TARGET=$(resolve_target_host)
-        ensure_overlay_symlink_intact "$TARGET"
+        CONFIG_HOST=false
+        config_managed && CONFIG_HOST=true
+        STORED="$HOME/.config/homeserver/config.yml"
+        [[ "$CONFIG_HOST" == "true" ]] || ensure_overlay_symlink_intact "$TARGET"
         cd "$INSTALL_DIR"
         VAULT_PW_FILE="$HOME/.vaultpw"
-        if [[ ! -r "$VAULT_PW_FILE" ]]; then
+        if [[ "$CONFIG_HOST" != "true" && ! -r "$VAULT_PW_FILE" ]]; then
             err "$VAULT_PW_FILE not readable. Is the host installed?"
             exit 1
         fi
@@ -1571,9 +1625,17 @@ PY
         # (group_vars-computed deploy_services comes back as a raw Jinja
         # string from ansible-inventory --host, so unioning it would raise
         # TypeError — see the matching comment in the `add` verb above.)
-        if ! ANSIBLE_VAULT_PASSWORD_FILE="$VAULT_PW_FILE" \
+        if [[ "$CONFIG_HOST" == "true" ]]; then
+            deployed=true
+            python3 scripts/edit_config.py "$STORED" has-service "$SERVICE" || deployed=false
+        else
+            deployed=true
+            ANSIBLE_VAULT_PASSWORD_FILE="$VAULT_PW_FILE" \
                 ansible-inventory --host "$TARGET" 2>/dev/null \
-                | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if '$SERVICE' in ((d.get('platform_services') or []) + (d.get('apps') or [])) else 1)"; then
+                | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if '$SERVICE' in ((d.get('platform_services') or []) + (d.get('apps') or [])) else 1)" \
+                || deployed=false
+        fi
+        if [[ "$deployed" != "true" ]]; then
             warn "$SERVICE is not deployed on $TARGET — nothing to remove."
             exit 1
         fi
@@ -1638,6 +1700,20 @@ print(' '.join(on_remove.get('volumes_to_preserve_unless_purge') or []))
         if ! python3 -c "import ruamel.yaml" 2>/dev/null; then
             info "Installing python3-ruamel-yaml..."
             sudo dnf install -y python3-ruamel-yaml &>/dev/null
+        fi
+        if [[ "$CONFIG_HOST" == "true" ]]; then
+            # Users and Caddy routes follow from the service list; only the
+            # service and, with --purge, its secrets leave the config file.
+            PURGE_ARG=()
+            [[ "$PURGE" == "true" ]] && PURGE_ARG=(--purge)
+            python3 scripts/edit_config.py "$STORED" remove-service "$SERVICE" "$META" "${PURGE_ARG[@]}"
+            ok "Removed $SERVICE from $STORED."
+            info "Refreshing caddy + dashboard..."
+            ansible-playbook playbooks/caddy.yml || warn "caddy refresh failed"
+            ansible-playbook playbooks/dashboard.yml || warn "dashboard refresh failed"
+            ok "$SERVICE removed from $TARGET."
+            warn "Update your master copy of the config file: $SERVICE is gone from it."
+            exit 0
         fi
         info "Updating inventory..."
         UPDATE_JSON=$(mktemp --suffix=.json)
