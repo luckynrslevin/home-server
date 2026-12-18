@@ -157,15 +157,15 @@ if [[ -n $configured_ca && -n $restored_ca_dirs ]] \
     printf '   Restored cert(s) live under: %s\n' "$restored_ca_dirs" | tr '\n' ' '; printf '\n'
     printf '   Caddy is currently configured for: %s\n' "$configured_ca"
     printf '\n'
-    printf '   To use the restored cert, point Caddy at the matching CA in inventory:\n'
+    printf '   To use the restored cert, point Caddy at the matching CA in the config file:\n'
     if [[ "$configured_ca" == *staging* ]]; then
-        printf '     - edit  ~/.config/homeserver/config.yml (on an overlay host: 10-caddy.yml)\n'
+        printf '     - edit  ~/.config/homeserver/config.yml\n'
         printf '     - remove the caddy_acme_ca line (defaults to LE production)\n'
     else
-        printf '     - edit  ~/.config/homeserver/config.yml (on an overlay host: 10-caddy.yml)\n'
+        printf '     - edit  ~/.config/homeserver/config.yml\n'
         printf '     - set     caddy_acme_ca: "https://%s/directory"\n' "${restored_ca_dirs%-directory}"
     fi
-    printf '     - then    homeserver.sh apply   (overlay host: ansible-playbook playbooks/caddy.yml --limit %s)\n' "$HOSTNAME_DIR"
+    printf '     - then    homeserver.sh apply\n'
     printf '\n'
     printf '   Without that step, Caddy will request a new cert from its currently-\n'
     printf '   configured CA on next startup and the restored cert stays idle.\n'

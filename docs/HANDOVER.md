@@ -1,6 +1,6 @@
 # Handover: one config file per host (issue #319)
 
-State: 2026-12-18. Written so that someone (or a new session) can continue without the earlier conversation.
+State: 2026-12-18 (package 5 committed, end-to-end test pending). Written so that someone (or a new session) can continue without the earlier conversation.
 No real host names, addresses or secrets belong in this file.
 
 ## Goal
@@ -29,25 +29,18 @@ When this is done, the overlay repo and the vault are no longer needed.
 | 2 | Inventory script, `apply`, unattended install on it | merged (#321) |
 | 3 | `upgrade`, `remove`, `restore`, certificate restore on config hosts | merged (#322) |
 | 4 | Converter | dropped, values are moved by hand |
-| 5 | Remove overlay and vault code | **in progress**, branch `feature/319-remove-overlay` (nothing committed yet) |
+| 5 | Remove overlay and vault code | **committed** on `feature/319-remove-overlay`; end-to-end test + PR open |
 | 6 | Documentation and a complete example config | open |
 
-### Package 5: what is decided and what exists
+### Package 5: what was done
 
-Rewrite `homeserver.sh` as a config-only tool:
-- Verbs: `apply`, `remove`, `upgrade`, `backup`, `restore`, `uninstall`, plus service helpers (`homeserver.sh caddy restore-certs`).
-- `install`, `add`, `config`, `secret` print "no longer exists" and how to proceed.
-- Flags: `-r <release>`, `-y`, `--help`. No `-i`, `-v`, `-h`.
-- A host that still has `inventory/host_vars` is refused by `apply` (it would override the config file); adjust that message.
-
-Draft pieces of the new script were kept outside the repo (assistant memory, folder `wip-package5`). They are not needed if the script is rewritten from the current `homeserver.sh`: keep the helper functions, `install_prerequisites`, `setup_dns`, `apply_config`, the service-helper dispatch and the verbs above; drop everything from the old "Interactive Setup" flow (prompts, overlay clone, vault, host_vars generation).
-
-To delete in package 5:
-- `scripts/inventory_merge.py`, `scripts/build_add_update.py`, `scripts/build_remove_update.py`
-- `scripts/test_e2e.sh`, `scripts/test_inventory_merge.sh`, `scripts/test_e2e/`
-- `inventory/examples/homeserver.example/` (split example files), `inventory/hosts.yml.example`
-- vault lines in `ansible.cfg.example`, `vault.pw` handling, `ensure_overlay_symlink_intact` and similar
-- check for leftovers: `scripts/bootstrap-host.sh`, `scripts/prepare-installer-usb.sh`, `scripts/clean-host.sh`, `.gitignore`, `CLAUDE.md` (docs themselves belong to package 6)
+- `homeserver.sh` rewritten as a config-only tool (about 630 lines instead of 3000): verbs `apply`, `remove`, `upgrade`, `backup`, `restore`, `uninstall` and service helpers; `install`, `add`, `config`, `secret` print what replaced them. Flags: `-r` (apply only), `-y` (uninstall asks first otherwise), `--help`. `remove` uses the UID of the existing user, so `my_linux_users_override` UIDs work.
+- Deleted: `scripts/inventory_merge.py`, `build_add_update.py`, `build_remove_update.py`, `test_e2e.sh`, `test_inventory_merge.sh`, `scripts/test_e2e/`, `tests/fixtures/`, `inventory/examples/homeserver.example/`, `inventory/hosts.yml.example`.
+- `ansible.cfg.example` now names `inventory/config.py`, no vault. `.gitignore` keeps overlay leftovers ignored.
+- `caddy restore-certs` defaults to the `homeservers` group instead of the host name `homeserver`.
+- `clean-host.sh` keeps `~/.config/homeserver/config.yml` and says so.
+- `CLAUDE.md` describes the config file instead of the overlay. Code comments and the restore warning no longer name removed verbs.
+- Left for package 6: the `playbooks:` and `vault:` keys in `meta/install.yml` are no longer read by anything (only `add` used them); `roles/META-SCHEMA.md` and the prose docs still describe the old flow.
 
 ## Open points
 
@@ -68,10 +61,9 @@ To delete in package 5:
 
 ## Next steps
 
-1. Finish package 5 on `feature/319-remove-overlay`: rewrite `homeserver.sh`, delete the files above, check with `bash -n homeserver.sh`, `scripts/check-role-boundaries.sh`, `python3 scripts/test_service_defaults.py`.
-2. Run the end-to-end test (see below), open the PR, let the owner merge.
-3. Tick package 5 in #319, then do package 6.
-4. Later: move the production host by hand, after the next major release.
+1. Run the end-to-end test (see below), open the PR, let the owner merge.
+2. Tick package 5 in #319, then do package 6.
+3. Later: move the production host by hand, after the next major release.
 
 ## Important files
 

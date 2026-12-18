@@ -1,21 +1,16 @@
-vault.pw
 *.retry
 .vscode/
 .claude/settings.local.json
 .ansible/
 # ansible.cfg is bootstrapped from ansible.cfg.example (dev workstations)
-# or written by homeserver.sh install (deployed hosts). It MUST stay
-# untracked so a `git pull` / `git reset` doesn't clobber the local
-# vault_password_file path each tool wrote.
+# or written by homeserver.sh (deployed hosts); it stays untracked so a
+# `git pull` / `git reset` doesn't clobber local changes.
 ansible.cfg
 
-# Private inventory and secrets (use *.example files as templates)
+# Leftovers of the old private-overlay setup: never commit them.
+vault.pw
 inventory/hosts.yml
-inventory/host_vars/homeserver.yml
-# Local symlinks into the private repo
-inventory/host_vars/homeserver
-inventory/host_vars/homeserver-test
-inventory/host_vars/homeserver2
+inventory/host_vars/
 
 .claude/scheduled_tasks.lock
 
