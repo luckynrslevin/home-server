@@ -117,6 +117,29 @@ If it fails, fix the cause (e.g. a wrong token: edit
 Then wipe the stick on your desktop: `./build-iso.sh --wipe /dev/sdX` (only
 needed if the installer reported that it could not wipe it; harmless otherwise).
 
+## Moving a host from the private overlay to a config file
+
+A host that is managed through the old private overlay (`host_vars/<host>/`,
+vault-encrypted values) can be turned into one config file:
+
+```bash
+python3 scripts/overlay_to_config.py convert <overlay>/inventory <host> -o <host>.yml
+python3 scripts/overlay_to_config.py check   <overlay>/inventory <host> <host>.yml
+```
+
+`convert` reads the vault password from `<overlay>/vault.pw` or `~/.vaultpw`
+(`--vault-password-file` to override), writes the file with mode 600 and prints
+only key names. Service accounts and Caddy routes that differ from what the
+roles derive (e.g. UIDs of existing accounts) go into the `*_override` keys, so
+existing data keeps its owner. Keys of removed features (Ente, the old NAS
+snapshot trigger) and connection settings are dropped.
+
+`check` asks Ansible for the values it sees with the old inventory and with the
+new file and lists every key that differs. Run it before using the file; it
+must end with `OK`. Then keep the file in your password manager as the master
+copy. `home_server_release` in it must name a release that contains
+`inventory/config.py`.
+
 ## Notes
 
 - **Later changes:** edit the file with `homeserver-config.sh` (it also creates
