@@ -114,7 +114,7 @@ chmod 0755 /usr/local/bin/homeserver-firstboot
 install -d -m 0755 -o @USER@ -g @USER@ /var/lib/homeserver
 cat >/etc/systemd/system/homeserver-firstboot.service <<'EOF'
 [Unit]
-Description=home-server first boot (unattended homeserver.sh install)
+Description=home-server first boot (unattended homeserver.sh apply)
 Wants=network-online.target
 After=network-online.target time-sync.target
 ConditionPathExists=!/var/lib/homeserver/firstboot.done

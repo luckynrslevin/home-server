@@ -3,8 +3,8 @@
 #
 # site.yml gates the role's inclusion on BOTH `os-tailscale in
 # platform_services` AND `tailscale_enabled | default(true)`. Set this
-# to `false` in host_vars to keep os-tailscale in the inventory list but
-# skip its deployment on the next `homeserver.sh install` /
+# to `false` in the config file to keep os-tailscale in the inventory list but
+# skip its deployment on the next `homeserver.sh apply` /
 # `ansible-playbook site.yml` run — useful for staging the auth key in
 # inventory before you're ready to join the host to the tailnet.
 #

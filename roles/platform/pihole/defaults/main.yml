@@ -1,9 +1,9 @@
 # Master enable flag for the pihole role.
 #
 # site.yml gates the role's inclusion on BOTH `pihole in platform_services`
-# AND `pihole_enabled | default(true)`. Set this to `false` in host_vars to
+# AND `pihole_enabled | default(true)`. Set this to `false` in the config file to
 # keep pihole in the inventory list but skip its deployment on the next
-# `homeserver.sh install` / `ansible-playbook site.yml` run — useful for
+# `homeserver.sh apply` / `ansible-playbook site.yml` run — useful for
 # pausing the role temporarily without losing the rest of its config
 # (admin password, custom DNS records in 20-extras.yml, etc.).
 #
