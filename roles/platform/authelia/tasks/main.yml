@@ -112,7 +112,7 @@
                'displayname': item.item.displayname | default(item.item.name, true),
                'email': item.item.email | default(item.item.name ~ '@' ~ caddy_domain, true),
                'groups': item.item.groups | default([]),
-               'password': item.stdout | regex_search('[$]argon2id[$]\\S+')}}) }}
+               'password': item.stdout.split('Digest: ') | last | trim}}) }}
       loop: "{{ _authelia_hashes.results }}"
 
     - name: Store the user database as a Podman secret
