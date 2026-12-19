@@ -58,10 +58,9 @@
       authelia_storage_encryption_key: "{{ authelia_storage_encryption_key | hash('sha256') }}"
       authelia_users: "{{ sso_users | to_json(sort_keys=True) | hash('sha256') }}"
     _authelia_current: >-
-      {%- set found = _authelia_secret_inspect.results | selectattr('rc', 'eq', 0) | list -%}
-      {{ dict(found | map(attribute='item')
-              | zip(found | map(attribute='stdout') | map('from_json')
-                    | map(attribute='0.Spec.Labels.sha256', default=''))) }}
+      {{ dict(_authelia_secret_inspect.results | selectattr('rc', 'eq', 0) | map(attribute='item')
+              | zip(_authelia_secret_inspect.results | selectattr('rc', 'eq', 0) | map(attribute='stdout')
+                    | map('from_json') | map(attribute='0.Spec.Labels.sha256', default=''))) }}
   no_log: true
 
 - name: Create or update the session and storage secrets
