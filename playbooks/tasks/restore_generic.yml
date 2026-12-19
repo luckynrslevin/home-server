@@ -243,8 +243,8 @@
       Either log in with the snapshot-time value, or reset via the
       app's password-reset mechanism (e.g. `manage.py changepassword`,
       `occ user:resetpassword`, `pihole -a -p`).
-      Inventory was not modified; `homeserver.sh secret <var>` still
-      returns the install-time bootstrap value.
+      The config file was not modified; it still holds the
+      install-time bootstrap value.
   when: _user_facing_secrets | default([]) | length > 0
 
 # --- Unmount the host's NAS share ---

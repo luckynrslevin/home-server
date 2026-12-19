@@ -179,7 +179,8 @@ if re.fullmatch(r"v\d+(\.\d+)*", prev) and not has_installer(prev):
     del old["home_server_release"]
 ask("home_server_release", "Release tag or branch", default_release(), r"[A-Za-z0-9._/-]+")
 platform = ["caddy", "dashboard"]
-for svc, label in (("pihole", "Pi-hole DNS ad-blocker"), ("backup", "Nightly backup to a NAS")):
+for svc, label in (("pihole", "Pi-hole DNS ad-blocker"), ("backup", "Nightly backup to a NAS"),
+                   ("authelia", "Single sign-on for the web UIs")):
     prev = old.get("platform_services")
     if yes(f"Deploy {svc}? ({label})", (svc in prev) if prev is not None else svc == "pihole"):
         platform.append(svc)
@@ -233,6 +234,14 @@ smtp_user = ask("smtp_username", "SMTP username (full email)", "", r".+")
 ask_secret("smtp_password", "SMTP password / app password")
 ask("smtp_encryption", "Encryption (starttls / ssl)", "starttls", r"starttls|ssl")
 ask("smtp_from", "From address", smtp_user, r".+@.+")
+
+if "authelia" in platform and not old.get("sso_users"):
+    section("Single sign-on account")
+    name = ask("sso_user_name", "Login name", user, r"[a-z_][a-z0-9_.-]{0,30}", store=False)
+    email = ask("sso_user_email", "E-mail of this account", new["smtp_from"], r".+@.+", store=False)
+    password = generate("openssl rand -base64 18")
+    new["sso_users"] = [{"name": name, "email": email, "password": password}]
+    print(f"  password generated; it is in the file under sso_users")
 
 # ------------------------------------------------------------------ per-service vars from meta
 selected = [s for s in platform + apps if s in meta]

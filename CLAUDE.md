@@ -6,41 +6,42 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Ansible automation for a single-host home server (Fedora Server on `homeserver`). Every workload runs in podman containers via systemd quadlets. There is no orchestrator — all "deployment" is `ansible-playbook` against one host. The guiding principle is **rebuild over repair**: roles are written so a from-scratch reinstall + restore-from-backup is the supported recovery path, not in-place fixes.
 
-## Public/private repo split
+## One config file per host
 
-This repo is the **public** half. Real inventory and secrets live in a sibling private overlay at `~/github/home-server-private/`. The public repo references private files via gitignored symlinks (set up by `homeserver.sh install` post-PR-266):
+Real host configuration and secrets never live in this repo. Each host is described by **one plain YAML config file**, created on a workstation with `scripts/alma10-iso/homeserver-config.sh` and kept on the server at `~/.config/homeserver/config.yml` (mode 600). The master copy lives in the operator's password manager.
 
-- `inventory/hosts.yml` → `../home-server-private/inventory/hosts.yml`
-- `inventory/host_vars` (whole dir) → `../home-server-private/inventory/host_vars`
+- `inventory/config.py` is the dynamic inventory: it reads `$HOMESERVER_CONFIG`, else `~/.config/homeserver/config.yml`. The host name is `install_hostname`; every non-`install_*` key becomes a host variable (as unsafe text, so `{{ ... }}` in the file is not rendered).
+- `inventory/group_vars/all.yml` derives `deploy_services`, `my_linux_users` and `caddy_reverse_proxy_services` from the selected roles' `meta/install.yml`; `*_override` variables adjust single entries.
+- `scripts/check_config.py` checks the required keys; `scripts/edit_config.py` edits the stored file without losing comments.
 
-Per-host config under `inventory/host_vars/<host>/` is the split-file layout: `00-services.yml`, `01-linux-users.yml`, `10-caddy.yml`, `20-extras.yml` (operator-managed), `30-smtp.yml`, `40-pihole.yml`, `50-backup.yml`, `60-tailscale.yml`, plus `apps/<svc>.yml` per deployed app. See `inventory/examples/homeserver.example/README.md` for the contract.
-
-`vault.pw` is also a symlink into the private repo. When working on a fresh clone these symlinks may not exist yet — see README.md "Getting Started" for the bootstrap. **Never put real hostnames, IPs, or secrets into the public repo, examples, or GitHub issues/PRs.**
+The old private overlay repo, `host_vars` and Ansible Vault are gone. A checkout that still has `inventory/host_vars` is refused by `homeserver.sh apply`. **Never put real hostnames, IPs, or secrets into the repo, examples, or GitHub issues/PRs.**
 
 ## Common commands
 
 ```bash
-# Deploy everything declared in a host's deploy_services list
-ansible-playbook playbooks/site.yml --limit homeserver
+# On the server: install or update from the config file (stored afterwards)
+homeserver.sh apply [<file>] [-r <release>]
+homeserver.sh remove <service> [--purge]
+homeserver.sh upgrade | backup | restore | uninstall
+homeserver.sh caddy restore-certs        # per-service helper
 
-# Deploy one service (every role also has a single-service playbook)
-ansible-playbook playbooks/pihole.yml --limit homeserver
-
-# Skip the verification block at the end of a role
-ansible-playbook playbooks/pihole.yml --limit homeserver --skip-tags verify
-
-# Backup / restore
-ansible-playbook playbooks/backup.yml  --limit homeserver
-ansible-playbook playbooks/restore.yml --limit homeserver
+# Plain Ansible against the config inventory (one host)
+ansible-playbook playbooks/site.yml
+ansible-playbook playbooks/pihole.yml --skip-tags verify
 
 # Install role dependencies (currently just luckynrslevin.podman_quadlet)
 ansible-galaxy install -r roles/requirements.yml -p .ansible/roles/
 
-# Lint
+# Checks
+bash -n homeserver.sh
+python3 scripts/test_service_defaults.py
+scripts/check-role-boundaries.sh
 ansible-lint
 ```
 
-`ansible.cfg` is gitignored — homeserver.sh writes it on install (pointing at `$HOME/.vaultpw`), and dev workstations bootstrap it once via `cp ansible.cfg.example ansible.cfg`. The tracked template points at `inventory/hosts.yml` and `vault.pw` (relative), so no `-i` / `--vault-password-file` flags are needed.
+`ansible.cfg` is gitignored — homeserver.sh writes it on every run from `ansible.cfg.example`; dev workstations bootstrap it once via `cp ansible.cfg.example ansible.cfg` and point `HOMESERVER_CONFIG` at a config file.
+
+End-to-end test on a disposable Proxmox VM: `scripts/proxmox-test/run.sh` (see its README).
 
 SSH to hosts by alias only (`ssh homeserver`, `ssh ans-test`) — never with raw IPs + key flags.
 
@@ -50,7 +51,7 @@ SSH to hosts by alias only (`ssh homeserver`, `ssh ans-test`) — never with raw
 
 `roles/` is split into two layers:
 
-- `roles/platform/` — infrastructure every app may rely on: `caddy`, `pihole`, `backup`, `os-base`, `os-tailscale`, `os-audio`, `dashboard`.
+- `roles/platform/` — infrastructure every app may rely on: `caddy`, `authelia`, `pihole`, `backup`, `os-base`, `os-tailscale`, `os-audio`, `dashboard`.
 - `roles/apps/` — self-contained application roles. Apps depend on platform contracts only; **never** on each other.
 
 The only allowed app→platform couplings are documented in `docs/PLATFORM-CONTRACT.md` (caddy proxy, pihole DNS, backup manifests, `my_linux_users`, `smtp_*`, `luckynrslevin.podman_quadlet`). The boundary is enforced by `scripts/check-role-boundaries.sh`.
@@ -61,7 +62,7 @@ A new role is an **app by default**. Promote to platform only when ≥2 apps dep
 
 ### site.yml is the contract
 
-`playbooks/site.yml` is the only playbook that should grow when a new service is added. Each host declares a `deploy_services` list in its `host_vars`, and every optional role in `site.yml` is gated by `"<name>" in (deploy_services | default([]))`. **Caddy is mandatory and asserted** in pre_tasks — every web UI in the project is reverse-proxied through it on `https://*.<caddy_domain>` with real Let's Encrypt certificates (DNS-01 against the provider in `caddy_acme_provider`). Per-service HTTP ports are not exposed on the LAN. `caddy_domain` is also asserted.
+`playbooks/site.yml` is the only playbook that should grow when a new service is added. Each host's `deploy_services` list is derived from `platform_services` + `apps` in its config file, and every optional role in `site.yml` is gated by `"<name>" in (deploy_services | default([]))`. **Caddy is mandatory and asserted** in pre_tasks — every web UI in the project is reverse-proxied through it on `https://*.<caddy_domain>` with real Let's Encrypt certificates (DNS-01 against the provider in `caddy_acme_provider`). Per-service HTTP ports are not exposed on the LAN. `caddy_domain` is also asserted.
 
 Single-service playbooks (`playbooks/pihole.yml` etc.) exist for fast iteration but `site.yml` is the source of truth.
 

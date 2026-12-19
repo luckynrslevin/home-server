@@ -11,17 +11,20 @@
 # This removes:
 #   - All rootless and rootful containers, volumes, images
 #   - Service users (shairport, syncthg, pihole, jukebox,
-#     paperless, jellyfin, webproxy, music-assistant, nextcloud, immich)
+#     paperless, jellyfin, webproxy, music-assistant, nextcloud, immich,
+#     authelia)
 #   - Systemd units (dashboard, backup timers)
 #   - Deployed scripts and configs
 #   - Firewall rules added by the roles
 #   - Resolved/modprobe overrides
-#   - The cloned repo and vault password (if from homeserver.sh)
+#   - The cloned repo (~/home-server)
 #
 # Does NOT remove:
 #   - The primary user (ds)
 #   - System packages (ansible, podman, etc.)
 #   - SSH keys or system configuration
+#   - The config file ~/.config/homeserver/config.yml (holds secrets:
+#     delete it yourself when the host is retired)
 # ============================================================================
 set -euo pipefail
 
@@ -37,7 +40,7 @@ if [[ $EUID -eq 0 ]]; then
     exit 1
 fi
 
-SERVICE_USERS=(shairport syncthg pihole jukebox paperless jellyfin webproxy music-assistant nextcloud immich)
+SERVICE_USERS=(shairport syncthg pihole jukebox paperless jellyfin webproxy music-assistant nextcloud immich authelia)
 
 # ---- Stop and remove containers ----
 info "Stopping containers and cleaning podman state..."
@@ -111,7 +114,7 @@ sudo firewall-cmd --reload 2>/dev/null || true
 info "Removing setup artifacts..."
 
 rm -rf "$HOME/home-server"
-rm -f "$HOME/.vaultpw"
+rm -f "$HOME/.vaultpw"  # old private-overlay setup
 rm -f /tmp/homeserver.sh /tmp/home-server-setup.sh  # legacy + current curl-pipe locations
 
 # ---- Verify ----
@@ -149,4 +152,7 @@ if $all_clean; then
 else
     echo
     warn "Some artifacts remain. Check the warnings above."
+fi
+if [[ -f "$HOME/.config/homeserver/config.yml" ]]; then
+    info "Kept ~/.config/homeserver/config.yml (holds secrets): reinstall from it, or delete it."
 fi

@@ -91,7 +91,8 @@ redact() {
   python3 -I -c '
 import re, sys, yaml
 c = yaml.safe_load(open(sys.argv[1])) or {}
-secrets = sorted((str(v) for k, v in c.items()
+pairs = list(c.items()) + [p for u in c.get("sso_users") or [] for p in u.items()]
+secrets = sorted((str(v) for k, v in pairs
                   if re.search("password|token|secret|_key$", k) and len(str(v)) >= 4),
                  key=len, reverse=True)
 for line in sys.stdin:
@@ -285,7 +286,9 @@ check_site() { # check_site <name>
   local name="$1" addrs code
   addrs="$(getent ahostsv4 "$name" | awk '{print $1}' | sort -u)"
   [[ "$addrs" == "$IP" ]] || { echo "DNS: $name -> ${addrs:-nothing}, expected $IP"; return 1; }
-  code="$(curl -sS -o /dev/null -L --max-time 20 "${insecure[@]}" -w '%{http_code}' "https://$name/")" \
+  # Accept: behind single sign-on only a browser request is redirected to the
+  # portal (200); anything else is answered with 401.
+  code="$(curl -sS -o /dev/null -L --max-time 20 "${insecure[@]}" -H 'Accept: text/html' -w '%{http_code}' "https://$name/")" \
     || { echo "HTTPS: $name not reachable"; return 1; }
   [[ "$code" == 200 ]] || { echo "HTTPS: $name answered $code"; return 1; }
   openssl s_client -connect "$name:443" -servername "$name" </dev/null 2>/dev/null \

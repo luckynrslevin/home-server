@@ -1,29 +1,26 @@
-# Install spec consumed by `homeserver.sh add` / `remove` (Phase 5+).
-# See docs/Setup-Guide/ — this file is the role's contract with the
-# lifecycle CLI. Adding/removing a role to/from a deployment uses
-# only this file (no per-service code in homeserver.sh).
+# Install spec of the role, see roles/META-SCHEMA.md. Read by
+# scripts/alma10-iso/homeserver-config.sh (config file questions and
+# secrets), the service_defaults lookup (users, Caddy routes) and
+# `homeserver.sh remove`.
 
 display_name: "Pi-hole"
 description: "DNS-level ad-blocker for every device on the LAN"
 
 # Inventory vars this role needs to be deployable.
-# Each is resolved by homeserver.sh in priority order:
-#   1. existing inventory value (rebuild path)
+# Each is resolved by homeserver-config.sh in priority order:
+#   1. existing value in the config file
 #   2. type-specific source:
-#        secret    → run `generator` (openssl rand …) and vault-encrypt
+#        secret    → run `generator` (openssl rand …)
 #        config    → prompt with `default` (literal string or host-detect spec)
 #        computed  → render `template` (Jinja) against already-resolved values
 #        literal   → use `value` verbatim
 #
 # Optional `user_facing: true` flag — set on secrets that bootstrap an
 # app's admin login the user can later change via the app's web UI.
-# Inventory holds the value the tool generated at install time, but
-# the user owns the live value via the UI. `homeserver.sh secret`
-# warns when reading these so the operator knows the returned value
-# may be stale (latest bootstrap value, not what the user is actually
-# typing right now). Machine-internal secrets (DB passwords, signing
-# keys, encryption keys) leave the flag off — inventory IS the source
-# of truth there.
+# The config file holds the value generated at install time, but the
+# user owns the live value via the UI; restore warns about these.
+# Machine-internal secrets (DB passwords, signing keys, encryption keys)
+# leave the flag off — the config file IS the source of truth there.
 inventory_vars:
   - name: pihole_local_network
     type: config
@@ -39,18 +36,17 @@ inventory_vars:
     vault: true
     user_facing: true  # operator can rotate via `pihole -a -p` in the admin UI
 
-# Side-effects on shared inventory keys when this role is added.
-# `homeserver.sh add` merges these in; `homeserver.sh remove` reverses them.
+# Users and Caddy routes of this role, read by the service_defaults lookup.
 side_effects:
   caddy_reverse_proxy_services:
     # `path`/`label` are dashboard hints — caddy ignores them.
-    - { subdomain: pihole, port: 8443, proto: https, path: /admin, label: "Admin UI" }
+    - { subdomain: pihole, port: 8443, proto: https, path: /admin, label: "Admin UI", sso: true }
   my_linux_users:
     pihole:
       uid: 1005
       gid: 1005
 
-# Playbooks `homeserver.sh add` runs after inventory is updated, in order.
+# Playbooks that deploy this role, in order.
 playbooks:
   - playbooks/pihole.yml
   - playbooks/caddy.yml      # rebuild Caddyfile with new subdomain

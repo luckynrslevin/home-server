@@ -1,22 +1,20 @@
 # ansible.cfg — copy to ansible.cfg before running ansible commands.
 #
-# This file is the source-of-truth template for ansible.cfg. The real
-# ansible.cfg is gitignored because homeserver.sh rewrites the vault
-# path on each install, and an untracked file keeps that local mutation
-# safe from `git pull` / `git reset --hard` clobbering.
+# Template for ansible.cfg. The real ansible.cfg is gitignored, so local
+# changes survive `git pull` / `git reset --hard`. homeserver.sh writes it
+# from this file on every run.
+#
+# The inventory is the host's config file: inventory/config.py reads
+# $HOMESERVER_CONFIG, else ~/.config/homeserver/config.yml.
 #
 # Bootstrap for dev workstations:
 #   cp ansible.cfg.example ansible.cfg
-#   ln -s ~/path/to/vault.pw vault.pw   # or edit vault_password_file below
-#
-# `homeserver.sh install` writes its own ansible.cfg (pointing at
-# $HOME/.vaultpw) — operators don't need to touch this file.
+#   export HOMESERVER_CONFIG=/path/to/<host>.yml
 [defaults]
-inventory = inventory/hosts.yml
+inventory = inventory/config.py
 roles_path = ./roles/platform:./roles/apps:./roles:./.ansible/roles:~/.ansible/roles:/usr/share/ansible/roles
 stdout_callback = default
 host_key_checking = False
-vault_password_file = vault.pw
 
 [ssh_connection]
 # Don't allocate a pseudo-TTY for become. Fedora's pam_systemd 258+
@@ -26,3 +24,7 @@ vault_password_file = vault.pw
 # Safe because all hosts use passwordless sudo (NOPASSWD).
 use_tty = False
 pipelining = True
+
+[inventory]
+# An unreadable config must fail, not give an empty run.
+any_unparsed_is_failed = True
