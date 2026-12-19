@@ -30,6 +30,12 @@ caddy_domain: ""
 #     - { subdomain: paperless, port: 8000 }
 caddy_reverse_proxy_services: []
 
+# Single sign-on (roles/platform/authelia). Routes with `sso: true` and the
+# dashboard ask Authelia first, but only when it is deployed.
+caddy_sso_enabled: "{{ 'authelia' in (deploy_services | default([])) }}"
+caddy_sso_upstream: "host.containers.internal:9091"
+caddy_dashboard_sso: true
+
 # ACME provider for issuing real Let's Encrypt certificates via the
 # DNS-01 challenge. Required — the role asserts it. Must be a key of
 # caddy_acme_providers below (= a dns.providers.<name> module bundled

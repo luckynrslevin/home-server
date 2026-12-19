@@ -1,0 +1,27 @@
+[Unit]
+Description=Authelia single sign-on
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+ContainerName=authelia
+Image={{ authelia_image }}
+
+Volume=authelia-config.volume:/config
+Volume=authelia-data.volume:/data
+
+# Podman secrets created by tasks/main.yml; no secret is in a file here.
+Secret=authelia_session_secret,type=env,target=AUTHELIA_SESSION_SECRET
+Secret=authelia_storage_encryption_key,type=env,target=AUTHELIA_STORAGE_ENCRYPTION_KEY
+Secret=authelia_users,type=mount,target=/config/users_database.yml
+
+PublishPort={{ authelia_port }}:9091/tcp
+
+[Service]
+Restart=on-failure
+# The first start happens before the configuration is in the volume.
+RestartSec=10
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target default.target

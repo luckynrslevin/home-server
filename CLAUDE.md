@@ -51,7 +51,7 @@ SSH to hosts by alias only (`ssh homeserver`, `ssh ans-test`) — never with raw
 
 `roles/` is split into two layers:
 
-- `roles/platform/` — infrastructure every app may rely on: `caddy`, `pihole`, `backup`, `os-base`, `os-tailscale`, `os-audio`, `dashboard`.
+- `roles/platform/` — infrastructure every app may rely on: `caddy`, `authelia`, `pihole`, `backup`, `os-base`, `os-tailscale`, `os-audio`, `dashboard`.
 - `roles/apps/` — self-contained application roles. Apps depend on platform contracts only; **never** on each other.
 
 The only allowed app→platform couplings are documented in `docs/PLATFORM-CONTRACT.md` (caddy proxy, pihole DNS, backup manifests, `my_linux_users`, `smtp_*`, `luckynrslevin.podman_quadlet`). The boundary is enforced by `scripts/check-role-boundaries.sh`.

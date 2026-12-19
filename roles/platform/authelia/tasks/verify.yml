@@ -1,0 +1,56 @@
+---
+# Through Caddy: Authelia is healthy, a request without a session is sent to
+# the portal, and the first account can sign in.
+
+- name: Verify Authelia is healthy
+  vars:
+    _auth: "auth.{{ caddy_domain }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10',
+          '--resolve', _auth ~ ':' ~ caddy_listen_port_https | default(443) ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
+         + ['https://' ~ _auth ~ ':' ~ caddy_listen_port_https | default(443) ~ '/api/health'] }}
+  register: _authelia_health
+  changed_when: false
+  retries: "{{ caddy_verify_retries | default(30) }}"
+  delay: "{{ caddy_verify_delay | default(10) }}"
+  until: _authelia_health.rc == 0
+
+- name: Build the list of protected sites
+  ansible.builtin.set_fact:
+    _authelia_protected: >-
+      {{ ([caddy_domain] if (caddy_dashboard_sso | default(true)) else [])
+         + (caddy_reverse_proxy_services | selectattr('sso', 'defined') | selectattr('sso')
+            | map(attribute='subdomain') | map('regex_replace', '$', '.' ~ caddy_domain) | list) }}
+
+- name: Verify requests without a session are sent to the portal
+  ansible.builtin.command:
+    argv: >-
+      {{ ['curl', '--silent', '--show-error', '--max-time', '10', '--output', '/dev/null',
+          '--header', 'Accept: text/html', '--write-out', '%{http_code} %{redirect_url}',
+          '--resolve', item ~ ':' ~ caddy_listen_port_https | default(443) ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
+         + ['https://' ~ item ~ ':' ~ caddy_listen_port_https | default(443) ~ '/'] }}
+  loop: "{{ _authelia_protected }}"
+  register: _authelia_redirect
+  changed_when: false
+  retries: "{{ caddy_verify_retries | default(30) }}"
+  delay: "{{ caddy_verify_delay | default(10) }}"
+  until: >-
+    _authelia_redirect.stdout.startswith('302 https://auth.' ~ caddy_domain)
+    or _authelia_redirect.stdout.startswith('303 https://auth.' ~ caddy_domain)
+
+- name: Verify the first account can sign in
+  ansible.builtin.command:
+    argv: >-
+      {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10',
+          '--header', 'Content-Type: application/json', '--data', '@-',
+          '--resolve', 'auth.' ~ caddy_domain ~ ':' ~ caddy_listen_port_https | default(443) ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
+         + ['https://auth.' ~ caddy_domain ~ ':' ~ caddy_listen_port_https | default(443) ~ '/api/firstfactor'] }}
+    stdin: "{{ {'username': sso_users[0].name, 'password': sso_users[0].password} | to_json }}"
+  register: _authelia_login
+  changed_when: false
+  failed_when: _authelia_login.rc != 0 or (_authelia_login.stdout | from_json).status != 'OK'
+  no_log: true

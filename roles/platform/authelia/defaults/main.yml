@@ -1,0 +1,24 @@
+---
+# Pinned: Authelia changes its configuration keys between minor releases.
+authelia_image: "ghcr.io/authelia/authelia:4.39.28"
+
+# Host port Caddy reaches Authelia on (not opened in the firewall).
+# Must match the auth route in meta/install.yml and caddy_sso_upstream.
+authelia_port: 9091
+
+# Policy for every protected site: one_factor (password) or two_factor
+# (password + TOTP / passkey). Registering a second factor needs the code
+# Authelia writes to its notification file, see README.md.
+authelia_policy: one_factor
+
+# Login accounts, from the config file. Each entry:
+#   { name: alice, password: "...", displayname: "Alice", email: "a@example.com", groups: [] }
+sso_users: []
+
+authelia_run_verification: true
+
+backup_manifest:
+  service_user: authelia
+  service_unit: authelia
+  volumes:
+    - { name: authelia-data, method: tar }

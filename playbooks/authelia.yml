@@ -1,0 +1,8 @@
+---
+- name: Deploy Authelia single sign-on
+  hosts: homeservers
+  become: true
+  gather_facts: true
+
+  roles:
+    - authelia
