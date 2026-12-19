@@ -83,7 +83,7 @@ Each app gets its own dedicated Linux user (UID/GID pinned via `my_linux_users.<
 
 ### luckynrslevin.podman_quadlet handles the heavy lifting
 
-The Galaxy role at `roles/requirements.yml` (currently v1.2.1) does the actual quadlet rendering, image pre-pull (before stopping the old container, so DNS etc. stay up during upgrade), `--policy=newer` selection, and the Docker Hub rate-limit fallback (warn + reuse cached image). **Don't hand-roll image pulls or `systemctl --user daemon-reload` in app roles** — call into the Galaxy role.
+The Galaxy role at `roles/requirements.yml` (currently v1.2.3) does the actual quadlet rendering, image pre-pull (before stopping the old container, so DNS etc. stay up during upgrade), `--policy=newer` selection, and the Docker Hub rate-limit fallback (warn + reuse cached image). **Don't hand-roll image pulls or `systemctl --user daemon-reload` in app roles** — call into the Galaxy role.
 
 ### Backup is generic; roles declare a manifest
 
