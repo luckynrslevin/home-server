@@ -29,7 +29,7 @@ When this is done, the overlay repo and the vault are no longer needed.
 | 2 | Inventory script, `apply`, unattended install on it | merged (#321) |
 | 3 | `upgrade`, `remove`, `restore`, certificate restore on config hosts | merged (#322) |
 | 4 | Converter | dropped, values are moved by hand |
-| 5 | Remove overlay and vault code | **committed** on `feature/319-remove-overlay`; end-to-end test + PR open |
+| 5 | Remove overlay and vault code | **committed** on `feature/319-remove-overlay`; PR open, waiting for the owner to merge |
 | 6 | Documentation and a complete example config | open |
 
 ### Package 5: what was done
@@ -61,9 +61,11 @@ When this is done, the overlay repo and the vault are no longer needed.
 
 ## Next steps
 
-1. Run the end-to-end test (see below), open the PR, let the owner merge.
-2. Tick package 5 in #319, then do package 6.
-3. Later: move the production host by hand, after the next major release.
+1. Owner reviews and merges the package 5 PR. Last end-to-end run (2026-12-18, this branch): apply and verify finished with `failed=0`; the saved logs do not show the result of the external HTTPS check (step 6).
+2. Tick package 5 in #319.
+3. #325 (Authelia), in three PRs: (a) role, `auth.<domain>` vhost and Caddy `sso: true`, (b) `oidc_clients` with Paperless and Nextcloud, (c) Immich OIDC and docs. Its secrets go into the config file like all others; `sso_users` get a plain initial password there, hashed at deploy.
+4. Package 6 (docs) is still open. Fix #323 before (b).
+5. Later: move the production host by hand, after the next major release.
 
 ## Important files
 
