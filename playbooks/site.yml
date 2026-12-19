@@ -49,6 +49,7 @@
         ('os-tailscale' in (deploy_services | default([])))
         and (tailscale_enabled | default(true))
     - { role: caddy }
+    - { role: authelia, when: "'authelia' in (deploy_services | default([]))" }
     - { role: dashboard }
     - role: pihole
       when: >-

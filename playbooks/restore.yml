@@ -48,6 +48,7 @@
     # specific list.
     _all_restorable_services:
       - caddy
+      - authelia
       - pihole
       - syncthing
       - paperless-ngx
@@ -105,6 +106,16 @@
         svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'caddy') | first }}"
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'caddy') | list | length > 0
       tags: [caddy]
+
+    - name: Restore authelia
+      ansible.builtin.include_tasks:
+        file: tasks/restore_generic.yml
+        apply:
+          tags: [authelia]
+      vars:
+        svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'authelia') | first }}"
+      when: _restore_manifests | selectattr('_role_name', 'equalto', 'authelia') | list | length > 0
+      tags: [authelia]
 
     - name: Restore pihole
       ansible.builtin.include_tasks:

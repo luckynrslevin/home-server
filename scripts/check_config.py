@@ -22,6 +22,11 @@ def missing(config):
     problems = [key for key in wanted if not config.get(key)]
     if not (config.get("caddy_acme_token") or config.get("caddy_acme_credentials")):
         problems.append("caddy_acme_token")
+    if "authelia" in services:
+        users = config.get("sso_users")
+        if not (isinstance(users, list) and users
+                and all(isinstance(u, dict) and u.get("name") and u.get("password") for u in users)):
+            problems.append("sso_users (list with name and password)")
     for service in ("caddy", "dashboard"):
         if service not in services:
             problems.append(f"platform_services: {service}")

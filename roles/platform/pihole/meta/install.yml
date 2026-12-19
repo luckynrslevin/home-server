@@ -40,7 +40,7 @@ inventory_vars:
 side_effects:
   caddy_reverse_proxy_services:
     # `path`/`label` are dashboard hints — caddy ignores them.
-    - { subdomain: pihole, port: 8443, proto: https, path: /admin, label: "Admin UI" }
+    - { subdomain: pihole, port: 8443, proto: https, path: /admin, label: "Admin UI", sso: true }
   my_linux_users:
     pihole:
       uid: 1005

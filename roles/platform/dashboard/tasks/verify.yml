@@ -9,7 +9,12 @@
   loop: [is-enabled, is-active]
   changed_when: false
 
+# Behind single sign-on the page cannot be fetched; the authelia role checks
+# the redirect instead.
 - name: Probe the dashboard through Caddy
+  when: >-
+    not (caddy_sso_enabled | default('authelia' in (deploy_services | default([]))) | bool
+    and caddy_dashboard_sso | default(true) | bool)
   vars:
     _port: "{{ caddy_listen_port_https | default(443) }}"
   ansible.builtin.command:
