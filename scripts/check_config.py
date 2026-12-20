@@ -27,6 +27,8 @@ def missing(config):
         if not (isinstance(users, list) and users
                 and all(isinstance(u, dict) and u.get("name") and u.get("password") for u in users)):
             problems.append("sso_users (list with name and password)")
+        elif not any("admins" in (u.get("groups") or []) for u in users):
+            problems.append("sso_users (one account needs groups: [admins])")
     for service in ("caddy", "dashboard"):
         if service not in services:
             problems.append(f"platform_services: {service}")

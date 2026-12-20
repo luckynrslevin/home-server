@@ -9,7 +9,14 @@ inventory_vars: []
 
 side_effects:
   caddy_reverse_proxy_services:
-    - { subdomain: syncthing, port: 8384, proto: https, label: "Web UI", sso: true, sso_bypass: ["^/rest/noauth/health$"] }  # label is a dashboard hint
+    # `label` is a dashboard hint.
+    - subdomain: syncthing
+      port: 8384
+      proto: https
+      label: "Web UI"
+      sso: true
+      admin_only: true
+      sso_bypass: ["^/rest/noauth/health$"]
   my_linux_users:
     syncthg:
       uid: 1003

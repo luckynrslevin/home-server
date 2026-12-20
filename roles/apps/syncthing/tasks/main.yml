@@ -57,6 +57,9 @@
       - "{{ syncthing_listen_port }}/udp"
       - "{{ syncthing_discovery_port }}/udp"
 
+- name: Match the GUI settings to single sign-on
+  ansible.builtin.import_tasks: gui.yml
+
 - name: Run post-install verification
   ansible.builtin.import_tasks: verify.yml
   when: syncthing_run_verification | bool

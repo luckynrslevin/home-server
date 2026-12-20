@@ -5,6 +5,12 @@
 
 deploy_services: "{{ (platform_services | default([])) + (apps | default([])) }}"
 
+# Subdomains that require a login at Authelia. Roles use it to turn off their
+# own login where Caddy already asks for one.
+sso_protected_subdomains: >-
+  {{ (caddy_reverse_proxy_services | selectattr('sso', 'defined') | selectattr('sso')
+      | map(attribute='subdomain') | list) if 'authelia' in deploy_services else [] }}
+
 # Service accounts and Caddy routes come from the selected roles
 # (meta/install.yml). To change or add single entries, set the *_override
 # variable: it is merged per user name / per subdomain. A host that defines

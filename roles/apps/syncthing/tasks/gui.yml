@@ -1,0 +1,63 @@
+---
+# Behind single sign-on the GUI has no password of its own. Tell Syncthing
+# that this is intended, so it stops warning about it. Without single
+# sign-on the warning stays.
+
+- name: Read the Syncthing configuration
+  become: true
+  ansible.builtin.command:
+    cmd: su - syncthg -c "podman exec syncthing cat /var/syncthing/config/config.xml"
+  register: _syncthing_config_xml
+  changed_when: false
+  retries: 30
+  delay: 5
+  until: "'<apikey>' in _syncthing_config_xml.stdout"
+  no_log: true
+
+- name: Remember the Syncthing API key
+  ansible.builtin.set_fact:
+    _syncthing_api:
+      X-API-Key: "{{ _syncthing_config_xml.stdout | regex_search('<apikey>([^<]+)</apikey>', '\\1') | first }}"
+    _syncthing_behind_sso: "{{ 'syncthing' in sso_protected_subdomains | default([]) }}"
+  no_log: true
+
+- name: Read the Syncthing GUI settings
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ syncthing_gui_port }}/rest/config/{{ item }}"
+    headers: "{{ _syncthing_api }}"
+    validate_certs: false
+  loop:
+    - gui
+    - options
+  register: _syncthing_settings
+  retries: 30
+  delay: 5
+  until: _syncthing_settings.status == 200
+
+- name: Allow GUI access without a Syncthing password
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ syncthing_gui_port }}/rest/config/gui"
+    method: PATCH
+    headers: "{{ _syncthing_api }}"
+    body_format: json
+    body:
+      insecureAdminAccess: "{{ _syncthing_behind_sso | bool }}"
+    validate_certs: false
+  when: _syncthing_settings.results[0].json.insecureAdminAccess != (_syncthing_behind_sso | bool)
+  changed_when: true
+
+- name: Dismiss the reminder to set a password
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ syncthing_gui_port }}/rest/config/options"
+    method: PATCH
+    headers: "{{ _syncthing_api }}"
+    body_format: json
+    body:
+      unackedNotificationIDs: >-
+        {{ _syncthing_settings.results[1].json.unackedNotificationIDs
+           | difference(['authenticationUserAndPassword']) }}
+    validate_certs: false
+  when:
+    - _syncthing_behind_sso | bool
+    - "'authenticationUserAndPassword' in _syncthing_settings.results[1].json.unackedNotificationIDs | default([])"
+  changed_when: true

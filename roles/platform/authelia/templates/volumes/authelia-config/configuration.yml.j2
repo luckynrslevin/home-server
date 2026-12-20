@@ -31,6 +31,15 @@ access_control:
       resources: {{ svc.sso_bypass | to_json }}
       policy: bypass
 {% endfor %}
+{# Admin-only sites: the deny rule keeps other accounts from falling through
+   to the general rule below. #}
+{% for svc in caddy_reverse_proxy_services if svc.sso | default(false) and svc.admin_only | default(false) %}
+    - domain: {{ (svc.subdomain ~ '.' ~ caddy_domain) | to_json }}
+      subject: 'group:admins'
+      policy: {{ authelia_policy }}
+    - domain: {{ (svc.subdomain ~ '.' ~ caddy_domain) | to_json }}
+      policy: deny
+{% endfor %}
     - domain:
         - {{ caddy_domain | to_json }}
         - {{ ('*.' ~ caddy_domain) | to_json }}

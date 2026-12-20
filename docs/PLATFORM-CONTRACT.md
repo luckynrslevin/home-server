@@ -24,6 +24,9 @@ Caddy is **mandatory** — `playbooks/site.yml` asserts it.
 
 A route may set `sso: true` to require a login when `authelia` is deployed (and
 `sso_bypass`, a list of path regexes left open). Browser-only UIs only.
+`admin_only: true` additionally limits the site to accounts in the group
+`admins`. A role that has its own login reads `sso_protected_subdomains` (from
+`inventory/group_vars/all.yml`) to turn it off when its route is protected.
 
 ### 2. Pi-hole LAN DNS (`roles/platform/pihole`)
 

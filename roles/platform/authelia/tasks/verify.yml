@@ -41,16 +41,9 @@
     _authelia_redirect.stdout.startswith('302 https://auth.' ~ caddy_domain)
     or _authelia_redirect.stdout.startswith('303 https://auth.' ~ caddy_domain)
 
-- name: Verify the first account can sign in
-  ansible.builtin.command:
-    argv: >-
-      {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10',
-          '--header', 'Content-Type: application/json', '--data', '@-',
-          '--resolve', 'auth.' ~ caddy_domain ~ ':' ~ caddy_listen_port_https | default(443) ~ ':127.0.0.1']
-         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
-         + ['https://auth.' ~ caddy_domain ~ ':' ~ caddy_listen_port_https | default(443) ~ '/api/firstfactor'] }}
-    stdin: "{{ {'username': sso_users[0].name, 'password': sso_users[0].password} | to_json }}"
-  register: _authelia_login
-  changed_when: false
-  failed_when: _authelia_login.rc != 0 or (_authelia_login.stdout | from_json).status != 'OK'
-  no_log: true
+- name: Verify every account can sign in, and admin-only sites admit admins only
+  ansible.builtin.include_tasks: verify_account.yml
+  loop: "{{ sso_users }}"
+  loop_control:
+    loop_var: _account
+    label: "{{ _account.name }}"

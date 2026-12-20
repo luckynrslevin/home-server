@@ -6,10 +6,12 @@
       - sso_users | length > 0
       - sso_users | selectattr('name', 'defined') | selectattr('password', 'defined') | list | length == sso_users | length
       - sso_users | map(attribute='name') | unique | list | length == sso_users | length
+      - sso_users | selectattr('groups', 'defined') | selectattr('groups', 'contains', 'admins') | list | length > 0
       - authelia_session_secret | default('') | length >= 32
       - authelia_storage_encryption_key | default('') | length >= 32
     fail_msg: >-
-      Authelia needs sso_users (a list with a unique name and a password each),
+      Authelia needs sso_users (a list with a unique name and a password each,
+      at least one of them with groups: [admins]),
       authelia_session_secret and authelia_storage_encryption_key in the config
       file. scripts/alma10-iso/homeserver-config.sh adds them.
     quiet: true

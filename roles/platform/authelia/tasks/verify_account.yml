@@ -1,0 +1,55 @@
+---
+# Sign in as one account and open every admin-only site with its session.
+
+- name: Create a cookie jar
+  ansible.builtin.tempfile:
+    suffix: .cookies
+  register: _authelia_jar
+  changed_when: false
+
+- name: Sign in and check the admin-only sites
+  vars:
+    _port: "{{ caddy_listen_port_https | default(443) }}"
+    _tls: "{{ ['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [] }}"
+    _admin_only: >-
+      {{ caddy_reverse_proxy_services | selectattr('admin_only', 'defined') | selectattr('admin_only')
+         | selectattr('sso', 'defined') | selectattr('sso')
+         | map(attribute='subdomain') | map('regex_replace', '$', '.' ~ caddy_domain) | list }}
+  block:
+    - name: Sign in
+      ansible.builtin.command:
+        argv: >-
+          {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10',
+              '--cookie-jar', _authelia_jar.path,
+              '--header', 'Content-Type: application/json', '--data', '@-',
+              '--resolve', 'auth.' ~ caddy_domain ~ ':' ~ _port ~ ':127.0.0.1'] + _tls
+             + ['https://auth.' ~ caddy_domain ~ ':' ~ _port ~ '/api/firstfactor'] }}
+        stdin: "{{ {'username': _account.name, 'password': _account.password} | to_json }}"
+      register: _authelia_login
+      changed_when: false
+      failed_when: _authelia_login.rc != 0 or (_authelia_login.stdout | from_json).status != 'OK'
+      no_log: true
+
+    # With two_factor a password session is sent on to the second factor,
+    # so access cannot be told apart here.
+    - name: Check access to the admin-only sites
+      ansible.builtin.command:
+        argv: >-
+          {{ ['curl', '--silent', '--show-error', '--max-time', '10', '--output', '/dev/null',
+              '--cookie', _authelia_jar.path, '--header', 'Accept: text/html',
+              '--write-out', '%{http_code}',
+              '--resolve', item ~ ':' ~ _port ~ ':127.0.0.1'] + _tls
+             + ['https://' ~ item ~ ':' ~ _port ~ '/'] }}
+      loop: "{{ _admin_only if authelia_policy == 'one_factor' else [] }}"
+      register: _authelia_access
+      changed_when: false
+      failed_when: >-
+        _authelia_access.rc != 0
+        or ((_authelia_access.stdout == '403') == ('admins' in _account.groups | default([])))
+        or _authelia_access.stdout == '401'
+  always:
+    - name: Remove the cookie jar
+      ansible.builtin.file:
+        path: "{{ _authelia_jar.path }}"
+        state: absent
+      changed_when: false

@@ -235,13 +235,40 @@ ask_secret("smtp_password", "SMTP password / app password")
 ask("smtp_encryption", "Encryption (starttls / ssl)", "starttls", r"starttls|ssl")
 ask("smtp_from", "From address", smtp_user, r".+@.+")
 
-if "authelia" in platform and not old.get("sso_users"):
-    section("Single sign-on account")
-    name = ask("sso_user_name", "Login name", user, r"[a-z_][a-z0-9_.-]{0,30}", store=False)
-    email = ask("sso_user_email", "E-mail of this account", new["smtp_from"], r".+@.+", store=False)
-    password = generate("openssl rand -base64 18")
-    new["sso_users"] = [{"name": name, "email": email, "password": password}]
-    print(f"  password generated; it is in the file under sso_users")
+def ask_account_password(name, current):
+    """Typed password, or on Enter the existing one / a generated one."""
+    while True:
+        v = getpass.getpass(f"Password for '{name}' [Enter = {'keep existing' if current else 'generate'}]: ")
+        if not v:
+            if current:
+                return str(current)
+            print(f"  password generated; it is in the file under sso_users")
+            return generate("openssl rand -base64 18")
+        if len(v) < 8:
+            print("  at least 8 characters — try again"); continue
+        if getpass.getpass("  repeat: ") != v:
+            print("  values differ — try again"); continue
+        return v
+
+if "authelia" in platform:
+    section("Single sign-on accounts")
+    print("  'admin' manages the server, 'user' is for everyday use.")
+    others = {u.get("name"): u for u in old.get("sso_users") or []}
+    accounts = []
+    for name, group in (("admin", "admins"), ("user", "users")):
+        account = dict(others.pop(name, {}))
+        while True:
+            email = ask(f"sso_{name}_email", f"E-mail of '{name}'",
+                        account.get("email") or f"{name}@{new['caddy_domain']}", r".+@.+", store=False)
+            if email.lower() not in [a["email"].lower() for a in accounts]:
+                break
+            print("  each account needs its own address — apps match accounts by it")
+        groups = list(account.get("groups") or [])
+        account.update(name=name, email=email,
+                       password=ask_account_password(name, account.get("password")),
+                       groups=groups if group in groups else groups + [group])
+        accounts.append(account)
+    new["sso_users"] = accounts + list(others.values())
 
 # ------------------------------------------------------------------ per-service vars from meta
 selected = [s for s in platform + apps if s in meta]
@@ -283,6 +310,7 @@ extra = {k: v for k, v in old.items() if k not in new}
 groups = [
     ("Host and OS installation (used by build-iso.sh / kickstart)", lambda k: k.startswith("install_")),
     ("Release and services", lambda k: k in ("home_server_release", "platform_services", "apps")),
+    ("Platform: single sign-on accounts", lambda k: k == "sso_users"),
     ("Caddy / DNS-01", lambda k: k.startswith("caddy_")),
     ("LAN, timezone, SMTP", lambda k: k.startswith(("pihole_local_", "smtp_", "paperless_time_zone"))),
 ]

@@ -6,20 +6,28 @@ passes a request on. Portal: `https://auth.<caddy_domain>`.
 ## Enable
 
 Add `authelia` to `platform_services` (re-run
-`scripts/alma10-iso/homeserver-config.sh`, which creates the secrets and the
-first account) and apply the file.
+`scripts/alma10-iso/homeserver-config.sh`, which creates the secrets and asks
+for the passwords of the accounts `admin` and `user`, generating those left
+empty) and apply the file.
 
 ```yaml
 sso_users:
-  - { name: alice, password: "...", email: alice@example.com }
+  - { name: admin, password: "...", email: admin@example.com, groups: [admins] }
+  - { name: user, password: "...", email: user@example.com, groups: [users] }
 ```
+
+At least one account must be in the group `admins`, and each needs its own
+e-mail address.
 
 Accounts and passwords are changed in the config file only; apply it again.
 
 ## What is protected
 
 The dashboard and every Caddy route with `sso: true` (Pi-hole, Syncthing,
-Music Assistant). `sso_bypass` lists path regexes left open (health checks).
+Music Assistant). Pi-hole and Syncthing have `admin_only: true`: only the group
+`admins` gets in, and they ask for no password of their own. Containers and
+local users on the server itself can still reach their ports without a login.
+Music Assistant keeps its own login in addition. `sso_bypass` lists path regexes left open (health checks).
 Routes are changed with `caddy_reverse_proxy_services_override`, e.g.
 `{ subdomain: music, sso: false }`; the dashboard with
 `caddy_dashboard_sso: false`.
