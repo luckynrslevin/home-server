@@ -7,6 +7,36 @@
 # the existing account of the same name (soft auto-provisioning; the
 # identifier is the login name). Group admins -> Nextcloud group admin.
 
+# Test hosts use Let's Encrypt's staging CA: Nextcloud must trust its roots
+# to talk to the portal. Certificates stay verified.
+- name: Download the staging root certificates
+  ansible.builtin.get_url:
+    url: "{{ item }}"
+    dest: "/home/nextcloud/{{ item | basename }}"
+    owner: nextcloud
+    group: nextcloud
+    mode: "0644"
+  loop: "{{ acme_staging_root_urls | default([]) }}"
+
+- name: Trust the staging root certificates in Nextcloud
+  become: true
+  become_user: nextcloud
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.nextcloud.uid }}"
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      cd /tmp
+      name={{ item | basename | quote }}
+      if ! podman exec -u www-data nextcloud-server php occ security:certificates | grep -qF "$name"; then
+        podman cp "/home/nextcloud/$name" "nextcloud-server:/tmp/$name"
+        podman exec -u www-data nextcloud-server php occ security:certificates:import "/tmp/$name"
+        echo imported
+      fi
+  loop: "{{ acme_staging_root_urls | default([]) }}"
+  register: _nc_staging_roots
+  changed_when: "'imported' in _nc_staging_roots.stdout"
+
 - name: Configure user_oidc and the Authelia provider
   become: true
   become_user: nextcloud
@@ -22,10 +52,15 @@
       occ app:disable oidc >/dev/null 2>&1 || true
       occ app:getpath user_oidc >/dev/null 2>&1 || occ app:install user_oidc
       occ app:enable user_oidc >/dev/null
-      # The portal is reached through the host gateway, a link-local address.
+      # The portal is on this server, a local address, which Nextcloud's HTTP
+      # client refuses by default. user_oidc 8.13 has no setting of its own
+      # for this yet (httpclient.allowlocal is merged upstream, unreleased),
+      # so the global one is needed. It also lets Nextcloud's other outgoing
+      # requests reach local addresses. Switch to the user_oidc setting once
+      # a release has it.
+      occ config:system:set allow_local_remote_servers --type=boolean --value=true >/dev/null
       occ config:system:set user_oidc httpclient.allowlocal --type=boolean --value=true >/dev/null
-      occ config:system:set user_oidc httpclient.allowselfsigned --type=boolean \
-        --value={{ 'true' if acme_staging_root_urls | default([]) | length > 0 else 'false' }} >/dev/null
+      occ config:system:delete user_oidc httpclient.allowselfsigned >/dev/null 2>&1 || true
       occ config:system:set user_oidc enrich_login_id_token_with_userinfo --type=boolean --value=true >/dev/null
       occ config:system:set user_oidc use_pkce --type=boolean --value=true >/dev/null
       occ config:system:set user_oidc default_token_endpoint_auth_method --value=client_secret_post >/dev/null
