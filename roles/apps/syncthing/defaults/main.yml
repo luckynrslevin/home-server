@@ -2,6 +2,11 @@
 syncthing_image: "ghcr.io/syncthing/syncthing:2"
 
 syncthing_gui_port: 8384
+
+# Web UI login. The password comes from the config file
+# (syncthing_gui_password) and is only set while the GUI has none, so a
+# password changed in the UI is kept.
+syncthing_gui_user: admin
 syncthing_listen_port: 22000
 syncthing_discovery_port: 21027
 

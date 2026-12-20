@@ -3,9 +3,14 @@
 display_name: "Syncthing"
 description: "Encrypted device-to-device file sync (no cloud)"
 
-# Syncthing has no secrets in inventory — per-device identity is
-# managed inside the web UI after first boot.
-inventory_vars: []
+# Per-device identity is managed inside the web UI after first boot.
+inventory_vars:
+  - name: syncthing_gui_password
+    type: secret
+    generator: "openssl rand -base64 18"
+    # Set once, when the GUI has no password yet. After that the operator
+    # owns the live password via the web UI.
+    user_facing: true
 
 side_effects:
   caddy_reverse_proxy_services:
@@ -29,6 +34,9 @@ playbooks:
 
 on_remove:
   inventory_vars_to_clear: []
+  # Paired with systemd-syncthing-config, which holds the password hash.
+  inventory_vars_to_clear_on_purge:
+    - syncthing_gui_password
   volumes_to_preserve_unless_purge:
     - systemd-syncthing-config
     - systemd-syncthing-data

@@ -25,9 +25,10 @@ Accounts and passwords are changed in the config file only; apply it again.
 
 The dashboard and every Caddy route with `sso: true` (Pi-hole, Syncthing,
 Music Assistant). Pi-hole and Syncthing have `admin_only: true`: only the group
-`admins` gets in, and they ask for no password of their own. Containers and
-local users on the server itself can still reach their ports without a login.
-Music Assistant keeps its own login in addition. `sso_bypass` lists path regexes left open (health checks).
+`admins` gets in. Every app keeps its own login as well, because containers and
+local users on the server reach the app ports without passing Caddy. Their
+passwords are in the config file (`pihole_api_password`,
+`syncthing_gui_password`). `sso_bypass` lists path regexes left open (health checks).
 Routes are changed with `caddy_reverse_proxy_services_override`, e.g.
 `{ subdomain: music, sso: false }`; the dashboard with
 `caddy_dashboard_sso: false`.
