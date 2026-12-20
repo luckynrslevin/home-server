@@ -14,6 +14,16 @@ Volume=authelia-data.volume:/data
 Secret=authelia_session_secret,type=env,target=AUTHELIA_SESSION_SECRET
 Secret=authelia_storage_encryption_key,type=env,target=AUTHELIA_STORAGE_ENCRYPTION_KEY
 Secret=authelia_users,type=mount,target=/config/users_database.yml
+{% if oidc_clients | length > 0 %}
+Secret=authelia_oidc_hmac_secret,type=env,target=AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET
+Secret=authelia_oidc_jwk,type=mount,target=/config/secrets/oidc_jwk.pem
+{% for client in oidc_clients %}
+Secret=authelia_oidc_client_{{ client.client_id }},type=mount,target=/config/secrets/oidc_client_{{ client.client_id }}
+{% endfor %}
+# The configuration reads the key and the client hashes from these files.
+Environment=X_AUTHELIA_CONFIG_FILTERS=template
+{% endif %}
+# State of the secrets: {{ _authelia_secrets_state | default('') }}
 
 PublishPort={{ authelia_port }}:9091/tcp
 

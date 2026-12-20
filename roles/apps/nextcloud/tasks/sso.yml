@@ -1,0 +1,69 @@
+---
+# Sign-in through Authelia with the user_oidc app. The login page goes
+# straight to Authelia; the local login stays at /login?direct=1 for the
+# fallback admin (nextcloud_admin_user).
+#
+# The accounts in sso_users are created here, and user_oidc signs into
+# the existing account of the same name (soft auto-provisioning; the
+# identifier is the login name). Group admins -> Nextcloud group admin.
+
+- name: Configure user_oidc and the Authelia provider
+  become: true
+  become_user: nextcloud
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.nextcloud.uid }}"
+    NC_OIDC_SECRET: "{{ nextcloud_oidc_client_secret }}"
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      cd /tmp
+      occ() { podman exec -u www-data -e NC_OIDC_SECRET nextcloud-server php occ "$@"; }
+      # Nextcloud as identity provider (before #325): no longer used.
+      occ app:disable oidc >/dev/null 2>&1 || true
+      occ app:getpath user_oidc >/dev/null 2>&1 || occ app:install user_oidc
+      occ app:enable user_oidc >/dev/null
+      # The portal is reached through the host gateway, a link-local address.
+      occ config:system:set user_oidc httpclient.allowlocal --type=boolean --value=true >/dev/null
+      occ config:system:set user_oidc httpclient.allowselfsigned --type=boolean \
+        --value={{ 'true' if acme_staging_root_urls | default([]) | length > 0 else 'false' }} >/dev/null
+      occ config:system:set user_oidc enrich_login_id_token_with_userinfo --type=boolean --value=true >/dev/null
+      occ config:system:set user_oidc use_pkce --type=boolean --value=true >/dev/null
+      occ config:system:set user_oidc default_token_endpoint_auth_method --value=client_secret_post >/dev/null
+      occ user_oidc:provider authelia \
+        --clientid=nextcloud --clientsecret-env=NC_OIDC_SECRET \
+        --discoveryuri={{ sso_issuer }}/.well-known/openid-configuration \
+        --scope="openid email profile groups" \
+        --unique-uid=0 --mapping-uid=preferred_username \
+        --mapping-display-name=name --mapping-email=email \
+        --check-bearer=0 --send-id-token-hint=1 >/dev/null
+      occ config:app:set --type=string --value=0 user_oidc allow_multiple_user_backends >/dev/null
+  changed_when: false
+  no_log: true
+
+- name: Create the single sign-on accounts and set their admin rights
+  become: true
+  become_user: nextcloud
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.nextcloud.uid }}"
+    OC_PASS: "{{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}"
+    ACCOUNT: "{{ item.name }}"
+    EMAIL: "{{ item.email | default('') }}"
+    ADMIN: "{{ 'admins' in item.groups | default([]) }}"
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      cd /tmp
+      occ() { podman exec -u www-data -e OC_PASS nextcloud-server php occ "$@"; }
+      if ! occ user:info "$ACCOUNT" >/dev/null 2>&1; then
+        # Random password: the account signs in through Authelia.
+        occ user:add --password-from-env --display-name="$ACCOUNT" ${EMAIL:+--email="$EMAIL"} "$ACCOUNT" >/dev/null
+        echo created
+      fi
+      member=$(occ user:info "$ACCOUNT" --output=json | python3 -c 'import json,sys; print("admin" in json.load(sys.stdin).get("groups", []))')
+      if [ "$ADMIN" = True ] && [ "$member" = False ]; then occ group:adduser admin "$ACCOUNT"; echo changed; fi
+      if [ "$ADMIN" = False ] && [ "$member" = True ]; then occ group:removeuser admin "$ACCOUNT"; echo changed; fi
+  loop: "{{ sso_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _nc_sso_accounts
+  changed_when: "'created' in _nc_sso_accounts.stdout or 'changed' in _nc_sso_accounts.stdout"

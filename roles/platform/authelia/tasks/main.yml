@@ -37,6 +37,37 @@
     cmd: "loginctl enable-linger authelia"
   changed_when: false
 
+- name: Assert the OIDC provider settings are usable
+  ansible.builtin.assert:
+    that:
+      - authelia_oidc_hmac_secret | default('') | length >= 64
+      - "'PRIVATE KEY' in authelia_oidc_jwk | default('')"
+      - oidc_clients | rejectattr('secret_var', 'in', q('ansible.builtin.varnames', '.+')) | list | length == 0
+    fail_msg: >-
+      Apps that sign in through Authelia need authelia_oidc_hmac_secret,
+      authelia_oidc_jwk and their client secrets
+      ({{ oidc_clients | map(attribute='secret_var') | join(', ') }}) in the
+      config file. Re-run scripts/alma10-iso/homeserver-config.sh.
+    quiet: true
+  when: oidc_clients | length > 0
+  no_log: true
+
+# Podman secrets of this role: name -> value. Client secrets are stored as
+# hashes, so for them the name maps to the plain value and the hash is made
+# below.
+- name: Collect the Authelia secrets
+  ansible.builtin.set_fact:
+    _authelia_plain: >-
+      {{ {'authelia_session_secret': authelia_session_secret,
+          'authelia_storage_encryption_key': authelia_storage_encryption_key}
+         | combine({'authelia_oidc_hmac_secret': authelia_oidc_hmac_secret | default(''),
+                    'authelia_oidc_jwk': authelia_oidc_jwk | default('')}
+                   if oidc_clients | length > 0 else {}) }}
+    _authelia_clients: >-
+      {{ dict(oidc_clients | map(attribute='client_id') | map('regex_replace', '^', 'authelia_oidc_client_')
+              | zip(oidc_clients | map(attribute='secret_var') | map('extract', hostvars[inventory_hostname]))) }}
+  no_log: true
+
 - name: Read existing Authelia secrets
   become: true
   become_user: authelia
@@ -44,10 +75,7 @@
     XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.authelia.uid }}"
   ansible.builtin.command:
     cmd: "podman secret inspect {{ item }}"
-  loop:
-    - authelia_session_secret
-    - authelia_storage_encryption_key
-    - authelia_users
+  loop: "{{ (_authelia_plain.keys() | list) + (_authelia_clients.keys() | list) + ['authelia_users'] }}"
   register: _authelia_secret_inspect
   changed_when: false
   failed_when: false
@@ -55,29 +83,51 @@
 # A sha256 label of the source value tells whether a secret is current.
 - name: Compare Authelia secrets with the config file
   ansible.builtin.set_fact:
-    _authelia_wanted:
-      authelia_session_secret: "{{ authelia_session_secret | hash('sha256') }}"
-      authelia_storage_encryption_key: "{{ authelia_storage_encryption_key | hash('sha256') }}"
-      authelia_users: "{{ sso_users | to_json(sort_keys=True) | hash('sha256') }}"
+    _authelia_wanted: >-
+      {{ dict((_authelia_plain | combine(_authelia_clients)).keys()
+              | zip((_authelia_plain | combine(_authelia_clients)).values() | map('hash', 'sha256')))
+         | combine({'authelia_users': sso_users | to_json(sort_keys=True) | hash('sha256')}) }}
     _authelia_current: >-
       {{ dict(_authelia_secret_inspect.results | selectattr('rc', 'eq', 0) | map(attribute='item')
               | zip(_authelia_secret_inspect.results | selectattr('rc', 'eq', 0) | map(attribute='stdout')
                     | map('from_json') | map(attribute='0.Spec.Labels.sha256', default=''))) }}
   no_log: true
 
-- name: Create or update the session and storage secrets
+- name: Create or update the secrets
   become: true
   become_user: authelia
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.authelia.uid }}"
   ansible.builtin.command:
-    cmd: "podman secret create --replace --label sha256={{ _authelia_wanted[item] }} {{ item }} -"
-    stdin: "{{ lookup('ansible.builtin.vars', item) }}"
+    cmd: "podman secret create --replace --label sha256={{ _authelia_wanted[item.key] }} {{ item.key }} -"
+    stdin: "{{ item.value }}"
     stdin_add_newline: false
-  loop:
-    - authelia_session_secret
-    - authelia_storage_encryption_key
-  when: _authelia_current[item] | default('') != _authelia_wanted[item]
+  loop: "{{ _authelia_plain | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: _authelia_current[item.key] | default('') != _authelia_wanted[item.key]
+  changed_when: true
+  no_log: true
+
+# Hashes use a new salt on every run, so hash only what changed.
+- name: Create or update the OIDC client secrets
+  become: true
+  become_user: authelia
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.authelia.uid }}"
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      podman run --rm -i --network=none --entrypoint=/bin/sh {{ authelia_image }}
+      -c 'IFS= read -r p; authelia crypto hash generate pbkdf2 --variant sha512 --password "$p"'
+      | sed -n 's/^Digest: //p' | tr -d '\n'
+      | podman secret create --replace --label sha256={{ _authelia_wanted[item.key] }} {{ item.key }} -
+    stdin: "{{ item.value }}"
+    executable: /bin/bash
+  loop: "{{ _authelia_clients | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: _authelia_current[item.key] | default('') != _authelia_wanted[item.key]
   changed_when: true
   no_log: true
 
@@ -122,6 +172,13 @@
         cmd: "podman secret create --replace --label sha256={{ _authelia_wanted.authelia_users }} authelia_users -"
         stdin: "{{ {'users': _authelia_users} | to_nice_json }}"
       changed_when: true
+
+# Secrets keep their names when their content changes, so the unit file
+# would stay the same and Authelia would not restart. Their labels are
+# rendered into the unit to change it.
+- name: Remember the state of the secrets
+  ansible.builtin.set_fact:
+    _authelia_secrets_state: "{{ _authelia_wanted | to_json(sort_keys=True) | hash('sha256') }}"
 
 - name: Save current role path
   ansible.builtin.set_fact:

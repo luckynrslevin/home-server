@@ -93,7 +93,8 @@ import re, sys, yaml
 c = yaml.safe_load(open(sys.argv[1])) or {}
 pairs = list(c.items()) + [p for u in c.get("sso_users") or [] for p in u.items()]
 secrets = sorted((str(v) for k, v in pairs
-                  if re.search("password|token|secret|_key$", k) and len(str(v)) >= 4),
+                  if re.search("password|token|secret|_key$|jwk", k) and len(str(v)) >= 4
+                  for v in str(v).splitlines() if len(v.strip()) >= 4),
                  key=len, reverse=True)
 for line in sys.stdin:
     for s in secrets:

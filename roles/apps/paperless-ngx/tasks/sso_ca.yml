@@ -1,0 +1,32 @@
+---
+# Paperless checks the portal's certificate against the bundle of its
+# Python libraries, which does not know Let's Encrypt's staging CA. Test
+# hosts get the system bundle plus the staging roots.
+
+- name: Download the staging root certificates
+  ansible.builtin.get_url:
+    url: "{{ item }}"
+    dest: "/home/paperless/{{ item | basename }}"
+    owner: paperless
+    group: paperless
+    mode: "0644"
+  loop: "{{ acme_staging_root_urls }}"
+
+- name: Build the certificate bundle
+  ansible.builtin.shell:
+    cmd: >-
+      cat /etc/pki/tls/certs/ca-bundle.crt
+      {{ acme_staging_root_urls | map('basename') | map('regex_replace', '^', '/home/paperless/') | join(' ') }}
+      > /home/paperless/sso-ca-bundle.pem.new
+      && if cmp -s /home/paperless/sso-ca-bundle.pem.new /home/paperless/sso-ca-bundle.pem;
+      then rm /home/paperless/sso-ca-bundle.pem.new; echo same;
+      else mv /home/paperless/sso-ca-bundle.pem.new /home/paperless/sso-ca-bundle.pem; fi
+  register: _paperless_ca_bundle
+  changed_when: "'same' not in _paperless_ca_bundle.stdout"
+
+- name: Set the owner of the certificate bundle
+  ansible.builtin.file:
+    path: /home/paperless/sso-ca-bundle.pem
+    owner: paperless
+    group: paperless
+    mode: "0644"

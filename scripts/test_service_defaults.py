@@ -32,5 +32,13 @@ merged = sd.proxy_routes(["jellyfin"], [{"subdomain": "jellyfin", "port": 1}, {"
 assert [(r["subdomain"], r["port"]) for r in merged] == [("extra", 2), ("jellyfin", 1)]
 assert merged[1]["label"] == "Web UI", "an override keeps the other keys"
 
-print(f"OK: {len(users)} users, {len(routes)} routes from {len(everything)} roles")
+clients = sd.oidc_clients(everything)
+ids = [c["client_id"] for c in clients]
+assert ids == sorted(set(ids)), f"duplicate or unsorted client ids: {ids}"
+for c in clients:
+    assert set(c) >= {"client_id", "client_name", "subdomain", "redirect_paths", "secret_var"}, c
+    assert c["subdomain"] in subs, f"client {c['client_id']} has no Caddy route"
+assert sd.oidc_clients(["jellyfin"]) == []
+
+print(f"OK: {len(users)} users, {len(routes)} routes, {len(clients)} OIDC clients from {len(everything)} roles")
 sys.exit(0)

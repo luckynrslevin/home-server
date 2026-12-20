@@ -63,21 +63,22 @@ Environment=PAPERLESS_EMAIL_USE_SSL={{ 'true' if smtp_encryption == 'ssl' else '
 Environment=PAPERLESS_EMAIL_FROM={{ smtp_from | replace('%', '%%') }}
 {% endif %}
 
-{% if paperless_oidc_enabled | default(false) %}
-# OIDC — federate auth to an external IdP (e.g. Nextcloud's
-# oidc_provider). Built-in via django-allauth in paperless-ngx 2.5+.
-# provider_id 'nextcloud' is also the path segment in the OIDC
-# callback URL registered on the IdP side:
-# https://<paperless>/accounts/oidc/nextcloud/login/callback/
-#
-# systemd's Environment= line strips double quotes from values, so
-# escape them with backslashes — otherwise the JSON arrives at the
-# container with all keys/values unquoted and django-allauth's
-# JSON parser rejects it.
+{% if sso_enabled | default(false) | bool %}
+# Single sign-on through Authelia (OIDC). provider_id 'authelia' is part of
+# the callback URL registered in meta/install.yml. The account identifier
+# is the login name, so the deploy can link existing accounts
+# (tasks/sso.yml). Signing up is off: only linked accounts get in.
+# systemd strips double quotes from Environment= values, so they are
+# escaped.
 Environment=PAPERLESS_APPS=allauth.socialaccount.providers.openid_connect
-Environment=PAPERLESS_SOCIALACCOUNT_PROVIDERS={\"openid_connect\":{\"APPS\":[{\"provider_id\":\"nextcloud\",\"name\":\"Nextcloud\",\"client_id\":\"{{ paperless_oidc_client_id }}\",\"secret\":\"{{ paperless_oidc_client_secret | replace('%', '%%') }}\",\"settings\":{\"server_url\":\"{{ paperless_oidc_provider_url }}\"}}]}}
-{% if paperless_oidc_redirect_login_to_sso | default(true) %}
-Environment=PAPERLESS_REDIRECT_LOGIN_TO_SSO=true
+Environment=PAPERLESS_SOCIALACCOUNT_PROVIDERS={\"openid_connect\":{\"SCOPE\":[\"openid\",\"profile\",\"email\",\"groups\"],\"OAUTH_PKCE_ENABLED\":true,\"APPS\":[{\"provider_id\":\"authelia\",\"name\":\"Authelia\",\"client_id\":\"paperless\",\"secret\":\"{{ paperless_oidc_client_secret }}\",\"settings\":{\"server_url\":\"{{ sso_issuer }}\",\"token_auth_method\":\"client_secret_basic\",\"uid_field\":\"preferred_username\"}}]}}
+Environment=PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS=false
+Environment=PAPERLESS_SOCIAL_AUTO_SIGNUP=false
+Environment=PAPERLESS_REDIRECT_LOGIN_TO_SSO={{ paperless_sso_redirect_login | bool | string | lower }}
+{% if acme_staging_root_urls | default([]) | length > 0 %}
+# Test host: trust the staging CA that signed the portal's certificate.
+Volume=/home/paperless/sso-ca-bundle.pem:/etc/sso-ca-bundle.pem:ro,Z
+Environment=REQUESTS_CA_BUNDLE=/etc/sso-ca-bundle.pem
 {% endif %}
 {% endif %}
 

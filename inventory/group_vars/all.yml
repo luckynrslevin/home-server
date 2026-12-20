@@ -16,3 +16,18 @@ my_linux_users: >-
 caddy_reverse_proxy_services: >-
   {{ lookup('service_defaults', 'caddy_reverse_proxy_services', deploy_services,
             overrides=caddy_reverse_proxy_services_override | default([])) }}
+
+# Single sign-on through Authelia (OIDC). Apps declare their client in
+# meta/install.yml (side_effects.oidc_clients); the secret is the config
+# value named by secret_var.
+sso_enabled: "{{ 'authelia' in deploy_services }}"
+sso_issuer: "https://auth.{{ caddy_domain }}"
+oidc_clients: >-
+  {{ lookup('service_defaults', 'oidc_clients', deploy_services) if sso_enabled | bool else [] }}
+
+# Root certificates of Let's Encrypt's staging CA. Test hosts that use it
+# (caddy_acme_ca) must trust them, or apps cannot talk to the issuer.
+acme_staging_root_urls: >-
+  {{ ['https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x1.pem',
+      'https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x2.pem']
+     if 'staging' in caddy_acme_ca | default('') else [] }}

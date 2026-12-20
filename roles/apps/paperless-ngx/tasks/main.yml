@@ -33,6 +33,12 @@
   ansible.builtin.set_fact:
     paperless_role_path: "{{ role_path }}"
 
+- name: Trust the staging CA of a test host
+  ansible.builtin.include_tasks: sso_ca.yml
+  when:
+    - sso_enabled | default(false) | bool
+    - acme_staging_root_urls | default([]) | length > 0
+
 - name: Deploy paperless-ngx pod using podman_quadlet
   ansible.builtin.include_role:
     name: luckynrslevin.podman_quadlet
@@ -129,6 +135,10 @@
   when:
     - paperless_sftp_ingest_enabled | bool
     - paperless_sftp_scan_subdirs | length > 0
+
+- name: Link the single sign-on accounts
+  ansible.builtin.include_tasks: sso.yml
+  when: sso_enabled | default(false) | bool
 
 - name: Run post-install verification
   ansible.builtin.import_tasks: verify.yml

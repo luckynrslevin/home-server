@@ -47,3 +47,36 @@
   retries: 30
   delay: 10
   until: _paperless_verify_login.rc == 0 and 'Paperless' in _paperless_verify_login.stdout
+
+# Sign in through Authelia as every account, the way a browser does, and
+# check that Paperless puts it into the right account with the right role.
+- name: Verify single sign-on for every account
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      jar=$(mktemp); trap 'rm -f "$jar"' EXIT
+      app=paperless.{{ caddy_domain }}
+      c=(curl -sS --fail --max-time 30 -b "$jar" -c "$jar"
+         --resolve "$app:443:127.0.0.1" --resolve "auth.{{ caddy_domain }}:443:127.0.0.1"
+         {{ '--insecure' if (caddy_acme_ca | default('') | length > 0) else '' }})
+      "${c[@]}" -o /dev/null -H 'Content-Type: application/json' -d @- https://auth.{{ caddy_domain }}/api/firstfactor
+      login="https://$app/accounts/oidc/authelia/login/?process=login"
+      "${c[@]}" -o /dev/null "$login"
+      csrf=$(awk '$6 == "csrftoken" {print $7}' "$jar")
+      "${c[@]}" -L -o /dev/null -H "Referer: $login" --data-urlencode "csrfmiddlewaretoken=$csrf" "$login"
+      "${c[@]}" "https://$app/api/ui_settings/"
+    executable: /bin/bash
+    stdin: "{{ {'username': item.name, 'password': item.password} | to_json }}"
+  loop: "{{ sso_users if sso_enabled | default(false) | bool else [] }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _paperless_verify_sso
+  changed_when: false
+  retries: 5
+  delay: 10
+  until: _paperless_verify_sso.rc == 0
+  failed_when: >-
+    _paperless_verify_sso.rc != 0
+    or (_paperless_verify_sso.stdout | from_json).user.username != item.name
+    or (_paperless_verify_sso.stdout | from_json).user.is_superuser != ('admins' in item.groups | default([]))
+  no_log: true

@@ -17,6 +17,20 @@
   delay: "{{ caddy_verify_delay | default(10) }}"
   until: _authelia_health.rc == 0
 
+- name: Verify the OIDC discovery document
+  ansible.builtin.command:
+    argv: >-
+      {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10',
+          '--resolve', 'auth.' ~ caddy_domain ~ ':' ~ caddy_listen_port_https | default(443) ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
+         + [sso_issuer ~ ':' ~ caddy_listen_port_https | default(443) ~ '/.well-known/openid-configuration'] }}
+  register: _authelia_discovery
+  changed_when: false
+  failed_when: >-
+    _authelia_discovery.rc != 0
+    or (_authelia_discovery.stdout | from_json).issuer != sso_issuer
+  when: oidc_clients | length > 0
+
 - name: Build the list of protected sites
   ansible.builtin.set_fact:
     _authelia_protected: >-

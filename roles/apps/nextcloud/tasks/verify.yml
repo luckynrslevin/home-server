@@ -82,3 +82,39 @@
     fail_msg: >-
       Nextcloud `occ status` returned unexpected state:
       {{ _nc_verify_occ.stdout | trim }}
+
+# Sign in through Authelia as every account, the way a browser does, and
+# check that Nextcloud puts it into the account of the same name.
+- name: Verify single sign-on for every account
+  become: true
+  become_user: nextcloud
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.nextcloud.uid }}"
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      cd /tmp
+      jar=$(mktemp); trap 'rm -f "$jar"' EXIT
+      app={{ nextcloud_subdomain }}.{{ caddy_domain }}
+      id=$(podman exec -u www-data nextcloud-server php occ user_oidc:provider authelia --output=json \
+           | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+      c=(curl -sS --fail --max-time 30 -b "$jar" -c "$jar"
+         --resolve "$app:443:127.0.0.1" --resolve "auth.{{ caddy_domain }}:443:127.0.0.1"
+         {{ '--insecure' if (caddy_acme_ca | default('') | length > 0) else '' }})
+      "${c[@]}" -o /dev/null -H 'Content-Type: application/json' -d @- https://auth.{{ caddy_domain }}/api/firstfactor
+      "${c[@]}" -L -o /dev/null "https://$app/apps/user_oidc/login/$id"
+      "${c[@]}" -H 'OCS-APIRequest: true' "https://$app/ocs/v2.php/cloud/user?format=json"
+    executable: /bin/bash
+    stdin: "{{ {'username': item.name, 'password': item.password} | to_json }}"
+  loop: "{{ sso_users if sso_enabled | default(false) | bool else [] }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _nc_verify_sso
+  changed_when: false
+  retries: 5
+  delay: 10
+  until: _nc_verify_sso.rc == 0
+  failed_when: >-
+    _nc_verify_sso.rc != 0
+    or (_nc_verify_sso.stdout | from_json).ocs.data.id != item.name
+  no_log: true

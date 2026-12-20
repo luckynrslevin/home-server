@@ -66,7 +66,7 @@
       - nextcloud-config.volume
       - nextcloud-html.volume
 
-- name: Run postinstall (OIDC Provider app, Caddy trusted-proxy, etc.)
+- name: Run postinstall (Caddy trusted-proxy, single sign-on, apps)
   ansible.builtin.include_tasks: postinstall.yml
 
 - name: Run post-install verification
