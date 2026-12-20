@@ -60,9 +60,10 @@ notifier:
     filename: /data/notification.txt
 {% if oidc_clients | length > 0 %}
 
-# OpenID Connect provider for the apps that declare a client. With the
-# template filter on, Authelia reads the {{ '{{ secret ... }}' }} values from
-# the Podman secrets mounted under /config/secrets.
+{# OpenID Connect provider for the apps that declare a client. With the
+   template filter on (X_AUTHELIA_CONFIG_FILTERS), Authelia evaluates the
+   secret calls below and reads the Podman secrets mounted under
+   /config/secrets. No other double braces may reach this file. #}
 identity_providers:
   oidc:
     jwks:
