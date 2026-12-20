@@ -1,160 +1,66 @@
-# SSO bootstrap — Nextcloud as the OIDC Identity Provider
+# Single sign-on
 
-When you deploy **Nextcloud** with this project, it doubles as your
-household's OpenID Connect Identity Provider for any other app that
-can OIDC. Today: **Paperless-NGX**. Future: Jellyfin (via plugin),
-Vaultwarden, anything else that supports the openid_connect backend.
+With `authelia` in `platform_services`, the web UIs share one login. There is
+nothing to click through: the setup script and `homeserver.sh apply` do all of
+it.
 
-The Nextcloud role pre-installs the `oidc` app, but **registering
-each OIDC client and wiring its credentials into the consuming role
-is a one-time manual step** per app — there's no public Nextcloud
-API to create OIDC clients programmatically.
+## Accounts
 
-This doc walks the bootstrap for Paperless. The same pattern applies
-to any other app you add later.
+The config file holds two accounts in `sso_users`, created by
+`scripts/alma10-iso/homeserver-config.sh`:
 
----
+| Account | Group | Meant for |
+|---|---|---|
+| `admin` | `admins` | Setting up and running the server |
+| `user` | `users` | Everyday use |
 
-## Prerequisites
+Passwords are changed in the config file only; apply it again.
 
-- Nextcloud deployed and reachable at `https://cloud.<caddy_domain>/`.
-- You can log in as the `ncadmin` user (from
-  `nextcloud_admin_password` in your inventory).
-- The Paperless role is deployed (without OIDC yet) and reachable at
-  `https://paperless.<caddy_domain>/`.
+## Per app
 
----
+| App | How it signs in | `admin` | `user` |
+|---|---|---|---|
+| Dashboard | Authelia gate | yes | yes |
+| Pi-hole, Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
+| Paperless | OIDC through Authelia | administrator | normal account |
+| Nextcloud | OIDC through Authelia | administrator (group `admin`) | normal account |
+| Music Assistant | Authelia gate, then its own login | yes | yes |
+| Jellyfin, Immich | own login (part 3 of #325) | | |
 
-## Step 1 — Register the OIDC client in Nextcloud
+Paperless and Nextcloud create the accounts of `sso_users` on every deploy
+and link them to the Authelia login of the same name. An existing account
+with that name, such as Paperless's `admin`, is linked rather than
+duplicated. Nobody else can create an account through the sign-in.
 
-1. Sign in to Nextcloud as `ncadmin`.
-2. Top-right avatar → **Administrative settings** → left sidebar
-   **Security** → scroll to **OpenID Connect 1.0**.
-3. Click **Add client**.
-4. Fill the form:
+## When Authelia is down
 
-   | Field | Value |
-   |---|---|
-   | Name | `paperless` |
-   | Redirection URI | `https://paperless.<caddy_domain>/accounts/oidc/nextcloud/login/callback/` |
-   | Signing algorithm | **RS256** |
-   | Client type | **Confidential** |
+Each app keeps a local admin login, with its password in the config file:
 
-   The trailing slash on the redirect URI matters. The `nextcloud`
-   segment after `/accounts/oidc/` is the `provider_id` the role
-   hardcodes — leave it as `nextcloud`.
+| App | Local login | Password |
+|---|---|---|
+| Paperless | `https://paperless.<domain>/accounts/login/?process=login`, user `admin` | `paperless_admin_password` |
+| Nextcloud | `https://cloud.<domain>/login?direct=1`, user `ncadmin` | `nextcloud_admin_password` |
 
-5. **Save**. Nextcloud generates a **Client ID** and **Client
-   Secret**. Copy both immediately — the secret is shown once.
+## How apps join
 
----
-
-## Step 2 — Add the credentials to inventory
-
-In your private overlay's
-`inventory/host_vars/<host>/apps/paperless-ngx.yml`:
+An app declares its OIDC client in `meta/install.yml`:
 
 ```yaml
-paperless_oidc_enabled: true
-paperless_oidc_client_id: "<paste client ID>"
-paperless_oidc_provider_url: "https://cloud.<caddy_domain>"
-paperless_oidc_client_secret: !vault | ...
+side_effects:
+  oidc_clients:
+    - client_id: paperless
+      client_name: Paperless
+      subdomain: paperless
+      redirect_paths: ["/accounts/oidc/authelia/login/callback/"]
+      token_endpoint_auth_method: client_secret_basic
+      secret_var: paperless_oidc_client_secret
 ```
 
-Vault-encrypt the secret before pasting:
+`secret_var` names a generated secret of the app (`inventory_vars`). Authelia
+registers the client with a hash of that secret; the app gets the secret
+itself. Inside a rootless pod the server's LAN address points back at the
+pod, so the pod resolves `auth.<domain>` to the host gateway
+(`--add-host=auth.<domain>:host-gateway`).
 
-```bash
-cd ~/home-server   # or wherever vault.pw is wired up
-ansible-vault encrypt_string --encrypt-vault-id default \
-    --stdin-name 'paperless_oidc_client_secret'
-# paste the secret, then Ctrl-D
-```
-
-Copy the YAML block it prints into the inventory.
-
-Commit + push:
-
-```bash
-cd ~/github/home-server-private
-git add -A && git commit -m "<host>: enable Paperless OIDC via Nextcloud"
-git push origin main
-```
-
----
-
-## Step 3 — Redeploy Paperless
-
-```bash
-cd ~/home-server
-ansible-playbook playbooks/paperless-ngx.yml --limit <host>
-```
-
-The container picks up the new `PAPERLESS_APPS` + `PAPERLESS_SOCIALACCOUNT_PROVIDERS`
-+ `PAPERLESS_REDIRECT_LOGIN_TO_SSO` env vars and starts redirecting
-visitors to Nextcloud for login.
-
----
-
-## Step 4 — End-to-end login test
-
-In a fresh private window:
-
-1. Open `https://paperless.<caddy_domain>/` → should redirect to
-   `https://cloud.<caddy_domain>/login` (Nextcloud).
-2. Log in as `ncadmin` (or any Nextcloud user).
-3. First time only: Nextcloud shows a consent screen for the
-   `paperless` client. Approve.
-4. Redirected back to Paperless, **auto-logged-in as a new
-   Paperless local user** named after the Nextcloud username (e.g.
-   `ncadmin`).
-
-If you see HTTP 403 on `/api/ui_settings/` after login, the
-auto-provisioned user has no permissions yet — see Step 5.
-
----
-
-## Step 5 — Grant the new user admin (per-user, one-time)
-
-Paperless creates OIDC users without `is_staff` / `is_superuser`
-flags. Most of the UI returns 403 until they're promoted. For each
-user that should be admin:
-
-```bash
-ssh <host> "sudo -u paperless XDG_RUNTIME_DIR=/run/user/1007 \
-    podman exec paperless-ngx python manage.py shell -c \
-    \"from django.contrib.auth.models import User; \
-    u=User.objects.get(username='<nextcloud-username>'); \
-    u.is_superuser=True; u.is_staff=True; u.save(); print('promoted')\""
-```
-
-For users you want to keep as regular (non-admin), skip this step.
-
----
-
-## Fallback: local login still works
-
-If OIDC / Nextcloud is ever down or the SSO redirect misbehaves,
-the local Paperless `admin` user from the original install still
-works. Bypass the auto-redirect with the `?process=login` query
-parameter:
-
-```
-https://paperless.<caddy_domain>/accounts/login/?process=login
-```
-
-Useful for emergency access and for the very first deploy when
-you need to promote your first OIDC user before they have UI access.
-
----
-
-## Adding more OIDC apps later
-
-Repeat Steps 1–4 for each app. Each app gets its own
-**Client ID** + **Client Secret** in Nextcloud, its own `*_oidc_*`
-inventory vars, and its own `provider_id` in the role template.
-The Nextcloud side doesn't need redeploy — only the consuming app.
-
-For Jellyfin specifically, the OIDC integration goes through the
-[`jellyfin-plugin-sso`](https://github.com/9p4/jellyfin-plugin-sso)
-plugin. That role hasn't grown the integration yet; track as a
-follow-up when family-profile separation in Jellyfin becomes useful.
+Nextcloud was the identity provider for Paperless before; its `oidc` app is
+switched off when Authelia is deployed.

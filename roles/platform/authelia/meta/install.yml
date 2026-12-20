@@ -13,6 +13,13 @@ inventory_vars:
     # database cannot be read.
     type: secret
     generator: "openssl rand -hex 32"
+  # OpenID Connect provider: signs the tokens apps receive.
+  - name: authelia_oidc_hmac_secret
+    type: secret
+    generator: "openssl rand -hex 64"
+  - name: authelia_oidc_jwk
+    type: secret
+    generator: "openssl genrsa 2048 2>/dev/null"
 
 side_effects:
   caddy_reverse_proxy_services:
@@ -32,6 +39,8 @@ on_remove:
   inventory_vars_to_clear_on_purge:
     - authelia_session_secret
     - authelia_storage_encryption_key
+    - authelia_oidc_hmac_secret
+    - authelia_oidc_jwk
   volumes_to_preserve_unless_purge:
     - authelia-data
     - authelia-config

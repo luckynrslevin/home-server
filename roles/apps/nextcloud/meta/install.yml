@@ -1,7 +1,7 @@
 # See roles/pihole/meta/install.yml for schema reference.
 
 display_name: "Nextcloud"
-description: "Files + contacts; also acts as OIDC identity provider for other apps (e.g. Paperless, see docs/SSO-Bootstrap.md)"
+description: "Files + contacts. Signs in through Authelia when it is deployed."
 
 inventory_vars:
   - name: nextcloud_admin_password
@@ -16,10 +16,21 @@ inventory_vars:
     type: secret
     generator: "openssl rand -base64 24"
     vault: true
+  # Client secret for signing in through Authelia (used only with authelia).
+  - name: nextcloud_oidc_client_secret
+    type: secret
+    generator: "openssl rand -hex 32"
 
 side_effects:
   caddy_reverse_proxy_services:
     - { subdomain: cloud, port: 8090, label: "Web UI" }  # label is a dashboard hint
+  oidc_clients:
+    - client_id: nextcloud
+      client_name: Nextcloud
+      subdomain: cloud
+      redirect_paths: ["/apps/user_oidc/code"]
+      token_endpoint_auth_method: client_secret_post
+      secret_var: nextcloud_oidc_client_secret
   my_linux_users:
     nextcloud:
       uid: 1015
@@ -31,7 +42,8 @@ playbooks:
   - playbooks/dashboard.yml
 
 on_remove:
-  inventory_vars_to_clear: []
+  inventory_vars_to_clear:
+    - nextcloud_oidc_client_secret
   # Both passwords are paired with preserved-by-default state:
   # nextcloud-postgres-data holds the postgres role for the DB
   # password and the user record (where the admin password hash

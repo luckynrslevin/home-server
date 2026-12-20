@@ -1,0 +1,55 @@
+---
+# Give every account in sso_users a Paperless account and link it to its
+# Authelia login (the identifier is the login name, see the quadlet). An
+# existing account of the same name, such as the local admin, is linked
+# rather than duplicated, and keeps its password as a fallback.
+# Group admins -> Paperless administrator; everyone joins
+# paperless_sso_users_group, which may work with documents but not manage
+# users or settings. Runs on every deploy: the config file is the source.
+
+- name: Link the accounts in Paperless
+  become: true
+  ansible.builtin.command:
+    argv:
+      - su
+      - "-"
+      - paperless
+      - -c
+      - >-
+        podman exec -i -u paperless paperless-ngx python3 manage.py shell
+  args:
+    stdin: |
+      import json
+      from django.contrib.auth.models import Group, Permission, User
+      from allauth.socialaccount.models import SocialAccount
+      from allauth.account.models import EmailAddress
+
+      accounts = json.loads({{ sso_users | map('dict2items') | map('rejectattr', 'key', 'eq', 'password') | map('items2dict') | list | to_json | to_json }})
+      group, _ = Group.objects.get_or_create(name={{ paperless_sso_users_group | to_json }})
+      group.permissions.set(
+          Permission.objects.filter(content_type__app_label__in=["documents", "paperless_mail"])
+          | Permission.objects.filter(content_type__app_label="auth", codename__in=["view_user", "view_group"]))
+      for account in accounts:
+          admin = "admins" in (account.get("groups") or [])
+          user = User.objects.filter(username=account["name"]).first()
+          if user is None:
+              user = User(username=account["name"])
+              user.set_unusable_password()
+          user.email = account.get("email") or ""
+          user.is_superuser = user.is_staff = admin
+          user.save()
+          user.groups.add(group)
+          if user.email:
+              EmailAddress.objects.update_or_create(user=user, email=user.email,
+                                                    defaults={"verified": True, "primary": True})
+          link, _ = SocialAccount.objects.get_or_create(provider="authelia", uid=account["name"],
+                                                        defaults={"user": user})
+          if link.user_id != user.id:
+              link.user = user
+              link.save()
+          print("linked", account["name"], "admin" if admin else "user")
+  register: _paperless_sso_link
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: _paperless_sso_link.rc == 0 and 'linked' in _paperless_sso_link.stdout

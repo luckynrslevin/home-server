@@ -58,3 +58,39 @@ storage:
 notifier:
   filesystem:
     filename: /data/notification.txt
+{% if oidc_clients | length > 0 %}
+
+{# OpenID Connect provider for the apps that declare a client. With the
+   template filter on (X_AUTHELIA_CONFIG_FILTERS), Authelia evaluates the
+   secret calls below and reads the Podman secrets mounted under
+   /config/secrets. No other double braces may reach this file. #}
+identity_providers:
+  oidc:
+    jwks:
+      - key_id: 'main'
+        algorithm: 'RS256'
+        use: 'sig'
+        key: {{ '{{' }} secret "/config/secrets/oidc_jwk.pem" | mindent 10 "|" | msquote {{ '}}' }}
+    clients:
+{% for client in oidc_clients %}
+      - client_id: {{ client.client_id | to_json }}
+        client_name: {{ client.client_name | to_json }}
+        client_secret: {{ '{{' }} secret "/config/secrets/oidc_client_{{ client.client_id }}" | msquote {{ '}}' }}
+        public: false
+        authorization_policy: {{ authelia_policy }}
+        # First-party apps: no consent screen.
+        consent_mode: implicit
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+{% for path in client.redirect_paths %}
+          - {{ ('https://' ~ client.subdomain ~ '.' ~ caddy_domain ~ path) | to_json }}
+{% endfor %}
+        scopes: [openid, profile, email, groups]
+        response_types: [code]
+        grant_types: [authorization_code]
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none
+        token_endpoint_auth_method: {{ client.token_endpoint_auth_method | default('client_secret_basic') }}
+{% endfor %}
+{% endif %}

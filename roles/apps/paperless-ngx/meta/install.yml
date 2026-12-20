@@ -1,7 +1,7 @@
 # See roles/pihole/meta/install.yml for schema reference.
 
 display_name: "Paperless-NGX"
-description: "Document OCR + tagging + search. Optional SSO via Nextcloud (see docs/SSO-Bootstrap.md)."
+description: "Document OCR + tagging + search. Signs in through Authelia when it is deployed."
 
 inventory_vars:
   - name: paperless_url
@@ -23,10 +23,21 @@ inventory_vars:
     # the live password via the paperless web UI (or `manage.py
     # changepassword admin`). Inventory may drift out of sync.
     user_facing: true
+  # Client secret for signing in through Authelia (used only with authelia).
+  - name: paperless_oidc_client_secret
+    type: secret
+    generator: "openssl rand -hex 32"
 
 side_effects:
   caddy_reverse_proxy_services:
     - { subdomain: paperless, port: 8000, label: "Web UI" }  # label is a dashboard hint
+  oidc_clients:
+    - client_id: paperless
+      client_name: Paperless
+      subdomain: paperless
+      redirect_paths: ["/accounts/oidc/authelia/login/callback/"]
+      token_endpoint_auth_method: client_secret_basic
+      secret_var: paperless_oidc_client_secret
   my_linux_users:
     paperless:
       uid: 1007
@@ -43,10 +54,7 @@ on_remove:
     # paperless_secret_key only signs Django session cookies — rotating
     # it invalidates browser sessions but doesn't touch DB state.
     - paperless_secret_key
-    # paperless_oidc_* deliberately not listed — if the operator has
-    # wired SSO via the SSO-Bootstrap walkthrough, removing Paperless
-    # leaves the (now-orphaned) OIDC client in Nextcloud and the
-    # inventory keys for it. Operator removes those manually.
+    - paperless_oidc_client_secret
   inventory_vars_to_clear_on_purge:
     # Paired with paperless-db-data (postgres role + admin user record).
     # Without --purge the DB volume survives the remove, so the OLD

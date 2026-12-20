@@ -6,6 +6,12 @@ Wants=network-online.target
 [Pod]
 PodName=nextcloud
 Network=nextcloud.network
+{% if sso_enabled | default(false) | bool %}
+# Inside the pod the host's LAN address is the pod itself, so the sign-in
+# portal is reached through the host gateway. Quadlet's [Pod] section has
+# no AddHost key.
+PodmanArgs=--add-host=auth.{{ caddy_domain }}:host-gateway
+{% endif %}
 
 # Apache listens on container :80; Caddy fronts at host :{{ nextcloud_listen_port }}.
 PublishPort={{ nextcloud_listen_port }}:80/tcp

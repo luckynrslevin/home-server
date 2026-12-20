@@ -3,6 +3,7 @@
 #
 #   lookup('service_defaults', 'my_linux_users', services, overrides={...})
 #   lookup('service_defaults', 'caddy_reverse_proxy_services', services, overrides=[...])
+#   lookup('service_defaults', 'oidc_clients', services)
 #
 # Used by inventory/group_vars/all.yml. It lives next to the playbooks so
 # that Ansible finds it without any ansible.cfg setting.
@@ -51,7 +52,16 @@ def proxy_routes(services, overrides=None, roles_dir=ROLES_DIR):
     return [routes[sub] for sub in sorted(routes)]
 
 
-KINDS = {"my_linux_users": linux_users, "caddy_reverse_proxy_services": proxy_routes}
+def oidc_clients(services, overrides=None, roles_dir=ROLES_DIR):
+    """Sign-in clients the selected apps register at the OIDC provider."""
+    clients = {}
+    for entry in side_effects(services, "oidc_clients", roles_dir):
+        clients.update({client["client_id"]: dict(client) for client in entry})
+    return [clients[cid] for cid in sorted(clients)]
+
+
+KINDS = {"my_linux_users": linux_users, "caddy_reverse_proxy_services": proxy_routes,
+         "oidc_clients": oidc_clients}
 
 
 class LookupModule(LookupBase):
