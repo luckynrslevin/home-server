@@ -27,6 +27,11 @@ A route may set `sso: true` to require a login when `authelia` is deployed (and
 `admin_only: true` additionally limits the site to accounts in the group
 `admins`. An app keeps its own login behind single sign-on.
 
+An app with OIDC declares `side_effects.oidc_clients` in its
+`meta/install.yml` and may read `sso_enabled`, `sso_issuer` and `sso_users`
+(name, email, groups; group `admins` means administrator). See
+`docs/SSO-Bootstrap.md`.
+
 ### 2. Pi-hole LAN DNS (`roles/platform/pihole`)
 
 `*.<caddy_domain>` resolves to the home-server's LAN IP. Apps assume this exists; no app reaches into pihole config.

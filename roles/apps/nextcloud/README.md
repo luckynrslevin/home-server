@@ -96,24 +96,11 @@ The role:
 4. Waits for `/status.php` to report `installed:true` (DB migrations
    on first boot can take ~60 s).
 5. Configures Caddy (127.0.0.1) as a trusted reverse proxy.
-6. Installs and enables the **OpenID Connect Identity Provider** app
-   (`oidc`) so other apps can OIDC against Nextcloud.
+6. With `authelia` deployed: sets up sign-in through Authelia
+   (`user_oidc`), creates the accounts of `sso_users` and switches off the
+   old `oidc` identity-provider app. See
+   [docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md).
 7. Installs the **Contacts** app.
-
-## Bootstrapping OIDC for other apps
-
-After the role finishes, log into Nextcloud as the admin and:
-
-1. **Settings → Administration → Security → OpenID Connect** (or
-   "OAuth 2.0" depending on the app version).
-2. Click **Add client**.
-3. Name: e.g. `Paperless`.
-4. Redirect URI: e.g. `https://paperless.<caddy_domain>/accounts/oidc/<provider_id>/login/callback/` —
-   verify the exact form against the consuming app's documentation.
-5. Save. Copy the generated **client ID** and **client secret**.
-6. Paste them into the consuming role's inventory vars (e.g.
-   `paperless_oidc_client_id` / `paperless_oidc_client_secret`).
-7. Re-deploy the consuming app.
 
 ## Restore
 
@@ -131,6 +118,5 @@ ansible-playbook playbooks/restore.yml --limit <host> --tags nextcloud
 Pairs with [caddy](../caddy/README.md) — the reverse proxy fronts the
 Nextcloud Apache container at `https://<sub>.<caddy_domain>`.
 
-Source of OIDC identity for any consuming role (today: paperless-ngx
-when `paperless_oidc_enabled: true`; future: jellyfin via plugin,
-vaultwarden, etc.).
+Signs in through [authelia](../../platform/authelia/README.md) when it is
+deployed.

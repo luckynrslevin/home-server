@@ -89,6 +89,16 @@ After deployment, open `http://<server-ip>:8000` and log in with the
 admin credentials from your host_vars. The admin account is only
 created on first startup — subsequent deploys don't overwrite it.
 
+## Single sign-on
+
+With `authelia` deployed, the login page sends you to Authelia. The accounts
+in `sso_users` get a Paperless account each, linked by login name; `admin`
+(group `admins`) is a Paperless administrator and is the same account as the
+local `admin`. The others join the group `users` (`paperless_sso_users_group`),
+which may work with documents but not manage users or settings. Nobody else
+can sign up. Local login: `/accounts/login/?process=login`. See
+[docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md).
+
 ## Document ingestion
 
 Drop files into the consume volume for automatic import:
