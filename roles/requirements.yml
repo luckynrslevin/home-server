@@ -2,4 +2,4 @@
 roles:
   - name: luckynrslevin.podman_quadlet
     src: https://github.com/luckynrslevin/ansible-role-podman-quadlet.git
-    version: fix/skip-initial-start-without-volume-files
+    version: v1.2.4
