@@ -1,0 +1,37 @@
+# Install spec of the role, see roles/META-SCHEMA.md.
+
+display_name: "Authelia"
+description: "Single sign-on for the web UIs"
+
+# sso_users is a list and handled by homeserver-config.sh itself.
+inventory_vars:
+  - name: authelia_session_secret
+    type: secret
+    generator: "openssl rand -hex 32"
+  - name: authelia_storage_encryption_key
+    # Encrypts the SQLite database: must stay the same, or a restored
+    # database cannot be read.
+    type: secret
+    generator: "openssl rand -hex 32"
+
+side_effects:
+  caddy_reverse_proxy_services:
+    - { subdomain: auth, port: 9091, label: "Sign-in portal" }
+  my_linux_users:
+    authelia:
+      uid: 1017
+      gid: 1017
+
+playbooks:
+  - playbooks/authelia.yml
+  - playbooks/caddy.yml
+  - playbooks/dashboard.yml
+
+on_remove:
+  inventory_vars_to_clear: []
+  inventory_vars_to_clear_on_purge:
+    - authelia_session_secret
+    - authelia_storage_encryption_key
+  volumes_to_preserve_unless_purge:
+    - authelia-data
+    - authelia-config

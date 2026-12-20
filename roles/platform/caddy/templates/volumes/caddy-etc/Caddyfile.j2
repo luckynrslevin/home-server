@@ -46,9 +46,21 @@
 	}
 }
 
+{% if caddy_sso_enabled | bool %}
+# Single sign-on: ask Authelia before passing a request on.
+(sso) {
+	forward_auth {{ caddy_sso_upstream }} {
+		uri /api/authz/forward-auth
+	}
+}
+
+{% endif %}
 # Apex — dashboard landing page.
 {{ caddy_domain }} {
 	import acme_tls
+{% if caddy_sso_enabled | bool and caddy_dashboard_sso | bool %}
+	import sso
+{% endif %}
 	root * /srv/dashboard
 	header Cache-Control "no-store, max-age=0"
 	file_server
@@ -58,6 +70,9 @@
 # {{ svc.subdomain }} → {{ svc.proto | default('http') }}://localhost:{{ svc.port }}
 {{ svc.subdomain }}.{{ caddy_domain }} {
 	import acme_tls
+{% if caddy_sso_enabled | bool and svc.sso | default(false) %}
+	import sso
+{% endif %}
 	reverse_proxy {{ svc.proto | default('http') }}://host.containers.internal:{{ svc.port }} {
 {% if (svc.proto | default('http')) == 'https' %}
 		transport http {

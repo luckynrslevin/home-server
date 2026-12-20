@@ -16,6 +16,7 @@
   vars:
     _manifest_roles:
       - caddy
+      - authelia
       - pihole
       - syncthing
       - paperless-ngx

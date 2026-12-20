@@ -1,0 +1,61 @@
+---
+# Give the web UI a login. Containers and local users reach port 8384
+# without passing Caddy, so the GUI must not be open, also behind single
+# sign-on. A login set in the UI is left alone.
+
+- name: Assert the GUI password is in the config file
+  ansible.builtin.assert:
+    that:
+      - syncthing_admin_password | default('') | length >= 12
+    fail_msg: >-
+      syncthing_admin_password is missing in the config file. Re-run
+      scripts/alma10-iso/homeserver-config.sh, which generates it.
+    quiet: true
+  no_log: true
+
+- name: Read the Syncthing configuration
+  become: true
+  ansible.builtin.command:
+    cmd: su - syncthg -c "podman exec syncthing cat /var/syncthing/config/config.xml"
+  register: _syncthing_config_xml
+  changed_when: false
+  retries: 30
+  delay: 5
+  until: "'<apikey>' in _syncthing_config_xml.stdout"
+  no_log: true
+
+- name: Remember the Syncthing API key
+  ansible.builtin.set_fact:
+    _syncthing_api:
+      X-API-Key: "{{ _syncthing_config_xml.stdout | regex_search('<apikey>([^<]+)</apikey>', '\\1') | first }}"
+  no_log: true
+
+- name: Read the Syncthing GUI settings
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ syncthing_gui_port }}/rest/config/gui"
+    headers: "{{ _syncthing_api }}"
+    validate_certs: false
+  register: _syncthing_gui
+  retries: 30
+  delay: 5
+  until: _syncthing_gui.status == 200
+  no_log: true
+
+# Syncthing stores only a bcrypt hash of the password.
+- name: Set the GUI login
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ syncthing_gui_port }}/rest/config/gui"
+    method: PATCH
+    headers: "{{ _syncthing_api }}"
+    body_format: json
+    body:
+      user: "{{ syncthing_gui_user }}"
+      password: "{{ syncthing_admin_password }}"
+      insecureAdminAccess: false
+    validate_certs: false
+  when: >-
+    not (_syncthing_gui.json.user | default(''))
+    or not (_syncthing_gui.json.password | default(''))
+    or (_syncthing_gui.json.insecureAdminAccess | default(false))
+  changed_when: true
+  no_log: true

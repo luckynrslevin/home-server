@@ -30,7 +30,7 @@ inventory_vars:
     type: config
     prompt: "LAN gateway"
     default: "host_detect:lan_gateway"  # ip route show default
-  - name: pihole_api_password
+  - name: pihole_admin_password
     type: secret
     generator: "openssl rand -base64 24"
     vault: true
@@ -40,7 +40,7 @@ inventory_vars:
 side_effects:
   caddy_reverse_proxy_services:
     # `path`/`label` are dashboard hints — caddy ignores them.
-    - { subdomain: pihole, port: 8443, proto: https, path: /admin, label: "Admin UI" }
+    - { subdomain: pihole, port: 8443, proto: https, path: /admin, label: "Admin UI", sso: true, admin_only: true }
   my_linux_users:
     pihole:
       uid: 1005
@@ -61,14 +61,14 @@ on_remove:
   # An operator removing pihole probably wants them remembered so
   # re-adding pihole later picks them up without re-prompting.
   #
-  # pihole_api_password is paired with systemd-pihole-etc (preserved
+  # pihole_admin_password is paired with systemd-pihole-etc (preserved
   # by default), which holds setupVars.conf with the WEBPASSWORD hash
   # baked in. Regenerating it without --purge produces a fresh hash
   # that doesn't match what pihole has on disk → operator locked out
   # of the admin UI on the next add. --purge nukes the volume, at
   # which point a fresh password is correct.
   inventory_vars_to_clear_on_purge:
-    - pihole_api_password
+    - pihole_admin_password
   volumes_to_preserve_unless_purge:
     - systemd-pihole-etc
     - systemd-pihole-dnsmasq

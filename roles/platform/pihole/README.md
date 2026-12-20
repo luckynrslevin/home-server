@@ -65,22 +65,13 @@ syntax used here is dnsmasq-native.
 
 ## Secrets
 
-| Variable              | Purpose                              |
-|-----------------------|--------------------------------------|
-| `pihole_api_password` | Admin / API password for the web UI. |
+| Variable                | Purpose                                         |
+|-------------------------|-------------------------------------------------|
+| `pihole_admin_password` | Password of the web UI and the API (one value). |
 
-Generate and vault:
-
-```bash
-openssl rand -base64 24 | ansible-vault encrypt_string \
-  --encrypt-vault-id default --stdin-name 'pihole_api_password'
-```
-
-Inspect a stored password:
-
-```bash
-ansible -i inventory/hosts.yml homeserver -m debug -a "var=pihole_api_password"
-```
+`scripts/alma10-iso/homeserver-config.sh` generates it into the config file.
+Config files that still use the old name `pihole_api_password` are carried over
+when the script runs again.
 
 ## Unbound architecture
 

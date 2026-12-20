@@ -142,3 +142,14 @@
       Either the deploy did not pick up pihole_enable_unbound=true,
       or pihole_dns_upstreams is overriding it.
   when: pihole_enable_unbound | bool
+
+# The admin UI keeps its own password, also behind single sign-on.
+- name: Verify the Pi-hole API refuses requests without a password
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ pihole_web_port_https }}/api/stats/summary"
+    validate_certs: false
+    status_code: 401
+  register: _pihole_verify_noauth
+  retries: 6
+  delay: 5
+  until: _pihole_verify_noauth.status == 401

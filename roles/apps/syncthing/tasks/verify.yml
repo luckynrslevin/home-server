@@ -54,3 +54,23 @@
     - "{{ syncthing_listen_port }}/tcp"
     - "{{ syncthing_listen_port }}/udp"
     - "{{ syncthing_discovery_port }}/udp"
+
+# Fetching the page first gives any client a CSRF token, so the check goes
+# through that step: it must still be refused without the login.
+- name: Verify the GUI refuses requests without a login
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      jar=$(mktemp)
+      trap 'rm -f "$jar"' EXIT
+      curl -ks -c "$jar" -o /dev/null https://127.0.0.1:{{ syncthing_gui_port }}/
+      token=$(awk '/CSRF-Token/ {print $6 ": " $7}' "$jar")
+      [ -n "$token" ] || { echo "no CSRF token"; exit 1; }
+      curl -ks -b "$jar" -H "X-$token" -o /dev/null -w '%{http_code}' \
+        https://127.0.0.1:{{ syncthing_gui_port }}/rest/config/gui
+    executable: /bin/bash
+  register: _syncthing_verify_noauth
+  changed_when: false
+  retries: 6
+  delay: 5
+  until: _syncthing_verify_noauth.stdout in ['401', '403']

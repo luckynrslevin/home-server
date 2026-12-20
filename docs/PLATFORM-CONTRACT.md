@@ -22,6 +22,11 @@ Caddy fronts every web UI on `https://<svc>.<caddy_domain>` with Let's Encrypt c
 
 Caddy is **mandatory** — `playbooks/site.yml` asserts it.
 
+A route may set `sso: true` to require a login when `authelia` is deployed (and
+`sso_bypass`, a list of path regexes left open). Browser-only UIs only.
+`admin_only: true` additionally limits the site to accounts in the group
+`admins`. An app keeps its own login behind single sign-on.
+
 ### 2. Pi-hole LAN DNS (`roles/platform/pihole`)
 
 `*.<caddy_domain>` resolves to the home-server's LAN IP. Apps assume this exists; no app reaches into pihole config.

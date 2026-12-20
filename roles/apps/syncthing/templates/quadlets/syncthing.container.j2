@@ -11,6 +11,8 @@ Image={{ syncthing_image }}
 AutoUpdate=registry
 
 Network=host
+# No browser inside the container.
+Environment=STNOBROWSER=1
 HostName={{ ansible_hostname }}
 
 Volume=syncthing-config.volume:/var/syncthing

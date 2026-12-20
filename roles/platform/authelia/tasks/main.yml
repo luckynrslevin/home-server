@@ -1,0 +1,158 @@
+---
+
+- name: Assert the login accounts are usable
+  ansible.builtin.assert:
+    that:
+      - sso_users | length > 0
+      - sso_users | selectattr('name', 'defined') | selectattr('password', 'defined') | list | length == sso_users | length
+      - sso_users | map(attribute='name') | unique | list | length == sso_users | length
+      - sso_users | selectattr('groups', 'defined') | selectattr('groups', 'contains', 'admins') | list | length > 0
+      - authelia_session_secret | default('') | length >= 32
+      - authelia_storage_encryption_key | default('') | length >= 32
+    fail_msg: >-
+      Authelia needs sso_users (a list with a unique name and a password each,
+      at least one of them with groups: [admins]),
+      authelia_session_secret and authelia_storage_encryption_key in the config
+      file. scripts/alma10-iso/homeserver-config.sh adds them.
+    quiet: true
+  no_log: true
+
+- name: Ensure rootless user group exists
+  ansible.builtin.group:
+    name: authelia
+    gid: "{{ my_linux_users.authelia.gid }}"
+    state: present
+
+- name: Ensure rootless user exists
+  ansible.builtin.user:
+    name: authelia
+    state: present
+    uid: "{{ my_linux_users.authelia.uid }}"
+    group: authelia
+    create_home: true
+
+- name: Enable linger for rootless user
+  become: true
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger authelia"
+  changed_when: false
+
+- name: Read existing Authelia secrets
+  become: true
+  become_user: authelia
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.authelia.uid }}"
+  ansible.builtin.command:
+    cmd: "podman secret inspect {{ item }}"
+  loop:
+    - authelia_session_secret
+    - authelia_storage_encryption_key
+    - authelia_users
+  register: _authelia_secret_inspect
+  changed_when: false
+  failed_when: false
+
+# A sha256 label of the source value tells whether a secret is current.
+- name: Compare Authelia secrets with the config file
+  ansible.builtin.set_fact:
+    _authelia_wanted:
+      authelia_session_secret: "{{ authelia_session_secret | hash('sha256') }}"
+      authelia_storage_encryption_key: "{{ authelia_storage_encryption_key | hash('sha256') }}"
+      authelia_users: "{{ sso_users | to_json(sort_keys=True) | hash('sha256') }}"
+    _authelia_current: >-
+      {{ dict(_authelia_secret_inspect.results | selectattr('rc', 'eq', 0) | map(attribute='item')
+              | zip(_authelia_secret_inspect.results | selectattr('rc', 'eq', 0) | map(attribute='stdout')
+                    | map('from_json') | map(attribute='0.Spec.Labels.sha256', default=''))) }}
+  no_log: true
+
+- name: Create or update the session and storage secrets
+  become: true
+  become_user: authelia
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.authelia.uid }}"
+  ansible.builtin.command:
+    cmd: "podman secret create --replace --label sha256={{ _authelia_wanted[item] }} {{ item }} -"
+    stdin: "{{ lookup('ansible.builtin.vars', item) }}"
+    stdin_add_newline: false
+  loop:
+    - authelia_session_secret
+    - authelia_storage_encryption_key
+  when: _authelia_current[item] | default('') != _authelia_wanted[item]
+  changed_when: true
+  no_log: true
+
+# Argon2 salts differ on every run, so hash only when sso_users changed.
+- name: Create or update the user database
+  when: _authelia_current.authelia_users | default('') != _authelia_wanted.authelia_users
+  no_log: true
+  become: true
+  become_user: authelia
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.authelia.uid }}"
+  block:
+    - name: Hash the passwords with Authelia's own CLI
+      ansible.builtin.command:
+        argv:
+          - podman
+          - run
+          - --rm
+          - -i
+          - --network=none
+          - --entrypoint=/bin/sh
+          - "{{ authelia_image }}"
+          - -c
+          - IFS= read -r p; authelia crypto hash generate argon2 --password "$p"
+        stdin: "{{ item.password }}"
+      loop: "{{ sso_users }}"
+      register: _authelia_hashes
+      changed_when: false
+
+    - name: Build the user database
+      ansible.builtin.set_fact:
+        _authelia_users: >-
+          {{ _authelia_users | default({}) | combine({item.item.name: {
+               'displayname': item.item.displayname | default(item.item.name, true),
+               'email': item.item.email | default(item.item.name ~ '@' ~ caddy_domain, true),
+               'groups': item.item.groups | default([]),
+               'password': item.stdout.split('Digest: ') | last | trim}}) }}
+      loop: "{{ _authelia_hashes.results }}"
+
+    - name: Store the user database as a Podman secret
+      ansible.builtin.command:
+        cmd: "podman secret create --replace --label sha256={{ _authelia_wanted.authelia_users }} authelia_users -"
+        stdin: "{{ {'users': _authelia_users} | to_nice_json }}"
+      changed_when: true
+
+- name: Save current role path
+  ansible.builtin.set_fact:
+    authelia_role_path: "{{ role_path }}"
+
+- name: Deploy Authelia using podman_quadlet
+  ansible.builtin.include_role:
+    name: luckynrslevin.podman_quadlet
+  vars:
+    podman_quadlet_app_name: authelia
+    podman_quadlet_rootless_user_name: authelia
+    podman_quadlet_files_templates_src_path: "{{ authelia_role_path }}"
+    podman_quadlet_file_names:
+      - authelia.container.j2
+      - authelia-config.volume
+      - authelia-data.volume
+    podman_quadlet_volumes_files_to_stage:
+      - name: authelia-config
+        files:
+          - src: configuration.yml.j2
+            mode: "0600"
+
+- name: Run post-install verification
+  ansible.builtin.import_tasks: verify.yml
+  when: authelia_run_verification | bool
+  tags:
+    - verify
+
+- name: Register backup manifest
+  ansible.builtin.set_fact:
+    _backup_manifests: >-
+      {{ _backup_manifests | default([]) +
+         [backup_manifest | combine({'_role_name': role_name})] }}
+  when: backup_manifest is defined

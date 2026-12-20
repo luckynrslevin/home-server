@@ -179,7 +179,8 @@ if re.fullmatch(r"v\d+(\.\d+)*", prev) and not has_installer(prev):
     del old["home_server_release"]
 ask("home_server_release", "Release tag or branch", default_release(), r"[A-Za-z0-9._/-]+")
 platform = ["caddy", "dashboard"]
-for svc, label in (("pihole", "Pi-hole DNS ad-blocker"), ("backup", "Nightly backup to a NAS")):
+for svc, label in (("pihole", "Pi-hole DNS ad-blocker"), ("backup", "Nightly backup to a NAS"),
+                   ("authelia", "Single sign-on for the web UIs")):
     prev = old.get("platform_services")
     if yes(f"Deploy {svc}? ({label})", (svc in prev) if prev is not None else svc == "pihole"):
         platform.append(svc)
@@ -234,6 +235,48 @@ ask_secret("smtp_password", "SMTP password / app password")
 ask("smtp_encryption", "Encryption (starttls / ssl)", "starttls", r"starttls|ssl")
 ask("smtp_from", "From address", smtp_user, r".+@.+")
 
+def ask_account_password(name, current):
+    """Typed password, or on Enter the existing one / a generated one."""
+    while True:
+        v = getpass.getpass(f"Password for '{name}' [Enter = {'keep existing' if current else 'generate'}]: ")
+        if not v:
+            if current:
+                return str(current)
+            print(f"  password generated; it is in the file under sso_users")
+            return generate("openssl rand -base64 18")
+        if len(v) < 8:
+            print("  at least 8 characters — try again"); continue
+        if getpass.getpass("  repeat: ") != v:
+            print("  values differ — try again"); continue
+        return v
+
+if "authelia" in platform:
+    section("Single sign-on accounts")
+    print("  'admin' manages the server, 'user' is for everyday use.")
+    others = {u.get("name"): u for u in old.get("sso_users") or []}
+    accounts = []
+    for name, group in (("admin", "admins"), ("user", "users")):
+        account = dict(others.pop(name, {}))
+        while True:
+            email = ask(f"sso_{name}_email", f"E-mail of '{name}'",
+                        account.get("email") or f"{name}@{new['caddy_domain']}", r".+@.+", store=False)
+            if email.lower() not in [a["email"].lower() for a in accounts]:
+                break
+            print("  each account needs its own address — apps match accounts by it")
+        groups = list(account.get("groups") or [])
+        account.update(name=name, email=email,
+                       password=ask_account_password(name, account.get("password")),
+                       groups=groups if group in groups else groups + [group])
+        accounts.append(account)
+    new["sso_users"] = accounts + list(others.values())
+
+# ------------------------------------------------------------------ renamed keys
+# Older files use the previous names; carry the values over.
+for old_key, new_key in (("pihole_api_password", "pihole_admin_password"),):
+    if old_key in old and new_key not in old:
+        old[new_key] = old.pop(old_key)
+        print(f"  {old_key} is now called {new_key}")
+
 # ------------------------------------------------------------------ per-service vars from meta
 selected = [s for s in platform + apps if s in meta]
 gen = [(s, v) for s in selected for v in (meta[s].get("inventory_vars") or []) if v.get("type") == "secret"]
@@ -274,6 +317,7 @@ extra = {k: v for k, v in old.items() if k not in new}
 groups = [
     ("Host and OS installation (used by build-iso.sh / kickstart)", lambda k: k.startswith("install_")),
     ("Release and services", lambda k: k in ("home_server_release", "platform_services", "apps")),
+    ("Platform: single sign-on accounts", lambda k: k == "sso_users"),
     ("Caddy / DNS-01", lambda k: k.startswith("caddy_")),
     ("LAN, timezone, SMTP", lambda k: k.startswith(("pihole_local_", "smtp_", "paperless_time_zone"))),
 ]
