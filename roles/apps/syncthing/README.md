@@ -10,7 +10,7 @@ between your devices. Web UI on port 8384.
 ## Login
 
 The web UI has its own login, user `admin` (`syncthing_gui_user`) with the
-password `syncthing_gui_password` from the config file. It is set only while the
+password `syncthing_admin_password` from the config file. It is set only while the
 GUI has no password, so a password changed in the UI is kept. With Authelia the
 site is also limited to the group `admins`, so you sign in twice.
 

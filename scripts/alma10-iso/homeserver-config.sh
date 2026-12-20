@@ -270,6 +270,13 @@ if "authelia" in platform:
         accounts.append(account)
     new["sso_users"] = accounts + list(others.values())
 
+# ------------------------------------------------------------------ renamed keys
+# Older files use the previous names; carry the values over.
+for old_key, new_key in (("pihole_api_password", "pihole_admin_password"),):
+    if old_key in old and new_key not in old:
+        old[new_key] = old.pop(old_key)
+        print(f"  {old_key} is now called {new_key}")
+
 # ------------------------------------------------------------------ per-service vars from meta
 selected = [s for s in platform + apps if s in meta]
 gen = [(s, v) for s in selected for v in (meta[s].get("inventory_vars") or []) if v.get("type") == "secret"]

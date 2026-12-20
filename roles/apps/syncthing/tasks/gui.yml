@@ -6,9 +6,9 @@
 - name: Assert the GUI password is in the config file
   ansible.builtin.assert:
     that:
-      - syncthing_gui_password | default('') | length >= 12
+      - syncthing_admin_password | default('') | length >= 12
     fail_msg: >-
-      syncthing_gui_password is missing in the config file. Re-run
+      syncthing_admin_password is missing in the config file. Re-run
       scripts/alma10-iso/homeserver-config.sh, which generates it.
     quiet: true
   no_log: true
@@ -50,7 +50,7 @@
     body_format: json
     body:
       user: "{{ syncthing_gui_user }}"
-      password: "{{ syncthing_gui_password }}"
+      password: "{{ syncthing_admin_password }}"
       insecureAdminAccess: false
     validate_certs: false
   when: >-

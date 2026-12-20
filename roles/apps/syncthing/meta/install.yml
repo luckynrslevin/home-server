@@ -5,7 +5,7 @@ description: "Encrypted device-to-device file sync (no cloud)"
 
 # Per-device identity is managed inside the web UI after first boot.
 inventory_vars:
-  - name: syncthing_gui_password
+  - name: syncthing_admin_password
     type: secret
     generator: "openssl rand -base64 18"
     # Set once, when the GUI has no password yet. After that the operator
@@ -36,7 +36,7 @@ on_remove:
   inventory_vars_to_clear: []
   # Paired with systemd-syncthing-config, which holds the password hash.
   inventory_vars_to_clear_on_purge:
-    - syncthing_gui_password
+    - syncthing_admin_password
   volumes_to_preserve_unless_purge:
     - systemd-syncthing-config
     - systemd-syncthing-data
