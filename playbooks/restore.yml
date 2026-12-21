@@ -53,6 +53,7 @@
       - syncthing
       - paperless-ngx
       - jellyfin
+      - music-assistant
       - nextcloud
       - immich
     _restorable_services: >-
@@ -88,6 +89,56 @@
         regexp: '\s{{ nas_host }}$'
         line: "{{ backup_nas_ip }} {{ nas_host }}"
         state: present
+      tags: [always]
+
+    # Restoring a volume deletes the live one first. So check that every
+    # backup is there before the first service is touched.
+    - name: Mount the host's NAS share
+      ansible.posix.mount:
+        path: "{{ restore_root }}"
+        src: "{{ nas_host }}:{{ nas_volume }}/backup-{{ inventory_hostname }}"
+        fstype: nfs
+        opts: "{{ nfs_opts }}"
+        state: ephemeral
+      tags: [always]
+
+    - name: Look for the backups of the selected services
+      vars:
+        _selected: >-
+          {{ (_restorable_services if 'all' in ansible_run_tags
+              else _restorable_services | intersect(ansible_run_tags))
+             | difference(ansible_skip_tags) }}
+        _wanted: >-
+          {%- set out = [] -%}
+          {%- for svc in _restore_manifests if svc._role_name in _selected -%}
+          {%- for vol in svc.volumes if not vol.restore_opt_in | default(false) -%}
+          {%- set _ = out.append(svc._role_name ~ '/' ~ vol.name ~ ('/*.tar.gz' if vol.method == 'tar' else '')) -%}
+          {%- endfor -%}
+          {%- for db in svc.databases | default([]) -%}
+          {%- set _ = out.append(svc._role_name ~ '/' ~ db.container ~ '/*.sql.gz') -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {{ out }}
+      ansible.builtin.shell:
+        cmd: |
+          cd {{ restore_root | quote }}
+          while read -r pattern; do
+            compgen -G "$pattern" >/dev/null || echo "$pattern"
+          done
+        stdin: "{{ _wanted | join('\n') }}"
+        executable: /bin/bash
+      register: _missing_backups
+      changed_when: false
+      tags: [always]
+
+    - name: Stop if a backup is missing
+      ansible.builtin.assert:
+        that: _missing_backups.stdout_lines | length == 0
+        fail_msg: >-
+          Nothing was changed. The backup share has no
+          {{ _missing_backups.stdout_lines | join(', ') }}.
+          To restore everything else, run
+          `ansible-playbook playbooks/restore.yml --skip-tags <service>`.
       tags: [always]
 
   tasks:
@@ -156,6 +207,16 @@
         svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'jellyfin') | first }}"
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'jellyfin') | list | length > 0
       tags: [jellyfin]
+
+    - name: Restore music-assistant
+      ansible.builtin.include_tasks:
+        file: tasks/restore_generic.yml
+        apply:
+          tags: [music-assistant]
+      vars:
+        svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'music-assistant') | first }}"
+      when: _restore_manifests | selectattr('_role_name', 'equalto', 'music-assistant') | list | length > 0
+      tags: [music-assistant]
 
     - name: Restore nextcloud
       ansible.builtin.include_tasks:

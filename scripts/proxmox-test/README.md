@@ -93,3 +93,14 @@ key from above as `install_ssh_pubkey`, a domain of its own and the staging CA.
 Point DNS records for that domain and its subdomains to the test VM's address.
 The router must allow private addresses for this domain (DNS-rebind
 protection).
+
+## Backup and restore
+
+`restore-test.sh` runs on the VM that `run.sh` installed. It adds data to the
+apps, backs up to a local NFS share, **deletes all app data**, deploys again,
+restores and checks the data (about 12 minutes). It refuses to run without the
+staging CA in the host config.
+
+```bash
+scripts/proxmox-test/restore-test.sh --wipe-all-app-data
+```

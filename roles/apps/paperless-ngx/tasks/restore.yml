@@ -44,9 +44,13 @@
 - name: "PAPERLESS-NGX: restore pg_dump"
   ansible.builtin.shell: |
     cd /tmp
+    set -o pipefail
     gunzip -c "{{ _pgdump_latest.results[0].stdout }}" | \
         sudo -u paperless podman exec -i paperless-db \
-        psql -U paperless -d paperless
+        psql -q -v ON_ERROR_STOP=1 -U paperless -d paperless
+  args:
+    executable: /bin/bash
+  changed_when: true
 
 - name: "PAPERLESS-NGX: start app container"
   ansible.builtin.command:

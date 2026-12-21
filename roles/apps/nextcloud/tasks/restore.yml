@@ -1,25 +1,120 @@
 ---
-# Nextcloud post-restore hook.
-# After re-importing nextcloud-data + nextcloud-config + the Postgres dump,
-# the file index in the DB needs to re-validate against the on-disk files
-# (mtimes / sizes / checksums). occ maintenance:repair --include-expensive
-# does this.
+# Nextcloud post-restore hook: load the Postgres dump and re-validate files.
+#
+# The generic flow has restored nextcloud-config and nextcloud-data and
+# started the pod. Nextcloud's installer creates a database role of its own
+# (oc_<admin>) with a random password that is only in config.php. On a
+# rebuilt host that role is missing or has another password, so it is set
+# from the restored config.php before the dump, whose tables belong to it.
 
-- name: Wait for Nextcloud to come back up
+- name: "NEXTCLOUD: wait for postgres to be ready"
+  ansible.builtin.command:
+    cmd: >-
+      sudo -u nextcloud podman exec nextcloud-postgres
+      pg_isready -U {{ nextcloud_db_user }} -d postgres
+    chdir: /tmp
+  register: _nc_pg_ready
+  until: _nc_pg_ready.rc == 0
+  retries: 30
+  delay: 2
+  changed_when: false
+
+- name: "NEXTCLOUD: read the database login from the restored config.php"
+  ansible.builtin.command:
+    argv:
+      - sudo
+      - -u
+      - nextcloud
+      - podman
+      - exec
+      - -u
+      - www-data
+      - nextcloud-server
+      - php
+      - -r
+      - include "/var/www/html/config/config.php"; echo json_encode(["user" => $CONFIG["dbuser"], "password" => $CONFIG["dbpassword"]]);
+    chdir: /tmp
+  register: _nc_db_login
+  until: _nc_db_login.rc == 0 and _nc_db_login.stdout is search('"user"')
+  retries: 30
+  delay: 2
+  changed_when: false
+  no_log: true
+
+- name: "NEXTCLOUD: stop nextcloud-server (holds DB connections)"
+  ansible.builtin.command:
+    cmd: >
+      sudo -u nextcloud
+      XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.nextcloud.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.nextcloud.uid }}/bus
+      systemctl --user stop nextcloud-server
+  changed_when: false
+
+- name: "NEXTCLOUD: set the database login and recreate the database"
+  vars:
+    _login: "{{ _nc_db_login.stdout | from_json }}"
+    _role: "{{ _login.user | replace('\"', '\"\"') }}"
+  ansible.builtin.command:
+    cmd: >-
+      sudo -u nextcloud podman exec -i nextcloud-postgres
+      psql -q -v ON_ERROR_STOP=1 -U {{ nextcloud_db_user }} -d postgres
+    chdir: /tmp
+    stdin: |
+      SELECT 'CREATE ROLE "{{ _role }}" LOGIN CREATEDB'
+        WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ _login.user | replace("'", "''") }}') \gexec
+      ALTER ROLE "{{ _role }}" PASSWORD '{{ _login.password | replace("'", "''") }}';
+      DROP DATABASE IF EXISTS "{{ nextcloud_db_name }}" WITH (FORCE);
+      CREATE DATABASE "{{ nextcloud_db_name }}" OWNER "{{ _role }}";
+  changed_when: true
+  no_log: true
+
+- name: "NEXTCLOUD: restore pg_dump"
+  ansible.builtin.shell: |
+    set -o pipefail
+    cd /tmp
+    gunzip -c "{{ _pgdump_latest.results[0].stdout }}" \
+      | sudo -u nextcloud podman exec -i nextcloud-postgres \
+          psql -q -v ON_ERROR_STOP=1 -U {{ nextcloud_db_user }} -d {{ nextcloud_db_name }}
+  args:
+    executable: /bin/bash
+  changed_when: true
+
+# The cache still describes the database from before.
+- name: "NEXTCLOUD: clear the redis cache"
+  ansible.builtin.command:
+    cmd: sudo -u nextcloud podman exec nextcloud-redis redis-cli FLUSHALL
+    chdir: /tmp
+  changed_when: true
+
+- name: "NEXTCLOUD: start nextcloud-server"
+  ansible.builtin.command:
+    cmd: >
+      sudo -u nextcloud
+      XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.nextcloud.uid }}
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.nextcloud.uid }}/bus
+      systemctl --user start nextcloud-server
+  changed_when: false
+
+- name: "NEXTCLOUD: wait for it to come back up"
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ nextcloud_listen_port }}/status.php"
     status_code: 200
+    return_content: true
   register: _nc_post_restore_status
-  retries: 30
+  retries: 60
   delay: 5
-  until: _nc_post_restore_status.status == 200
+  until: _nc_post_restore_status.status == 200 and _nc_post_restore_status.json.installed | default(false)
 
-- name: Run maintenance:repair (expensive, scans files) # noqa: no-changed-when
-  become: true
+# data-fingerprint tells the sync clients that the server went back in time,
+# so they ask instead of deleting newer files.
+- name: "NEXTCLOUD: tell sync clients about the restore and repair"
   ansible.builtin.command:
     cmd: >
       sudo -u nextcloud XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.nextcloud.uid }}
       podman exec -u www-data nextcloud-server
-      php occ maintenance:repair --include-expensive
+      php occ {{ item }}
     chdir: /tmp
-  changed_when: false
+  loop:
+    - maintenance:data-fingerprint
+    - maintenance:repair --include-expensive
+  changed_when: true
