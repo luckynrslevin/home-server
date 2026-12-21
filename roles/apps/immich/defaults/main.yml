@@ -42,6 +42,10 @@ immich_admin_name: "Admin"
 # Set immich_admin_password from a vault-encrypted secret in host_vars.
 immich_admin_password: ""
 
+# With authelia deployed, the login page goes straight to the portal. The
+# local login stays at /auth/login?autoLaunch=0 for the fallback admin.
+immich_sso_redirect_login: true
+
 # Postgres. Immich only supports [A-Za-z0-9] in the DB password —
 # generate with `openssl rand -hex 24`.
 immich_db_user: "immich"
@@ -93,7 +97,19 @@ immich_config_base:
     library:
       concurrency: 2
 
-# Deep-merged on top of immich_config_base.
+# Sign-in through Authelia, merged on top when it is deployed. Only the
+# accounts tasks/sso.yml creates get in (autoRegister off). The booleans
+# are set in tasks/main.yml.
+immich_config_sso:
+  oauth:
+    issuerUrl: "{{ sso_issuer }}"
+    clientId: "immich"
+    clientSecret: "{{ immich_oidc_client_secret | default('') }}"
+    tokenEndpointAuthMethod: "client_secret_post"
+    scope: "openid email profile"
+    buttonText: "Sign in with Authelia"
+
+# Deep-merged on top of immich_config_base (and immich_config_sso).
 immich_config_overrides: {}
 
 # Run tasks/verify.yml at the end of deploy: containers running,

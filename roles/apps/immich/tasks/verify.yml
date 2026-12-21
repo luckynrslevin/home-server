@@ -99,3 +99,42 @@
       (machineLearning.enabled={{ _immich_verify_config.json.machineLearning.enabled }},
       externalDomain={{ _immich_verify_config.json.server.externalDomain }}).
       Check IMMICH_CONFIG_FILE / the bind mount in immich-server.container.
+
+# Sign in through Authelia as every account, the way a browser does, and
+# check that Immich puts it into the right account with the right role.
+- name: Verify single sign-on for every account
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      jar=$(mktemp); trap 'rm -f "$jar"' EXIT
+      app={{ immich_subdomain }}.{{ caddy_domain }}
+      c=(curl -sS --fail --max-time 30 -b "$jar" -c "$jar"
+         --resolve "$app:443:127.0.0.1" --resolve "auth.{{ caddy_domain }}:443:127.0.0.1"
+         {{ '--insecure' if (caddy_acme_ca | default('') | length > 0) else '' }})
+      json=(-H 'Content-Type: application/json')
+      "${c[@]}" -o /dev/null "${json[@]}" -d @- https://auth.{{ caddy_domain }}/api/firstfactor
+      portal=$("${c[@]}" "${json[@]}" -d "{\"redirectUri\": \"https://$app/auth/login\"}" "https://$app/api/oauth/authorize" \
+        | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])')
+      # Authelia answers with a redirect back to Immich that carries the code.
+      back=$("${c[@]}" -o /dev/null -w '%{redirect_url}' "$portal")
+      case "$back" in "https://$app/auth/login?"*code=*) ;; *) echo "no code from Authelia" >&2; exit 1 ;; esac
+      "${c[@]}" -o /dev/null "${json[@]}" -d "{\"url\": \"$back\"}" "https://$app/api/oauth/callback"
+      "${c[@]}" "https://$app/api/users/me"
+    executable: /bin/bash
+    stdin: "{{ {'username': item.name, 'password': item.password} | to_json }}"
+  loop: "{{ sso_users if sso_enabled | default(false) | bool else [] }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _immich_verify_sso
+  changed_when: false
+  retries: 5
+  delay: 10
+  until: _immich_verify_sso.rc == 0
+  failed_when: >-
+    _immich_verify_sso.rc != 0
+    or (_immich_verify_sso.stdout | from_json).email | lower
+       != item.email | default(item.name ~ '@' ~ caddy_domain, true) | lower
+    or (_immich_verify_sso.stdout | from_json).isAdmin
+       != ('admins' in item.groups | default([]) or
+           item.email | default(item.name ~ '@' ~ caddy_domain, true) | lower == immich_admin_email | lower)
+  no_log: true

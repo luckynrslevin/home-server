@@ -15,6 +15,13 @@ PublishPort={{ immich_listen_port }}:2283/tcp
 # database 128 MB of /dev/shm (podman's default is 64 MB), which vector
 # index builds need.
 PodmanArgs=--shm-size=128m
+{% if sso_enabled | default(false) | bool %}
+
+# Inside the pod the host's LAN address is the pod itself, so the sign-in
+# portal is reached through the host gateway. Quadlet's [Pod] section has
+# no AddHost key.
+PodmanArgs=--add-host=auth.{{ caddy_domain }}:host-gateway
+{% endif %}
 
 [Install]
 WantedBy=default.target

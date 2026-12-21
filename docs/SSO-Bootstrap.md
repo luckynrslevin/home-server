@@ -25,12 +25,23 @@ Passwords are changed in the config file only; apply it again.
 | Paperless | OIDC through Authelia | administrator | normal account |
 | Nextcloud | OIDC through Authelia | administrator (group `admin`) | normal account |
 | Music Assistant | Authelia gate, then its own login | yes | yes |
-| Jellyfin, Immich | own login (part 3 of #325) | | |
+| Immich | OIDC through Authelia, web and mobile app | administrator | normal account |
+| Jellyfin | own login, same name and password | administrator | normal account |
 
-Paperless and Nextcloud create the accounts of `sso_users` on every deploy
-and link them to the Authelia login of the same name. An existing account
-with that name, such as Paperless's `admin`, is linked rather than
-duplicated. Nobody else can create an account through the sign-in.
+Paperless, Nextcloud and Immich create the accounts of `sso_users` on every
+deploy and link them to the Authelia login: Paperless and Nextcloud by name,
+Immich by e-mail address. An existing account that matches, such as
+Paperless's `admin`, is linked rather than duplicated. Nobody else can create
+an account through the sign-in.
+
+Jellyfin's TV and mobile apps cannot sign in through Authelia. The deploy
+creates the accounts inside Jellyfin instead and sets their passwords to those
+in the config file, so a password changed in Jellyfin is reset by the next
+apply.
+
+Removing an account from `sso_users` ends its sign-in through Authelia, but the
+accounts inside the apps stay. Delete them there, Jellyfin's in particular: it
+still accepts the old password.
 
 ## When Authelia is down
 
@@ -40,6 +51,8 @@ Each app keeps a local admin login, with its password in the config file:
 |---|---|---|
 | Paperless | `https://paperless.<domain>/accounts/login/?process=login`, user `admin` | `paperless_admin_password` |
 | Nextcloud | `https://cloud.<domain>/login?direct=1`, user `ncadmin` | `nextcloud_admin_password` |
+| Immich | `https://photos.<domain>/auth/login?autoLaunch=0`, `admin@<domain>` | `immich_admin_password` |
+| Jellyfin | always its own login, user `jellyfinadmin` | `jellyfin_admin_password` |
 
 ## How apps join
 
@@ -55,6 +68,9 @@ side_effects:
       token_endpoint_auth_method: client_secret_basic
       secret_var: paperless_oidc_client_secret
 ```
+
+`redirect_paths` are paths on the app's own site. Full addresses, such as the
+custom scheme of a mobile app, go into the optional `redirect_uris`.
 
 `secret_var` names a generated secret of the app (`inventory_vars`). Authelia
 registers the client with a hash of that secret; the app gets the secret

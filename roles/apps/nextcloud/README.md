@@ -1,8 +1,7 @@
 # nextcloud
 
-[Nextcloud](https://nextcloud.com/) — files, contacts, and (via the
-built-in OpenID Connect Identity Provider app) household-wide SSO for
-other services in this stack. Deployed as a rootless Podman pod with
+[Nextcloud](https://nextcloud.com/) — files, contacts and
+calendar. Deployed as a rootless Podman pod with
 Apache+PHP, Postgres, and Redis.
 
 ## Container images

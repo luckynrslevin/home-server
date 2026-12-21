@@ -63,7 +63,7 @@ When this is done, the overlay repo and the vault are no longer needed.
 
 1. Owner reviews and merges the package 5 PR. Last end-to-end run (2026-12-18, this branch): apply and verify finished with `failed=0`; the saved logs do not show the result of the external HTTPS check (step 6).
 2. Tick package 5 in #319.
-3. #325 (Authelia), in three PRs: (a) role, `auth.<domain>` vhost and Caddy `sso: true`, (b) `oidc_clients` with Paperless and Nextcloud, (c) Immich OIDC and docs. Its secrets go into the config file like all others; `sso_users` get a plain initial password there, hashed at deploy.
+3. #325 (Authelia): parts 1 (#327) and 2 (#329) are merged. Part 3 (Immich OIDC, Jellyfin accounts, docs) is on `feature/325-oidc-immich-jellyfin`. Existing config files need one run of the setup script for the new `*_oidc_*` secrets.
 4. Package 6 (docs) is still open. Fix #323 before (b).
 5. Later: move the production host by hand, after the next major release.
 

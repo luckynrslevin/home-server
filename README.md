@@ -79,7 +79,7 @@ manual / requires extra setup · **−** absent or actively contrary
 |---|:---:|:---:|:---:|:---:|:---:|
 | Polished web UI for daily ops | o | + | + | + | + |
 | Curated application catalog (one-click install) | o | + | + | + | + |
-| Built-in SSO / LDAP across all installed apps | o <br>*(Nextcloud as OIDC provider for apps that support it)* | − | − | − | + |
+| Built-in SSO / LDAP across all installed apps | o <br>*(optional Authelia: OIDC or login gate; Jellyfin keeps its own login)* | − | − | − | + |
 | Ready-made VPS image at common hosters | − | + | o | o | o |
 | One-command install of the *whole* stack | + | o | + | + | + |
 | Mandatory HTTPS for every service via real Let's Encrypt certs | + | o | o | − | + |
@@ -253,6 +253,7 @@ application roles below can run.
 |---|---|---|---|
 | **Dashboard** | Generated status page showing every deployed service, its container, related volumes and last backup time. | — (static HTML rendered on host) | — |
 | **Caddy** | Mandatory front-door reverse proxy. Issues real Let's Encrypt certs for every web UI via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun bundled). | `ghcr.io/luckynrslevin/caddy-acme:latest` (custom build with bundled DNS-01 plugins) | <ul><li>`caddy-data` — LE certs (auto-renewed, not backed up)</li><li>`caddy-config` — not backed up</li><li>`caddy-etc` — not backed up</li></ul> |
+| **Authelia** | Optional single sign-on for the web UIs, with an `admin` and a `user` account ([docs](docs/SSO-Bootstrap.md)). | `ghcr.io/authelia/authelia` | <ul><li>`authelia-data` — tar</li></ul> |
 | **Pi-hole + Unbound** | Network-wide DNS ad/tracker blocking with a local recursive resolver (no upstream DNS leakage). Admin UI at `https://pihole.<caddy_domain>`. | <ul><li>`ghcr.io/pi-hole/pihole:latest`</li><li>`docker.io/klutchell/unbound:latest`</li></ul> | <ul><li>`pihole-etc` — tar</li><li>`pihole-dnsmasq` — tar</li></ul> |
 | **Shairport-sync** | AirPlay audio receiver for iOS/macOS devices. | `docker.io/mikebrady/shairport-sync` | — (stateless) |
 | **Syncthing** | Peer-to-peer file synchronization between household devices. | `ghcr.io/syncthing/syncthing:2` | <ul><li>`syncthing-config` — tar</li><li>`syncthing-data` — rsync</li></ul> |
@@ -260,7 +261,7 @@ application roles below can run.
 | **Immich** | Photo & video backup with iOS/Android auto-upload, timeline, albums and sharing at `https://photos.<caddy_domain>`. Machine learning (smart search, faces) is off by default (`immich_ml_enabled`). Versions are pinned, upgrades are deliberate. | <ul><li>`ghcr.io/immich-app/immich-server:v3.4.1`</li><li>`ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0`</li><li>`docker.io/valkey/valkey:9`</li><li>`ghcr.io/immich-app/immich-machine-learning:v3.4.1` (optional)</li></ul> | <ul><li>`immich-data` — rsync (originals)</li><li>`immich` (Postgres) — pgdump</li><li>`immich-thumbs`, `immich-encoded-video`, `immich-ml-cache` — regenerable, not backed up</li></ul> |
 | **Paperless-NGX** | Document management with OCR + full-text search. Optional SFTP sidecar for scanner auto-ingest (`paperless_sftp_ingest_enabled`). | <ul><li>`ghcr.io/paperless-ngx/paperless-ngx:latest`</li><li>`public.ecr.aws/docker/library/postgres:16`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li><li>`docker.io/gotenberg/gotenberg:8`</li><li>`docker.io/atmoz/sftp:latest`</li></ul> | <ul><li>`paperless-data` — tar</li><li>`paperless-export` — tar</li><li>`paperless-redis-data` — tar</li><li>`paperless-media` — rsync</li><li>`paperless` (Postgres) — pgdump</li><li>`paperless-consume`, `paperless-sftp-*` — runtime, not backed up</li></ul> |
 | **Jellyfin** | Media server for movies, TV and music with native iOS/tvOS clients. NAS-backed video library mounted read-only via NFS. | `ghcr.io/jellyfin/jellyfin:latest` | <ul><li>`jellyfin-config` — tar</li><li>`jellyfin-media` — rsync (opt-in restore)</li></ul> |
-| **Nextcloud** | File storage, sharing, contacts, calendar. Also acts as an OIDC identity provider so other apps (where supported) can authenticate against the same Nextcloud user. | <ul><li>`docker.io/library/nextcloud:apache`</li><li>`public.ecr.aws/docker/library/postgres:16`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li></ul> | <ul><li>`nextcloud-config` — tar</li><li>`nextcloud-data` — rsync</li><li>`nextcloud` (Postgres) — pgdump</li></ul> |
+| **Nextcloud** | File storage, sharing, contacts, calendar. | <ul><li>`docker.io/library/nextcloud:apache`</li><li>`public.ecr.aws/docker/library/postgres:16`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li></ul> | <ul><li>`nextcloud-config` — tar</li><li>`nextcloud-data` — rsync</li><li>`nextcloud` (Postgres) — pgdump</li></ul> |
 | **Backup** | Host-side service. Snapshots each role's declared volumes to the NAS on a schedule (default 21:00) using the per-role `backup_manifest`. | — (no container — runs as a systemd timer) | — |
 
 The dashboard, generated on the host and served by Caddy, gives you a

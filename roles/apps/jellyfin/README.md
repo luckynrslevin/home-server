@@ -18,7 +18,7 @@ single rootless container with host networking (for DLNA discovery).
 |-----------------------------------|-----------------------------|---------|
 | `jellyfin_enable_hw_transcoding`  | `false`                     | Enable VAAPI hardware transcoding via `/dev/dri`. |
 | `jellyfin_time_zone`              | `Europe/Berlin`             | Timezone for metadata and scheduled tasks. |
-| `jellyfin_admin_user`             | `jellyadmin`                | Admin username created during first-run automation. |
+| `jellyfin_admin_user`             | `jellyfinadmin`             | Admin username created during first-run automation. |
 | `jellyfin_admin_password`         | `""` *(vaulted)*            | Admin password. Empty disables postinstall (manual wizard). |
 | `jellyfin_metadata_language`      | `en`                        | Default metadata language for new libraries. |
 | `jellyfin_metadata_country`       | `US`                        | Default metadata country code. |
@@ -55,6 +55,14 @@ walks Jellyfin's REST API after the container is healthy:
 Idempotent: subsequent runs detect the wizard-complete state via a
 403 from `/Startup/User` and skip; libraries already present are
 left untouched.
+
+## Accounts
+
+With `authelia` deployed, `tasks/accounts.yml` creates the accounts of
+`sso_users` inside Jellyfin, with the same passwords (group `admins` as
+administrator). Jellyfin itself does not use the portal, because its TV and
+mobile apps cannot. The config file is the source: password and admin rights
+are set back on every deploy. The local `jellyfin_admin_user` is left alone.
 
 ## Secrets
 
