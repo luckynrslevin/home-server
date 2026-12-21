@@ -1,6 +1,6 @@
 # Handover: one config file per host (issue #319)
 
-State: 2026-12-18 (package 5 committed, end-to-end test pending). Written so that someone (or a new session) can continue without the earlier conversation.
+State: 2026-12-21 (all packages done with the documentation PR). Written so that someone (or a new session) can continue without the earlier conversation.
 No real host names, addresses or secrets belong in this file.
 
 ## Goal
@@ -29,8 +29,8 @@ When this is done, the overlay repo and the vault are no longer needed.
 | 2 | Inventory script, `apply`, unattended install on it | merged (#321) |
 | 3 | `upgrade`, `remove`, `restore`, certificate restore on config hosts | merged (#322) |
 | 4 | Converter | dropped, values are moved by hand |
-| 5 | Remove overlay and vault code | **committed** on `feature/319-remove-overlay`; PR open, waiting for the owner to merge |
-| 6 | Documentation and a complete example config | open |
+| 5 | Remove overlay and vault code | merged (#326) |
+| 6 | Documentation and a complete example config (`docs/config.example.yml`) | in the documentation PR |
 
 ### Package 5: what was done
 
@@ -40,18 +40,12 @@ When this is done, the overlay repo and the vault are no longer needed.
 - `caddy restore-certs` defaults to the `homeservers` group instead of the host name `homeserver`.
 - `clean-host.sh` keeps `~/.config/homeserver/config.yml` and says so.
 - `CLAUDE.md` describes the config file instead of the overlay. Code comments and the restore warning no longer name removed verbs.
-- Left for package 6: the `playbooks:` and `vault:` keys in `meta/install.yml` are no longer read by anything (only `add` used them); `roles/META-SCHEMA.md` and the prose docs still describe the old flow.
+- The `playbooks:` and `vault:` keys in `meta/install.yml` are no longer read by anything.
 
 ## Open points
 
-- **Package 6 (docs):** README, Setup-Guide, Quickstart, `CLAUDE.md`, diagrams, a complete example config file. Include the hints for moving the production host by hand:
-  - old UIDs differ from the role defaults (e.g. the proxy user), so carry them over with `my_linux_users_override` / `caddy_reverse_proxy_services_override`;
-  - `install_hostname` is the old `os_base_hostname`;
-  - drop Ente keys, `backup_nas_snapshot_*`, `backup_verify_snapshot_*`, `ansible_*`, `deploy_services`;
-  - write out templated values such as `paperless_url`;
-  - `home_server_release` must be a release that contains `inventory/config.py`;
-  - a `dashboard-config.yaml` in the old `host_vars` directory is also loaded by Ansible.
-- **#323:** full `homeserver.sh restore` stops at the Nextcloud post-restore hook (`nextcloud_listen_port` is only in the role defaults). Exists on `main`, not caused by #319.
+- **Moving the production host by hand:** steps in `scripts/alma10-iso/README.md` ("Moving a host from the old overlay setup").
+- **#323 (restore):** fix in #331, tested with `scripts/proxmox-test/restore-test.sh`.
 - **#315:** Syncthing web UI has no password on a fresh install.
 - **#66:** automate the first-run admin setup of Music Assistant (15-minute setup window). Deferred by the owner.
 - **#306 and the other open issues:** Caddy DNS-01 follow-ups, #204–#207. #206 has a broken reference ("#NEW_HASS").
@@ -61,11 +55,9 @@ When this is done, the overlay repo and the vault are no longer needed.
 
 ## Next steps
 
-1. Owner reviews and merges the package 5 PR. Last end-to-end run (2026-12-18, this branch): apply and verify finished with `failed=0`; the saved logs do not show the result of the external HTTPS check (step 6).
-2. Tick package 5 in #319.
-3. #325 (Authelia): parts 1 (#327) and 2 (#329) are merged. Part 3 (Immich OIDC, Jellyfin accounts, docs) is on `feature/325-oidc-immich-jellyfin`. Existing config files need one run of the setup script for the new `*_oidc_*` secrets.
-4. Package 6 (docs) is still open. Fix #323 before (b).
-5. Later: move the production host by hand, after the next major release.
+1. Owner reviews the restore (#331), session cookie and documentation PRs.
+2. For the next major release: evaluate Technitium as a replacement for Pi-hole and Unbound.
+3. After that release: move the production host by hand.
 
 ## Important files
 

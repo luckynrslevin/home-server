@@ -1,0 +1,108 @@
+# Complete example of a host config file. All values are made up.
+#
+# Do not fill this in by hand: scripts/alma10-iso/homeserver-config.sh asks
+# for the values, generates the secrets and leaves out what the selected
+# services do not need. This file shows what the result looks like.
+#
+# The real file CONTAINS SECRETS IN PLAINTEXT. Keep the master copy in your
+# password manager and never commit it.
+
+# --- Host and OS installation (used by build-iso.sh / kickstart) ---
+install_hostname: homeserver
+install_model: '-'                  # only install on this DMI model; "-" = any
+install_disk: auto                  # WILL BE ERASED
+install_user: admin
+install_password_hash: '<openssl passwd -6>'
+install_ssh_pubkey: ssh-ed25519 AAAA... you@laptop
+install_locale: de_DE.UTF-8
+install_keymap: de
+install_timezone: Europe/Berlin
+install_swap_mb: '4096'
+install_network: static             # or dhcp, then without the next four
+install_ip: 192.0.2.10
+install_netmask: 255.255.255.0
+install_gateway: 192.0.2.1
+install_dns: 192.0.2.1
+
+# --- Release and services ---
+home_server_release: main           # release tag or branch
+platform_services:
+- caddy                             # caddy and dashboard are required
+- dashboard
+- pihole
+- backup
+- authelia
+apps:
+- immich
+- nextcloud
+- paperless-ngx
+- syncthing
+- shairportsync
+- jellyfin
+- music-assistant
+
+# --- Platform: single sign-on accounts (authelia) ---
+sso_users:
+- name: admin
+  email: admin@example.com
+  password: <typed or generated>
+  groups:
+  - admins
+- name: user
+  email: user@example.com
+  password: <typed or generated>
+  groups:
+  - users
+
+# --- Caddy / DNS-01 ---
+caddy_domain: home.example.com      # sites become <name>.home.example.com
+caddy_acme_provider: dode           # see docs/Setup-Guide/01-DNS-provider.md
+caddy_acme_token: <API token of the DNS provider>
+# Test hosts only: staging certificates, not trusted by browsers.
+# caddy_acme_ca: https://acme-staging-v02.api.letsencrypt.org/directory
+# Only if the network lets nobody but Pi-hole query outside DNS servers.
+# caddy_acme_propagation_timeout: '-1'
+
+# --- LAN, timezone, SMTP ---
+pihole_local_network: 192.0.2.0/24
+pihole_local_router: 192.0.2.1
+paperless_time_zone: Europe/Berlin
+smtp_host: smtp.example.com
+smtp_port: '587'
+smtp_username: you@example.com
+smtp_password: <app password>
+smtp_encryption: starttls
+smtp_from: you@example.com
+
+# --- Service settings and generated secrets ---
+pihole_admin_password: <generated>
+backup_nas_hostname: nas
+backup_nas_ip: 192.0.2.20
+backup_nas_volume: /volume1
+backup_time: '02:00:00'
+authelia_session_secret: <generated>
+authelia_storage_encryption_key: <generated>
+authelia_oidc_hmac_secret: <generated>
+authelia_oidc_jwk: |-
+  <generated RSA private key, several lines>
+immich_admin_password: <generated>
+immich_db_password: <generated>
+immich_oidc_client_secret: <generated>
+nextcloud_admin_password: <generated>
+nextcloud_db_password: <generated>
+nextcloud_oidc_client_secret: <generated>
+paperless_secret_key: <generated>
+paperless_db_password: <generated>
+paperless_admin_password: <generated>
+paperless_oidc_client_secret: <generated>
+syncthing_admin_password: <generated>
+jellyfin_admin_password: <generated>
+music_assistant_squeezelite_mac: 02:00:00:00:00:01
+
+# --- Other values ---
+# Any variable from a role's defaults/main.yml can be added; the setup script
+# keeps it. Examples:
+# immich_ml_enabled: true
+# jellyfin_enable_hw_transcoding: true
+# caddy_reverse_proxy_services_override:
+# - {subdomain: music, sso: false}

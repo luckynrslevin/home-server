@@ -21,7 +21,7 @@ DSM → Control Panel → Shared Folder → **Create**:
 | Description | "Home-server backup target — <host>" |
 | Hide this shared folder in 'My Network Places' | yes (preference) |
 | Enable Recycle Bin | **no** — useless for NFS deletes, just wastes space |
-| Encrypt this shared folder | no (operator preference; backups already include vault secrets) |
+| Encrypt this shared folder | no (operator preference; backups contain secrets either way) |
 
 After create → **Edit** → **NFS Permissions** → Create:
 | Field | Value |
@@ -72,7 +72,7 @@ Earlier versions triggered a snapshot via SSH after each backup
 1. Make sure the daily schedule from step 3 is in place.
 2. Delete `backup_nas_snapshot_user`, `backup_nas_snapshot_port` and
    `backup_nas_snapshot_key_path` from
-   `inventory/host_vars/<host>/20-extras.yml` (they are ignored now).
+   the config file (they are ignored now).
 3. Optional cleanup:
    - NAS: delete the `homeserver-backup` user, remove
      `/etc/sudoers.d/snapshot-trigger`, disable SSH if nothing else

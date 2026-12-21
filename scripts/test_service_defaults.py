@@ -8,6 +8,8 @@ import importlib.util
 import os
 import sys
 
+import yaml
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location(
     "service_defaults", os.path.join(REPO, "playbooks", "lookup_plugins", "service_defaults.py"))
@@ -39,6 +41,15 @@ for c in clients:
     assert set(c) >= {"client_id", "client_name", "subdomain", "redirect_paths", "secret_var"}, c
     assert c["subdomain"] in subs, f"client {c['client_id']} has no Caddy route"
 assert sd.oidc_clients(["jellyfin"]) == []
+
+# docs/config.example.yml names every key a full installation needs.
+sys.path.insert(0, os.path.join(sd.ROLES_DIR, "..", "scripts"))
+from check_config import missing  # noqa: E402
+
+with open(os.path.join(sd.ROLES_DIR, "..", "docs", "config.example.yml")) as handle:
+    example = yaml.safe_load(handle)
+assert set(everything) <= set(example["platform_services"] + example["apps"]), "example misses a service"
+assert missing(example) == [], f"docs/config.example.yml misses {missing(example)}"
 
 print(f"OK: {len(users)} users, {len(routes)} routes, {len(clients)} OIDC clients from {len(everything)} roles")
 sys.exit(0)

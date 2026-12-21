@@ -309,7 +309,6 @@ cat <<EOF
         sudo firewall-cmd --permanent --remove-service=ssh \\
           && sudo firewall-cmd --reload
 
- Then hand off to Ansible:
-        ansible -i inventory/hosts.yml $THIS_HOST -m ping
-        ansible-playbook playbooks/site.yml --limit $THIS_HOST
+ Then create the config file on your laptop and apply it here, see
+        docs/Quickstart.md (scp needs -P $NEW_SSH_PORT).
 EOF

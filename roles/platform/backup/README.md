@@ -38,7 +38,7 @@ Override all NAS variables per-host in inventory.
 
 ## Secrets
 
-`smtp_password` is read from the project-level `smtp_*` vault entries
+`smtp_password` is read from the project-level `smtp_*` values of the config file
 (shared with Paperless, Nextcloud) and rendered into the deployed
 backup script. File mode is `0700` root-owned to keep it out of
 unprivileged hands; same trust boundary as other rendered service configs.
@@ -72,7 +72,7 @@ host eliminates the prior cross-share consistency problem (DB dump on
 `backup-photos` since DSM snapshots were per-share and unaware of the
 backup window).
 
-See [docs/NAS-Setup.md](../../docs/NAS-Setup.md) for the one-time NAS
+See [docs/NAS-Setup.md](../../../docs/NAS-Setup.md) for the one-time NAS
 configuration (per-host share, NFS perms, daily snapshot schedule).
 
 ## Backup methods
@@ -218,7 +218,7 @@ ansible-playbook playbooks/backup.yml --limit homeserver
 ```
 
 Operator one-time prerequisite per host: NAS-side share + SSH key
-setup per [docs/NAS-Setup.md](../../docs/NAS-Setup.md).
+setup per [docs/NAS-Setup.md](../../../docs/NAS-Setup.md).
 
 ## Restore
 

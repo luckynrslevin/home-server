@@ -51,7 +51,7 @@ See `defaults/main.yml`. Notable knobs:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `os_base_packages` | listed above | Override or extend in host_vars. |
+| `os_base_packages` | listed above | Override or extend in the config file. |
 | `os_base_podman_extra_repo` | `""` | Set to e.g. `rhcontainerbot/podman-next` to enable the upstream pre-release COPR on RHEL-family. Stock repo on AL9.4+ already has podman 5.x. |
 | `os_base_dnf_automatic_enabled` | `true` | Set to `false` per-host to opt out of auto security updates. |
 | `os_base_dnf_automatic_apply` | `security` | Or `default` for everything. |

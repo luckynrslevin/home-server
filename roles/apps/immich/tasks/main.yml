@@ -7,11 +7,9 @@
       - immich_db_password | length > 0
       - immich_db_password is match('^[A-Za-z0-9]+$')
     fail_msg: >-
-      immich_admin_password and immich_db_password must be set
-      (vault-encrypted) in host_vars before deploying, and the DB password
-      may only contain [A-Za-z0-9] (Immich restriction). Generate with:
-        openssl rand -hex 24 | ansible-vault encrypt_string \
-          --encrypt-vault-id default --stdin-name '<varname>'
+      immich_admin_password and immich_db_password must be set in the
+      config file (homeserver-config.sh generates them), and the DB password
+      may only contain [A-Za-z0-9] (Immich restriction).
 
 - name: Ensure rootless user group exists
   ansible.builtin.group:

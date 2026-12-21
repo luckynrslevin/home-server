@@ -7,13 +7,13 @@ certificates issued via the DNS-01 ACME challenge, and direct
 per-service HTTP ports are not exposed in the firewall.
 `caddy_domain`, `caddy_acme_provider` and the provider credentials
 (`caddy_acme_token` or `caddy_acme_credentials`) must be set in
-host_vars; the role asserts this at the top of the play.
+the config file; the role asserts this at the top of the play.
 
 ## Container image
 
 `ghcr.io/luckynrslevin/caddy-acme:latest` — Caddy + bundled DNS-01
 plugins (see the provider table below) compiled in via xcaddy.
-See [`../../caddy-image/`](../../caddy-image/) for the Dockerfile +
+See [`../../caddy-image/`](../../../caddy-image/) for the Dockerfile +
 GitHub Actions workflow that publishes this tag, and for how to test
 a branch build (`caddy_image: …:test-<branch>`).
 
@@ -31,8 +31,8 @@ a branch build (`caddy_image: …:test-<branch>`).
 | `caddy_domain`                  | `""`    | **Required.** Server domain (e.g. `myhome.dedyn.io`, `home.example.com`). |
 | `caddy_reverse_proxy_services`  | `[]`    | List of `{subdomain, port, proto?}` dicts — one per proxied service. |
 | `caddy_acme_provider`           | `""`    | **Required.** DNS provider for the ACME DNS-01 challenge — a key of `caddy_acme_providers` (table below). |
-| `caddy_acme_token`              | `""`    | API token for single-credential providers. Vault-encrypt. |
-| `caddy_acme_credentials`        | `{}`    | Several credentials (or a non-default key name), keys as in the module docs, values vault-encrypted. Wins over `caddy_acme_token`. |
+| `caddy_acme_token`              | `""`    | API token for single-credential providers. |
+| `caddy_acme_credentials`        | `{}`    | Several credentials (or a non-default key name), keys as in the module docs. Wins over `caddy_acme_token`. |
 | `caddy_acme_subdomain`          | `""`    | For `desec`: the dedyn.io subdomain (without `.dedyn.io`). Used by `homeserver.sh`. |
 | `caddy_acme_zone`               | `""`    | Informational only (BYO apex zone). |
 | `caddy_acme_ca`                 | `""`    | ACME directory; set to the LE staging URL on test hosts. |
@@ -60,7 +60,7 @@ in `defaults/main.yml` is the source of truth):
 | `duckdns` | `caddy_acme_token` (key `api_token`) | Free `*.duckdns.org`; one TXT at a time. |
 | `ionos`, `inwx`, `netcup`, `porkbun` | `caddy_acme_credentials` | Several values — keys as in the respective `caddy-dns/<name>` module docs. |
 
-Setup per provider (token, A records): [docs/Setup-Guide/01-DNS-provider.md](../../docs/Setup-Guide/01-DNS-provider.md).
+Setup per provider (token, A records): [docs/Setup-Guide/01-DNS-provider.md](../../../docs/Setup-Guide/01-DNS-provider.md).
 
 **Credentials never land in files.** Each value becomes a Podman
 secret `caddy_acme_<key>` of the `webproxy` user, the quadlet maps it
@@ -91,13 +91,10 @@ on each cert's own schedule so there's no surge.
 ### Example: deSEC (default platform path)
 
 ```yaml
-# host_vars (private overlay)
 caddy_domain: "myhome.dedyn.io"
 caddy_acme_provider: "desec"
 caddy_acme_subdomain: "myhome"
-caddy_acme_token: !vault |
-  $ANSIBLE_VAULT;1.1;AES256
-  ...
+caddy_acme_token: "..."
 ```
 
 ### Example: BYO domain at do.de, test host behind a DNS firewall
@@ -105,8 +102,7 @@ caddy_acme_token: !vault |
 ```yaml
 caddy_domain: "test.example.de"
 caddy_acme_provider: "dode"
-caddy_acme_token: !vault |
-  ...
+caddy_acme_token: "..."
 caddy_acme_ca: "https://acme-staging-v02.api.letsencrypt.org/directory"
 caddy_acme_propagation_timeout: "-1"
 ```
@@ -118,23 +114,20 @@ caddy_domain: "home.example.com"
 caddy_acme_provider: "netcup"
 caddy_acme_credentials:
   customer_number: "12345"
-  api_key: !vault |
-    ...
-  api_password: !vault |
-    ...
+  api_key: "..."
+  api_password: "..."
 ```
 
 ### Reverse proxy configuration example
 
-```yaml
-caddy_reverse_proxy_services:
-  - { subdomain: pihole, port: 8443, proto: https }
-  - { subdomain: syncthing, port: 8384, proto: https }
-  - { subdomain: photos, port: 3000 }
-  - { subdomain: paperless, port: 8000 }
-```
+The routes come from the selected roles (`side_effects` in their
+`meta/install.yml`). The config file can change or add single ones:
 
-This creates `https://pihole.<caddy_domain>/`, `https://syncthing.<caddy_domain>/`, etc.
+```yaml
+caddy_reverse_proxy_services_override:
+  - { subdomain: music, sso: false }              # change an entry
+  - { subdomain: printer, port: 8631 }            # add one
+```
 
 ### DNS records
 
@@ -145,20 +138,16 @@ addition the pihole role's wildcard local-DNS fragment answers
 [roles/pihole/README.md](../pihole/README.md#wildcard-local-dns-for-the-caddy-acme-domain).
 
 For roaming Tailscale clients, see
-[docs/Tailscale-DNS-Setup.md](../../docs/Tailscale-DNS-Setup.md).
+[docs/Tailscale-DNS-Setup.md](../../../docs/Tailscale-DNS-Setup.md).
 
 ## Secrets
 
 | Variable | Purpose |
 |---|---|
-| `caddy_acme_token` | API token for single-credential providers. Vault-encrypt. |
-| `caddy_acme_credentials` | Several provider credentials. Vault-encrypt each value. |
+| `caddy_acme_token` | API token for single-credential providers. |
+| `caddy_acme_credentials` | Several provider credentials. |
 
-Generate and vault:
-
-```bash
-ansible-vault encrypt_string --encrypt-vault-id default --stdin-name 'caddy_acme_token'
-```
+Both are kept in the host's config file.
 
 ## Firewall ports
 

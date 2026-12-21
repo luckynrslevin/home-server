@@ -1,65 +1,64 @@
-# `roles/<svc>/meta/install.yml` — schema reference
+# `roles/*/<svc>/meta/install.yml` — schema reference
 
-This file is the role's contract with the lifecycle CLI
-(`homeserver.sh add` / `homeserver.sh remove`, landing in Phase 5+ of the
-unified-CLI work). Adding or removing a service to a deployment
-uses only this metadata — no per-service code lives in `homeserver.sh`.
+What a service brings with it. No per-service code lives anywhere else:
 
-Phase 4 (this commit) ships these files for every optional role;
-they aren't consumed yet. Phase 5 wires them up.
+- `scripts/alma10-iso/homeserver-config.sh` asks for the settings and
+  generates the secrets in `inventory_vars`; `scripts/check_config.py` checks
+  that they are there.
+- `inventory/group_vars/all.yml` derives Linux users, Caddy routes and OIDC
+  clients from `side_effects`.
+- `homeserver.sh remove` follows `on_remove`.
 
 ## Top-level fields
 
 | Field | Required | Description |
 |---|---|---|
-| `display_name` | yes | Human-readable name shown in `homeserver.sh add` menu. |
-| `description` | yes | One-line summary, also shown in the picker. |
+| `display_name` | yes | Name shown by the setup script. |
+| `description` | yes | One-line summary. |
 | `rootful` | no | `true` for rootful containers (currently only shairportsync). Default `false`. |
-| `inventory_vars` | yes | List of inventory keys this role needs. Can be empty `[]`. |
-| `side_effects` | yes | Shared inventory keys this role modifies. |
-| `playbooks` | yes | Ansible playbooks `homeserver.sh add` runs after inventory is updated, in order. |
-| `on_remove` | yes | Reverse-side cleanup spec for `homeserver.sh remove`. |
+| `inventory_vars` | yes | Keys the role needs in the config file. Can be empty `[]`. |
+| `side_effects` | yes | Users, routes and clients the role brings with it. |
+| `on_remove` | yes | What `homeserver.sh remove` cleans up. |
 
-## `inventory_vars[]` types
+`playbooks` and `vault` in existing files are left over from the old setup;
+nothing reads them.
 
-| `type` | Extra fields | Resolution order |
+## `inventory_vars[]`
+
+| `type` | Extra fields | Value |
 |---|---|---|
-| `secret` | `generator` (shell command), `vault` (bool) | inventory > generate via `generator` > vault-encrypt if `vault: true` |
-| `config` | `prompt` (text), `default` (literal string or `host_detect:<key>`) | inventory > host_detect > prompt with default |
-| `computed` | `template` (Jinja against already-resolved values) | always rendered fresh; not stored separately |
-| `literal` | `value` (any YAML scalar) | always the given value |
+| `secret` | `generator` (shell command) | kept if present, else generated |
+| `secret_prompt` | `prompt`, `confirm` | typed by the user, hidden |
+| `config` | `prompt`, `default` (literal or `host_detect:<key>`) | asked, with the default |
+| `literal` | `value` | always the given value |
+| `computed` | `template` | not in the config file; the role's defaults compute it |
 
-`host_detect` keys recognised today: `lan_subnet`, `lan_gateway`,
-`timezone`, `hostname`, `server_user`. Extend in `homeserver.sh` as new
-sources are needed.
+`host_detect` keys: `lan_subnet`, `lan_gateway`.
+
+`user_facing: true` marks a password a person logs in with. The restore warns
+that it may differ from the restored data.
 
 ## `side_effects`
 
-A dict of shared inventory keys → values to merge in on `add`.
-
-- `caddy_reverse_proxy_services`: list of entries appended to the
-  inventory's list.
-- `my_linux_users`: dict of user → `{uid, gid}` merged into the
-  inventory's dict.
+- `caddy_reverse_proxy_services`: list of routes (`subdomain`, `port`,
+  optional `proto`, `sso`, `sso_bypass`, `admin_only`).
+- `my_linux_users`: dict of user → `{uid, gid}`.
 - `oidc_clients`: list of sign-in clients the app registers at Authelia
   (`client_id`, `client_name`, `subdomain`, `redirect_paths`, `secret_var`;
   optional `redirect_uris`, `token_endpoint_auth_method`). See
   `docs/SSO-Bootstrap.md`.
 
-On `remove`, `homeserver.sh` reverses these (filters out the entries
-this role added).
+The config file can change single entries with
+`caddy_reverse_proxy_services_override` and `my_linux_users_override`.
 
 ## `on_remove`
 
 | Field | Description |
 |---|---|
-| `inventory_vars_to_clear` | List of inventory keys to delete on remove. Usually mirrors `inventory_vars` plus any `computed` URLs. |
-| `volumes_to_preserve_unless_purge` | List of rootless podman volume names that survive `remove` by default. `homeserver.sh remove <svc> --purge` deletes them too. |
+| `inventory_vars_to_clear` | Keys deleted from the stored config on every remove. |
+| `inventory_vars_to_clear_on_purge` | Keys deleted only with `--purge`, because kept volumes still depend on them (database passwords). |
+| `volumes_to_preserve_unless_purge` | Podman volumes that survive `remove` without `--purge`. |
 
 ## Adding a new role
 
-1. Write the role under `roles/<name>/` (defaults, tasks, templates, quadlets).
-2. Create `roles/<name>/meta/install.yml` matching this schema.
-3. Add the role to `playbooks/site.yml` behind `"<name>" in (deploy_services | default([]))`.
-4. Add a single-service playbook at `playbooks/<name>.yml`.
-5. That's it — `homeserver.sh add <name>` will pick it up via the meta file (once Phase 5 lands).
+See [docs/PLATFORM-CONTRACT.md](../docs/PLATFORM-CONTRACT.md#adding-a-new-role).

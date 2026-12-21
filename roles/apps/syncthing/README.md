@@ -63,7 +63,7 @@ ansible-playbook playbooks/syncthing.yml --limit homeserver
 ## Restoring a previous Syncthing identity
 
 Use the standard volume-restore flow — same as every other role.
-The [backup role](../backup/README.md) tars
+The [backup role](../../platform/backup/README.md) tars
 `systemd-syncthing-config` nightly (≈35 MB); that archive contains
 the full `config.xml`, `cert.pem`, `key.pem` and the sync index
 database, which is everything needed to come back as the same

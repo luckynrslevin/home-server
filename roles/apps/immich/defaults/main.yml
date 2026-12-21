@@ -39,7 +39,7 @@ immich_ml_enabled: false
 # Immich logs in by e-mail address; it doesn't have to be deliverable.
 immich_admin_email: "admin@{{ caddy_domain }}"
 immich_admin_name: "Admin"
-# Set immich_admin_password from a vault-encrypted secret in host_vars.
+# Set immich_admin_password in the config file.
 immich_admin_password: ""
 
 # With authelia deployed, the login page goes straight to the portal. The
@@ -62,7 +62,7 @@ immich_external_libraries: []
 # Server configuration (rendered to immich.json, IMMICH_CONFIG_FILE).
 #
 # Declarative: settings in this file are read-only in the admin UI.
-# Change them here (or via immich_config_overrides in host_vars) and
+# Change them here (or via immich_config_overrides in the config file) and
 # re-run the playbook. Keys not listed keep Immich's defaults.
 # Reference: https://docs.immich.app/install/config-file
 # --------------------------------------------------------------------------

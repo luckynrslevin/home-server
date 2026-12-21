@@ -62,8 +62,7 @@ service user and call `podman ps`.
 
 ## Secrets
 
-None. The `!vault` tag on `caddy_acme_token` (in `10-caddy.yml`) is
-parsed as a no-op — the dashboard never needs decrypted values.
+None.
 
 ## Firewall ports
 

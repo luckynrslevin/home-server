@@ -1,6 +1,6 @@
 ---
 # Common packages to install on every host. Override / extend in
-# host_vars to add or remove. The defaults aim for "useful CLI tools
+# the config file to add or remove. The defaults aim for "useful CLI tools
 # any homelab host would want."
 # Swap. On small vservers (~1 GB RAM) dnf transactions and podman
 # can spike RAM and trigger the OOM-killer, taking out sshd or other
@@ -77,6 +77,6 @@ os_base_timezone: "Europe/Berlin"
 os_base_keymap: "de"
 
 # Hostname to set via hostnamectl. Leave unset to fall back to
-# `inventory_hostname` (most hosts). Override in host_vars when the
+# `inventory_hostname` (most hosts). Override in the config file when the
 # OS hostname should differ from the Ansible inventory name.
 # os_base_hostname: ""

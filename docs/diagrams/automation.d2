@@ -33,8 +33,8 @@ repos: "" {
     shape: cylinder
   }
 
-  privrepo: "<git-env-of-your-choice>/home-server-private.git\n\nyour private repo contains:\npersonal configuration\n+ encrypted secrets / passwords" {
-    shape: cylinder
+  config: "your config file\n(master copy in your\npassword manager)\n\nsettings, accounts\n+ all secrets" {
+    shape: page
   }
 }
 
@@ -49,8 +49,8 @@ target: "homeserver" {
   grid-columns: 1
   style.fill: ${colors.c4}
 
-  fresh: "fresh OS install\n(AlmaLinux 9.x)"
-  homeserver_sh: "homeserver.sh\n\n(curl-installed one-liner;\nclones both repos,\ninstalls ansible + podman,\nruns site.yml locally,\nschedules backup.yml)"
+  fresh: "fresh OS install\n(AlmaLinux)"
+  homeserver_sh: "homeserver.sh\n\n(apply <config file>;\nclones the repo,\ninstalls ansible + podman,\nruns site.yml locally,\nschedules backup.yml)"
   deployed: "fully deployed\n(all services running)"
 }
 
@@ -60,7 +60,7 @@ repos.pubrepo -> target.homeserver_sh {
     animated: true
   }
 }
-repos.privrepo -> target.homeserver_sh {
+repos.config -> target.homeserver_sh {
   style: {
     stroke-dash: 3
     animated: true

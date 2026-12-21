@@ -43,8 +43,8 @@ the database unable to start. To upgrade:
 | `immich_subdomain` | `photos` | `https://<sub>.<caddy_domain>`. Keep in step with `caddy_reverse_proxy_services`. |
 | `immich_ml_enabled` | `false` | Deploy the ML container and enable smart search / face recognition / OCR. Needs several GB RAM + CPU. |
 | `immich_admin_email` | `admin@<caddy_domain>` | Admin login (Immich logs in by e-mail). |
-| `immich_admin_password` | (required, vault) | Bootstrap admin password. |
-| `immich_db_password` | (required, vault) | Postgres password, `[A-Za-z0-9]` only. |
+| `immich_admin_password` | (generated) | Bootstrap admin password. |
+| `immich_db_password` | (generated) | Postgres password, `[A-Za-z0-9]` only. |
 | `immich_oidc_client_secret` | (generated) | Client secret for the sign-in through Authelia. |
 | `immich_sso_redirect_login` | `true` | With `authelia`: the login page goes straight to the portal. |
 | `immich_time_zone` | `Europe/Berlin` | Container TZ. |
@@ -57,7 +57,7 @@ the database unable to start. To upgrade:
 The role renders `~immich/immich/immich.json` from
 `immich_config_base` + `immich_config_overrides` and passes it via
 `IMMICH_CONFIG_FILE`. Settings in that file are **read-only in the admin
-UI** — change them in inventory and re-run the playbook. Defaults tuned
+UI** — change them in the config file and apply it. Defaults tuned
 for a single-CPU host:
 
 - `machineLearning.enabled` follows `immich_ml_enabled`
@@ -66,7 +66,7 @@ for a single-CPU host:
 - Immich's own DB dumps off (the backup role does `pg_dump`)
 - new-version check off (versions are pinned in this role)
 
-Example override in `apps/immich.yml`:
+Example override in the config file:
 
 ```yaml
 immich_config_overrides:
@@ -81,7 +81,7 @@ Reference: <https://docs.immich.app/install/config-file>
 `tasks/postinstall.yml` waits for `/api/server/ping` (first boot runs all
 migrations — several minutes on small hardware) and creates the admin
 account via `POST /api/auth/admin-sign-up`. No web wizard. Log in with
-`immich_admin_email` and `homeserver.sh secret immich_admin_password`.
+`immich_admin_email` and `immich_admin_password` from the config file.
 
 Mobile app: server URL `https://photos.<caddy_domain>`.
 

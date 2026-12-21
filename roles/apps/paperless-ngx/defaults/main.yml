@@ -73,7 +73,7 @@ paperless_sftp_port: 2222
 
 # List of SSH public keys (one per entry, full line in OpenSSH format)
 # authorised to SFTP as the `paperless-scanner` user. Expected to be
-# set from vaulted private inventory when the feature is enabled.
+# set in the config file when the feature is enabled.
 # Empty list + enabled flag = hard fail at deploy (see tasks/main.yml).
 paperless_sftp_ingest_authorized_keys: []
 

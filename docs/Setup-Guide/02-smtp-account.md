@@ -33,7 +33,7 @@ notes, see **[docs/SMTP-Setup.md](../SMTP-Setup.md)**.
 
 ## Keep these five values
 
-You'll paste them into `homeserver.sh` in Step 5:
+You'll need them for the config file in Step 5:
 
 | | Example |
 |---|---|

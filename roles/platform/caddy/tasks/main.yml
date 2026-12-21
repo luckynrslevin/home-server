@@ -28,7 +28,7 @@
       - _caddy_acme_credentials.keys() | select('match', '^[a-z][a-z0-9_]*$') | list | length == _caddy_acme_credentials | length
     fail_msg: >-
       No usable credentials for provider '{{ caddy_acme_provider }}'.
-      {% if caddy_acme_providers[caddy_acme_provider] %}Set caddy_acme_token (vault-encrypted)
+      {% if caddy_acme_providers[caddy_acme_provider] %}Set caddy_acme_token
       or caddy_acme_credentials.{% else %}This provider needs several values: set
       caddy_acme_credentials (keys as in the caddy-dns/{{ caddy_acme_provider }} docs).{% endif %}
     quiet: true

@@ -72,7 +72,7 @@
       {{ os_tailscale_backend_state in ['NeedsLogin', 'Stopped', 'NoState', 'Unknown'] }}
 
 # ---------------------------------------------------------------- 4
-# Initial login. Requires an auth key from vault. Without one, the
+# Initial login. Requires an auth key from the config file. Without one, the
 # role stops short and prints instructions for interactive login.
 - name: Warn when login is required but no auth key is set
   ansible.builtin.debug:

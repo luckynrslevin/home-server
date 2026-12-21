@@ -50,10 +50,10 @@ What "opinionated, end-to-end" means concretely:
   - Seamless integration with the iOS ecosystem wherever practical (AirPlay, native photo sync, etc.)
 - **Automation by default**
   - Fully automatic, declarative installation — one command, no clicking through wizards
-  - Per-host configuration kept in a private overlay repository
+  - One config file per host, kept in your password manager ([example](docs/config.example.yml))
 - **Security-conscious design**
   - Unique credentials generated during initial install
-  - Secrets stored encrypted at rest, never committed in plaintext
+  - Secrets never in this repository; on the server only in one file readable by the admin user
   - Rootless containers first — each rootless application runs as its own dedicated Linux user
   - Rootful containers only where rootless is not feasible, and always hardened
   - Caddy is the mandatory front door — every web UI reached via `https://<subdomain>.<caddy_domain>` with real Let's Encrypt certificates issued via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun); per-service HTTP ports are not exposed on the LAN, and no per-device CA install is ever needed
@@ -142,9 +142,10 @@ Use **Tailscale** to create a **virtual network across your devices and the home
 
 ---
 
-### 1. Base Operating System – AlmaLinux 9
+### 1. Base Operating System – AlmaLinux
 
-AlmaLinux 9 is used as the foundational operating system due to:
+AlmaLinux is used (version 10 by the unattended install and the end-to-end test;
+the manual install guides use version 9) as the foundational operating system due to:
 - A long, predictable lifecycle (10 years per major release)
   with no surprise feature churn between minor versions
 - Bug-for-bug compatibility with RHEL — every operational pattern,
@@ -235,7 +236,7 @@ single-page format.
 
 Rebuilding a dedicated box from scratch? **[Unattended install](scripts/alma10-iso/README.md)**
 — one config file (kept in your password manager) → AlmaLinux 10 USB stick →
-OS install + `homeserver.sh install` without a single question.
+OS install + `homeserver.sh apply` without a single question.
 
 ---
 

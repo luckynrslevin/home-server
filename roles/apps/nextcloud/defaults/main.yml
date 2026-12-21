@@ -15,13 +15,13 @@ nextcloud_listen_port: 8090
 # them. After first login, change the password via the web UI if you
 # want.
 nextcloud_admin_user: "ncadmin"
-# Set nextcloud_admin_password from a vault-encrypted secret in
-# host_vars. Without it, the role's assert at the top of tasks/main.yml
+# Set nextcloud_admin_password in the
+# config file. Without it, the role's assert at the top of tasks/main.yml
 # fails fast — no silent install with a default credential.
 nextcloud_admin_password: ""
 
-# Postgres user used by Nextcloud. Vault-encrypt nextcloud_db_password
-# in host_vars.
+# Postgres user used by Nextcloud. Set nextcloud_db_password
+# in the config file.
 nextcloud_db_user: "ncuser"
 nextcloud_db_name: "nextcloud"
 nextcloud_db_password: ""

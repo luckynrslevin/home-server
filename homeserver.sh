@@ -338,7 +338,7 @@ apply_config() {
     source=$(readlink -f "$source")
     if [[ -e "$INSTALL_DIR/inventory/host_vars" || -L "$INSTALL_DIR/inventory/host_vars" ]]; then
         err "$INSTALL_DIR/inventory/host_vars exists (the old private-overlay setup); it would override the config file."
-        err "Move this host by hand (see docs/HANDOVER.md), or remove inventory/host_vars and apply again."
+        err "Move this host by hand (see scripts/alma10-iso/README.md), or remove inventory/host_vars and apply again."
         exit 1
     fi
     install_prerequisites
