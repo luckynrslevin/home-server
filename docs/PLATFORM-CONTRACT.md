@@ -29,7 +29,7 @@ A route may set `sso: true` to require a login when `authelia` is deployed (and
 
 An app with OIDC declares `side_effects.oidc_clients` in its
 `meta/install.yml` and may read `sso_enabled`, `sso_issuer` and `sso_users`
-(name, email, groups; group `admins` means administrator). See
+(name, password, email, groups; group `admins` means administrator). See
 `docs/SSO-Bootstrap.md`.
 
 ### 2. Pi-hole LAN DNS (`roles/platform/pihole`)
