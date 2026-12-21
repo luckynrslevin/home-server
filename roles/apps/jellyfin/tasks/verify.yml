@@ -75,3 +75,28 @@
           Missing Jellyfin libraries:
           {{ jellyfin_libraries | map(attribute='name')
              | difference(_jellyfin_verify_libs.json | map(attribute='Name')) | join(', ') }}
+
+    - name: Verify the accounts of the config file can log in
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8096/Users/AuthenticateByName"
+        method: POST
+        body_format: json
+        body:
+          Username: "{{ item.name }}"
+          Pw: "{{ item.password }}"
+        headers:
+          Authorization: >-
+            MediaBrowser Client="ansible-verify", Device="home-server",
+            DeviceId="home-server-verify-{{ item.name }}", Version="1.0"
+        status_code: [200]
+        return_content: true
+      loop: >-
+        {{ sso_users | rejectattr('name', 'equalto', jellyfin_admin_user) | list
+           if sso_enabled | default(false) | bool else [] }}
+      loop_control:
+        label: "{{ item.name }}"
+      register: _jellyfin_verify_account
+      failed_when: >-
+        _jellyfin_verify_account.status != 200
+        or _jellyfin_verify_account.json.User.Policy.IsAdministrator != ('admins' in item.groups | default([]))
+      no_log: true
