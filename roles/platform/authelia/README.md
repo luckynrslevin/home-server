@@ -33,6 +33,10 @@ Routes are changed with `caddy_reverse_proxy_services_override`, e.g.
 `{ subdomain: music, sso: false }`; the dashboard with
 `caddy_dashboard_sso: false`.
 
+Caddy removes Authelia's session cookie from requests before it passes them to
+an app. The cookie is valid for all sites, so an app that sees it could act as
+the signed-in person elsewhere.
+
 Only browser access goes through this. Do not protect sites that mobile apps,
 WebDAV or API clients use.
 

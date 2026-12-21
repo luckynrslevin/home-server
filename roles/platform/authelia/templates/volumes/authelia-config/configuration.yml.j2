@@ -46,6 +46,8 @@ access_control:
       policy: {{ authelia_policy }}
 
 session:
+  # Caddy hides this cookie from the apps (hide_sso_cookie in the Caddyfile).
+  name: 'authelia_session'
   cookies:
     - domain: {{ caddy_domain | to_json }}
       authelia_url: {{ ('https://auth.' ~ caddy_domain) | to_json }}
