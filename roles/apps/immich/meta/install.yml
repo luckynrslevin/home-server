@@ -17,10 +17,23 @@ inventory_vars:
     # Immich only accepts [A-Za-z0-9] in the DB password.
     generator: "openssl rand -hex 24"
     vault: true
+  # Client secret for signing in through Authelia (used only with authelia).
+  - name: immich_oidc_client_secret
+    type: secret
+    generator: "openssl rand -hex 32"
 
 side_effects:
   caddy_reverse_proxy_services:
     - { subdomain: photos, port: 2283, label: "Photos" }
+  oidc_clients:
+    - client_id: immich
+      client_name: Immich
+      subdomain: photos
+      redirect_paths: ["/auth/login", "/user-settings"]
+      # The mobile apps.
+      redirect_uris: ["app.immich:///oauth-callback"]
+      token_endpoint_auth_method: client_secret_post
+      secret_var: immich_oidc_client_secret
   my_linux_users:
     immich:
       uid: 1016
@@ -32,7 +45,8 @@ playbooks:
   - playbooks/dashboard.yml
 
 on_remove:
-  inventory_vars_to_clear: []
+  inventory_vars_to_clear:
+    - immich_oidc_client_secret
   # Both passwords are paired with preserved-by-default state in
   # immich-postgres-data (postgres role password + admin user hash).
   # Regenerating them while the volume survives breaks DB auth and locks

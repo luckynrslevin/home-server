@@ -45,6 +45,8 @@ the database unable to start. To upgrade:
 | `immich_admin_email` | `admin@<caddy_domain>` | Admin login (Immich logs in by e-mail). |
 | `immich_admin_password` | (required, vault) | Bootstrap admin password. |
 | `immich_db_password` | (required, vault) | Postgres password, `[A-Za-z0-9]` only. |
+| `immich_oidc_client_secret` | (generated) | Client secret for the sign-in through Authelia. |
+| `immich_sso_redirect_login` | `true` | With `authelia`: the login page goes straight to the portal. |
 | `immich_time_zone` | `Europe/Berlin` | Container TZ. |
 | `immich_external_libraries` | `[]` | Read-only host dirs for Immich external libraries: `[{src: /host/path, dest: /mnt/external/x}]`. The `immich` user must be able to read them (SELinux label / permissions). |
 | `immich_config_overrides` | `{}` | Deep-merged into the server config (see below). |
@@ -81,7 +83,27 @@ migrations — several minutes on small hardware) and creates the admin
 account via `POST /api/auth/admin-sign-up`. No web wizard. Log in with
 `immich_admin_email` and `homeserver.sh secret immich_admin_password`.
 
-Mobile app: server URL `https://immich.<caddy_domain>`.
+Mobile app: server URL `https://photos.<caddy_domain>`.
+
+## Single sign-on
+
+With `authelia` deployed, the login page sends you to Authelia; the mobile app
+offers the same sign-in. `tasks/sso.yml` creates an account for everyone in
+`sso_users`, group `admins` as administrator. Immich links the Authelia login
+to the account with the same e-mail address at the first sign-in. With the
+default addresses, `admin` is the same account as the local admin. Nobody else
+can sign up. Local login: `/auth/login?autoLaunch=0`. See
+[docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md).
+
+The link stays when an e-mail address changes, so change it in Immich as well
+as in the config file, or the next deploy creates a second account.
+
+If Authelia's database is lost (`remove authelia --purge`), its logins get new
+identifiers and Immich refuses them. Clear the old links once:
+
+```bash
+sudo su - immich -c "podman exec immich-postgres psql -U immich -d immich -c 'UPDATE \"user\" SET \"oauthId\" = NULL'"
+```
 
 ## Volumes and backup
 
@@ -112,6 +134,8 @@ hours; the library is usable meanwhile.
 - `/api/server/ping` through Caddy doesn't answer `pong`
 - the running version differs from `immich_version`
 - the admin login with the inventory password fails
+- with `authelia`: an account in `sso_users` can't sign in through it, or
+  ends up in the wrong Immich account or role
 - the live config doesn't reflect `immich.json` (ML flag, external domain)
 
 ## Disabling ML after it was enabled

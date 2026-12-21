@@ -33,6 +33,11 @@ Environment=REDIS_HOSTNAME=localhost
 {% if immich_ml_enabled | bool %}
 Environment=IMMICH_MACHINE_LEARNING_URL=http://localhost:3003
 {% endif %}
+{% if sso_enabled | default(false) | bool and acme_staging_root_urls | default([]) | length > 0 %}
+# Test host: trust the staging CA that signed the portal's certificate.
+Volume={{ immich_home }}/immich/staging-roots.pem:/config/staging-roots.pem:ro,Z
+Environment=NODE_EXTRA_CA_CERTS=/config/staging-roots.pem
+{% endif %}
 
 # Same probe as the image's immich-healthcheck script.
 HealthCmd=curl -fsS -m 2 http://localhost:2283/api/server/ping

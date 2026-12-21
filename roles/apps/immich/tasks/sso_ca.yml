@@ -1,0 +1,26 @@
+---
+# Test hosts use Let's Encrypt's staging CA. Node.js trusts its roots in
+# addition to its own list (NODE_EXTRA_CA_CERTS, see the quadlet).
+
+- name: Ensure Immich config directory exists for the staging roots
+  ansible.builtin.file:
+    path: "{{ immich_home }}/immich"
+    state: directory
+    owner: immich
+    group: immich
+    mode: "0750"
+
+- name: Download the staging root certificates
+  ansible.builtin.uri:
+    url: "{{ item }}"
+    return_content: true
+  loop: "{{ acme_staging_root_urls }}"
+  register: _immich_staging_roots
+
+- name: Write the staging root certificates
+  ansible.builtin.copy:
+    content: "{{ _immich_staging_roots.results | map(attribute='content') | map('trim') | join('\n') }}\n"
+    dest: "{{ immich_home }}/immich/staging-roots.pem"
+    owner: immich
+    group: immich
+    mode: "0644"

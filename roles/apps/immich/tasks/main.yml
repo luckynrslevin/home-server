@@ -57,12 +57,29 @@
 # makes immich-server refuse to boot). The podman_quadlet role restarts
 # the pod on every run, which picks up config changes.
 # --------------------------------------------------------------------------
+- name: Trust the staging CA of a test host
+  ansible.builtin.include_tasks: sso_ca.yml
+  when:
+    - sso_enabled | default(false) | bool
+    - acme_staging_root_urls | default([]) | length > 0
+
+- name: Build the sign-in part of the server config
+  ansible.builtin.set_fact:
+    _immich_config_sso: >-
+      {{ immich_config_sso
+         | combine({'oauth': {'enabled': true, 'autoRegister': false,
+                              'autoLaunch': immich_sso_redirect_login | bool}}, recursive=True)
+         if sso_enabled | default(false) | bool else {} }}
+  no_log: true
+
 - name: Build effective Immich server config
   ansible.builtin.set_fact:
     _immich_config: >-
       {{ immich_config_base
          | combine({'machineLearning': {'enabled': immich_ml_enabled | bool}}, recursive=True)
+         | combine(_immich_config_sso, recursive=True)
          | combine(immich_config_overrides, recursive=True) }}
+  no_log: true
 
 - name: Ensure Immich config directory exists
   ansible.builtin.file:
@@ -79,6 +96,7 @@
     owner: immich
     group: immich
     mode: "0640"
+  no_log: true
 
 # Deploy Immich as a rootless Podman pod (server + postgres + valkey,
 # plus machine-learning when enabled). All containers share the pod's
@@ -107,6 +125,10 @@
 
 - name: Run postinstall (admin account bootstrap)
   ansible.builtin.include_tasks: postinstall.yml
+
+- name: Create the single sign-on accounts
+  ansible.builtin.include_tasks: sso.yml
+  when: sso_enabled | default(false) | bool
 
 - name: Run post-install verification
   ansible.builtin.import_tasks: verify.yml

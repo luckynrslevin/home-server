@@ -41,6 +41,10 @@ A dict of shared inventory keys → values to merge in on `add`.
   inventory's list.
 - `my_linux_users`: dict of user → `{uid, gid}` merged into the
   inventory's dict.
+- `oidc_clients`: list of sign-in clients the app registers at Authelia
+  (`client_id`, `client_name`, `subdomain`, `redirect_paths`, `secret_var`;
+  optional `redirect_uris`, `token_endpoint_auth_method`). See
+  `docs/SSO-Bootstrap.md`.
 
 On `remove`, `homeserver.sh` reverses these (filters out the entries
 this role added).

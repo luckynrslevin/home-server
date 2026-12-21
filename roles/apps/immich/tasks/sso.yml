@@ -1,0 +1,78 @@
+---
+# Give every account in sso_users an Immich account. At the first sign-in
+# through Authelia, Immich links the login to the account with the same
+# e-mail address; an existing account, such as the local admin, is linked
+# rather than duplicated and keeps its password as a fallback.
+# Group admins -> Immich administrator. Runs on every deploy.
+
+- name: Log in as the local admin
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/auth/login"
+    method: POST
+    body_format: json
+    body:
+      email: "{{ immich_admin_email }}"
+      password: "{{ immich_admin_password }}"
+    status_code: [201]
+    return_content: true
+  register: _immich_sso_login
+  no_log: true
+
+- name: List the Immich accounts
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/admin/users"
+    headers:
+      Authorization: "Bearer {{ _immich_sso_login.json.accessToken }}"
+    return_content: true
+  register: _immich_sso_users
+  no_log: true
+
+- name: Create missing accounts
+  vars:
+    # Same default as in the Authelia role.
+    _email: "{{ item.email | default(item.name ~ '@' ~ caddy_domain, true) | lower }}"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/admin/users"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _immich_sso_login.json.accessToken }}"
+    body_format: json
+    body:
+      name: "{{ item.name }}"
+      email: "{{ _email }}"
+      # Random: the account signs in through Authelia.
+      password: "{{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}"
+      shouldChangePassword: false
+      isAdmin: "{{ 'admins' in item.groups | default([]) }}"
+    status_code: [201]
+  loop: "{{ sso_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: _email not in _immich_sso_users.json | map(attribute='email') | map('lower') | list
+  changed_when: true
+  no_log: true
+
+# The local admin itself always stays an administrator.
+- name: Set the admin rights of existing accounts
+  vars:
+    _email: "{{ item.email | default(item.name ~ '@' ~ caddy_domain, true) | lower }}"
+    _admin: "{{ 'admins' in item.groups | default([]) }}"
+    _account: "{{ _immich_sso_users.json | selectattr('email', 'equalto', _email) | first | default({}) }}"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ immich_listen_port }}/api/admin/users/{{ _account.id }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ _immich_sso_login.json.accessToken }}"
+    body_format: json
+    body:
+      isAdmin: "{{ _admin | bool }}"
+    status_code: [200]
+  loop: "{{ sso_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - _account | length > 0
+    - _email != immich_admin_email | lower
+    - _account.isAdmin | default(false) | bool != _admin | bool
+  changed_when: true
+  no_log: true

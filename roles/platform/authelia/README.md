@@ -50,7 +50,7 @@ Sessions are kept in memory, so applying the config signs everyone out.
 ## OpenID Connect
 
 Apps that declare `oidc_clients` in their `meta/install.yml` (Paperless,
-Nextcloud) sign in through Authelia, see
+Nextcloud, Immich) sign in through Authelia, see
 [docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md). The provider needs
 `authelia_oidc_hmac_secret` and `authelia_oidc_jwk` (an RSA key) from the
 config file; client secrets are stored as hashes. Without such an app the

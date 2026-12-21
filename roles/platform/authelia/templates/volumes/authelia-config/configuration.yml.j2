@@ -86,6 +86,9 @@ identity_providers:
 {% for path in client.redirect_paths %}
           - {{ ('https://' ~ client.subdomain ~ '.' ~ caddy_domain ~ path) | to_json }}
 {% endfor %}
+{% for uri in client.redirect_uris | default([]) %}
+          - {{ uri | to_json }}
+{% endfor %}
         scopes: [openid, profile, email, groups]
         response_types: [code]
         grant_types: [authorization_code]
