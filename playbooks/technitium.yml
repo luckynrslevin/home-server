@@ -1,0 +1,8 @@
+---
+- name: Deploy Technitium DNS Server
+  hosts: homeservers
+  become: true
+  gather_facts: true
+
+  roles:
+    - technitium

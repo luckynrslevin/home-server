@@ -24,6 +24,9 @@ cfg() { python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1])).get
 
 DOMAIN=$(cfg caddy_domain)
 HOST=$(cfg install_hostname)
+# The DNS server under test: user and volume.
+if [[ "$(cfg platform_services)" == *technitium* ]]; then DNS=technitium DNS_VOLUME=technitium-config
+else DNS=pihole DNS_VOLUME=systemd-pihole-etc; fi
 mkdir -p "$W"; chmod 700 "$W"
 export HOMESERVER_CONFIG="$W/config.yml"
 log() { echo "==> $(date +%T) $*"; }
@@ -78,7 +81,7 @@ open(sys.argv[1],"wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBB
   volume_file syncthg systemd-syncthing-config put
   volume_file jellyfin systemd-jellyfin-config put
   volume_file music-assistant music-assistant-data put
-  volume_file pihole systemd-pihole-etc put
+  volume_file "$DNS" "$DNS_VOLUME" put
   volume_file authelia authelia-data put
 }
 
@@ -90,7 +93,7 @@ step_backup() {
 
 step_wipe() {
   local u
-  for u in nextcloud paperless immich jellyfin syncthg music-assistant pihole authelia; do
+  for u in nextcloud paperless immich jellyfin syncthg music-assistant "$DNS" authelia; do
     as "$u" systemctl --user stop '*.service' 2>/dev/null || true
     as "$u" podman pod rm -fa >/dev/null; as "$u" podman rm -fa >/dev/null
     as "$u" podman volume prune -af >/dev/null
@@ -116,7 +119,7 @@ step_check() {
   check "immich photo" 1 "$(immich_assets 2>&1)"
   local x
   for x in nextcloud:nextcloud-data paperless:paperless-media syncthg:systemd-syncthing-data syncthg:systemd-syncthing-config \
-           jellyfin:systemd-jellyfin-config music-assistant:music-assistant-data pihole:systemd-pihole-etc authelia:authelia-data; do
+           jellyfin:systemd-jellyfin-config music-assistant:music-assistant-data "$DNS:$DNS_VOLUME" authelia:authelia-data; do
     check "file and owner in ${x#*:}" "$MARK" "$(volume_file "${x%%:*}" "${x#*:}" show 2>&1)"
   done
   # Single sign-on needs Authelia's and the apps' databases to match.

@@ -1,0 +1,122 @@
+---
+# Covers what the Pi-hole checks cover. Queries go to the local server
+# directly, not through systemd-resolved, except where that is the point.
+- name: Flush systemd-resolved DNS cache before verification
+  become: true
+  ansible.builtin.command: resolvectl flush-caches
+  changed_when: false
+
+- name: Verify systemd-resolved sends every query to Technitium
+  become: true
+  ansible.builtin.command: resolvectl status
+  register: _technitium_verify_resolved
+  changed_when: false
+  failed_when: >-
+    _technitium_verify_resolved.stdout is not search('DNS Servers: 127\.0\.0\.1:1053\s*\n')
+    or _technitium_verify_resolved.stdout is not search('DNS Domain: ~\.')
+
+# Check mode: reports what a deploy would change, without changing it.
+- name: Verify settings and zones match the config file
+  technitium_config:
+    url: "http://127.0.0.1:{{ technitium_web_port }}"
+    password: "{{ technitium_admin_password }}"
+    settings: "{{ technitium_settings }}"
+    zones: "{{ technitium_zones }}"
+    wait_blocklists: true
+  check_mode: true
+  register: _technitium_verify
+  changed_when: false
+  failed_when: _technitium_verify.failed | default(false) or _technitium_verify.changes | default([]) | length > 0
+
+- name: Verify block lists are loaded and no other resolver is used
+  ansible.builtin.assert:
+    that:
+      - _technitium_verify.block_list_zones > 0 or technitium_block_lists | length == 0
+      - _technitium_verify.forwarders == technitium_forwarders
+    fail_msg: >-
+      {{ _technitium_verify.block_list_zones }} blocked domains loaded,
+      forwarders {{ _technitium_verify.forwarders }}. Check the block list
+      URLs and the log in the web console.
+
+# Technitium keeps every list it could download in a file named after the
+# SHA-256 of its address, and skips the others with only a log entry.
+- name: Verify every block list was downloaded
+  become: true
+  become_user: technitium
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.technitium.uid }}"
+  ansible.builtin.command:
+    cmd: "podman exec technitium test -s /etc/dns/blocklists/{{ item | hash('sha256') }}"
+    chdir: /tmp
+  loop: "{{ technitium_block_lists }}"
+  register: _technitium_verify_lists
+  retries: 12
+  delay: 5
+  until: _technitium_verify_lists.rc == 0
+  changed_when: false
+
+# A downloaded list stays in use when its address stops working later.
+- name: Check that the block list addresses still work
+  ansible.builtin.uri:
+    url: "{{ item }}"
+    method: HEAD
+  loop: "{{ technitium_block_lists }}"
+  register: _technitium_verify_urls
+  retries: 3
+  delay: 5
+  until: _technitium_verify_urls.status == 200
+  failed_when: false
+
+- name: Warn about block lists that can no longer be updated
+  ansible.builtin.debug:
+    msg: "WARNING: block list not reachable (HTTP {{ item.status }}): {{ item.item }}"
+  loop: "{{ _technitium_verify_urls.results | rejectattr('status', 'equalto', 200) | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Verify a legitimate name resolves
+  ansible.builtin.command: "dig @127.0.0.1 -p 1053 +short +time=5 +tries=3 {{ technitium_verify_canary_legit }} A"
+  register: _technitium_verify_legit
+  changed_when: false
+  failed_when: >-
+    _technitium_verify_legit.rc != 0
+    or _technitium_verify_legit.stdout_lines | select('match', '^[0-9.]+$') | reject('equalto', '0.0.0.0') | list | length == 0
+
+- name: Verify a blocked name is sinkholed
+  ansible.builtin.command: "dig @127.0.0.1 -p 1053 +short +time=5 +tries=3 {{ technitium_verify_canary_blocked }} A"
+  register: _technitium_verify_blocked
+  changed_when: false
+  failed_when: _technitium_verify_blocked.stdout | trim != '0.0.0.0'
+  when: technitium_block_lists | length > 0
+
+# With forwarders the result depends on what they answer.
+- name: Verify a name with a broken DNSSEC signature is refused
+  ansible.builtin.command: "dig @127.0.0.1 -p 1053 +time=10 +tries=2 {{ technitium_verify_canary_dnssec }} A"
+  register: _technitium_verify_dnssec
+  changed_when: false
+  failed_when: "'status: SERVFAIL' not in _technitium_verify_dnssec.stdout"
+  when: technitium_forwarders | length == 0
+
+- name: Verify the web UIs resolve to this host, also for the host itself
+  ansible.builtin.command: "dig {{ item }} +short +time=5 +tries=3 technitium-check.{{ caddy_domain }} A"
+  loop:
+    - "@127.0.0.1 -p 1053"
+    - "@{{ ansible_default_ipv4.address }}"
+    - "@127.0.0.53"
+  register: _technitium_verify_local
+  changed_when: false
+  failed_when: _technitium_verify_local.stdout | trim != ansible_default_ipv4.address
+
+- name: Verify custom records also answer the IPv6 query
+  ansible.builtin.command: "dig @127.0.0.1 -p 1053 +time=5 +tries=3 {{ item.hostname }} AAAA"
+  loop: "{{ technitium_local_dns_records }}"
+  register: _technitium_verify_records
+  changed_when: false
+  failed_when: "'status: NOERROR' not in _technitium_verify_records.stdout"
+
+- name: Verify the API refuses requests without a password
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ technitium_web_port }}/api/settings/get"
+    return_content: true
+  register: _technitium_verify_noauth
+  failed_when: _technitium_verify_noauth.json.status | default('') == 'ok'

@@ -1,0 +1,32 @@
+[Unit]
+Description=Technitium DNS Server
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+ContainerName=technitium
+Image={{ technitium_image }}
+
+Volume=technitium-config.volume:/etc/dns
+Volume=technitium-logs.volume:/var/log/technitium/dns
+
+# Read only on the very first start. Everything else, and later password
+# changes, go through the API (tasks/main.yml).
+Secret=technitium_admin_password,type=mount,target=/run/secrets/admin_password
+Environment=DNS_SERVER_ADMIN_PASSWORD_FILE=/run/secrets/admin_password
+Environment=DNS_SERVER_LOG_FOLDER_PATH=/var/log/technitium/dns
+
+Environment=DNS_SERVER_WEB_SERVICE_HTTP_PORT={{ technitium_web_port }}
+
+# The port forwarding of rootless Podman (pasta) loses DNS queries when many
+# arrive at once. Port 1053 is set through the API (vars/main.yml); until
+# then the server cannot open its default port 53, which is only logged.
+Network=host
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target default.target

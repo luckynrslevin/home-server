@@ -18,6 +18,7 @@
       - caddy
       - authelia
       - pihole
+      - technitium
       - syncthing
       - paperless-ngx
       - jellyfin

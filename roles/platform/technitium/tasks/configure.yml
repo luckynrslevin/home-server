@@ -1,0 +1,24 @@
+---
+- name: Apply settings and local zones
+  block:
+    - name: Apply settings and local zones through the API
+      technitium_config: &technitium_state
+        url: "http://127.0.0.1:{{ technitium_web_port }}"
+        password: "{{ technitium_admin_password }}"
+        settings: "{{ technitium_settings }}"
+        zones: "{{ technitium_zones }}"
+        wait_blocklists: true
+      register: _technitium_config
+  rescue:
+    # Another password than in the config file: changed in the web console,
+    # in the config file, or by restoring an older backup.
+    - name: Stop unless the password was refused
+      ansible.builtin.fail:
+        msg: "{{ _technitium_config.msg | default('Technitium could not be configured') }}"
+      when: not (_technitium_config.password_refused | default(false))
+
+    - name: Reset the admin password
+      ansible.builtin.include_tasks: reset-password.yml
+
+    - name: Set the password of the config file and apply the settings
+      technitium_config: *technitium_state

@@ -1,0 +1,136 @@
+---
+# The port forward 53 -> 1053 only catches queries from other machines. The
+# host itself also sends queries to its own LAN address, because that is the
+# DNS server the router announces, and would find port 53 closed. A firewalld
+# policy redirects those; queries to any other server are not touched.
+# (The direct rules the pihole role uses need iptables, which AlmaLinux 10
+# does not have: firewalld stores them but only logs INVALID_IPV.)
+- name: Read the firewall policy for queries of the host itself
+  become: true
+  ansible.builtin.command: firewall-cmd --permanent --policy dns-local --list-rich-rules
+  register: _technitium_policy
+  changed_when: false
+  failed_when: false
+
+- name: Create the firewall policy
+  become: true
+  ansible.builtin.command: "firewall-cmd --permanent {{ item }}"
+  loop:
+    - --new-policy dns-local
+    - --policy dns-local --add-ingress-zone HOST
+    - --policy dns-local --add-egress-zone ANY
+  when: _technitium_policy.rc != 0
+  changed_when: true
+  notify: Reload firewalld
+
+- name: Set the rules of the firewall policy
+  become: true
+  ansible.builtin.command:
+    argv:
+      - firewall-cmd
+      - --permanent
+      - --policy
+      - dns-local
+      - "--{{ item.0 }}-rich-rule"
+      - "{{ item.1 }}"
+  loop: >-
+    {{ (['add'] | product(_technitium_rules | difference(_technitium_present)) | list)
+       + (['remove'] | product(_technitium_present | difference(_technitium_rules)) | list) }}
+  vars:
+    _technitium_present: "{{ _technitium_policy.stdout_lines if _technitium_policy.rc == 0 else [] }}"
+    _technitium_ip: "{{ ansible_default_ipv4.address }}"
+    # Written the way firewall-cmd lists them, to compare.
+    _technitium_rules:
+      - >-
+        rule family="ipv4" destination address="{{ _technitium_ip }}"
+        forward-port port="53" protocol="tcp" to-port="1053" to-addr="{{ _technitium_ip }}"
+      - >-
+        rule family="ipv4" destination address="{{ _technitium_ip }}"
+        forward-port port="53" protocol="udp" to-port="1053" to-addr="{{ _technitium_ip }}"
+  changed_when: true
+  notify: Reload firewalld
+
+- name: Flush handlers so the firewalld reload happens now
+  ansible.builtin.meta: flush_handlers
+
+- name: Install systemd-resolved
+  become: true
+  ansible.builtin.dnf:
+    name: systemd-resolved
+    state: present
+
+- name: Enable and start systemd-resolved
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    enabled: true
+    state: started
+
+- name: Point /etc/resolv.conf at systemd-resolved stub
+  become: true
+  ansible.builtin.file:
+    src: /run/systemd/resolve/stub-resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+
+# systemd-resolved changes to TCP when Technitium does not answer in time,
+# e.g. while the host boots. SELinux allows it TCP only to DNS ports: without
+# this label the host then has no DNS at all, although Technitium is running.
+- name: Let systemd-resolved reach Technitium over TCP (SELinux)
+  become: true
+  when: ansible_facts['selinux']['status'] | default('disabled') == 'enabled'
+  block:
+    - name: Install the SELinux management tool
+      ansible.builtin.package:
+        name: policycoreutils-python-utils
+        state: present
+
+    - name: Read the SELinux port labels
+      ansible.builtin.command: semanage port --list --locallist --noheading
+      register: _technitium_ports
+      changed_when: false
+
+    - name: Label port 1053 as a DNS port
+      ansible.builtin.command: semanage port --add --type dns_port_t --proto tcp 1053
+      when: _technitium_ports.stdout is not search('dns_port_t +tcp .*[ ,]1053([^0-9]|$)')
+      changed_when: true
+
+- name: Create systemd-resolved drop-in directory
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Remove DNS drop-ins that would add other servers
+  become: true
+  ansible.builtin.file:
+    path: "/etc/systemd/resolved.conf.d/{{ item }}"
+    state: absent
+  loop: [temp-dns.conf, pihole.conf, 20-pihole.conf]
+  register: _technitium_dropins
+
+# "Domains=~." sends every query here. Without it systemd-resolved also asks
+# the DNS server of the network interface (the router) and takes the faster
+# answer. The empty "DNS=" and "DNSOverTLS=no" undo the os-base drop-in.
+- name: Configure systemd-resolved to use Technitium
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/20-technitium.conf
+    content: |
+      [Resolve]
+      DNS=
+      DNS=127.0.0.1:1053
+      DNSOverTLS=no
+      Domains=~.
+      DNSStubListener=yes
+    mode: "0644"
+  register: _technitium_resolved
+
+- name: Restart systemd-resolved # noqa: no-handler
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted
+  when: _technitium_resolved.changed or _technitium_dropins.changed

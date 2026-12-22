@@ -1,0 +1,26 @@
+# Install spec of the role, see roles/META-SCHEMA.md.
+
+display_name: "Technitium DNS"
+description: "Ad-blocking, recursive DNS server (evaluation, instead of Pi-hole)"
+
+inventory_vars:
+  - name: technitium_admin_password
+    type: secret
+    generator: "openssl rand -hex 24"
+    user_facing: true
+
+side_effects:
+  caddy_reverse_proxy_services:
+    - { subdomain: dns, port: 5380, label: "DNS console", sso: true, admin_only: true }
+  my_linux_users:
+    technitium:
+      uid: 1018
+      gid: 1018
+
+on_remove:
+  inventory_vars_to_clear: []
+  inventory_vars_to_clear_on_purge:
+    - technitium_admin_password
+  volumes_to_preserve_unless_purge:
+    - technitium-config
+    - technitium-logs

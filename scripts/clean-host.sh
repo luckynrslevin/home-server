@@ -40,7 +40,7 @@ if [[ $EUID -eq 0 ]]; then
     exit 1
 fi
 
-SERVICE_USERS=(shairport syncthg pihole jukebox paperless jellyfin webproxy music-assistant nextcloud immich authelia)
+SERVICE_USERS=(shairport syncthg pihole jukebox paperless jellyfin webproxy music-assistant nextcloud immich authelia technitium)
 
 # ---- Stop and remove containers ----
 info "Stopping containers and cleaning podman state..."
@@ -94,7 +94,7 @@ sudo rm -f /var/log/home-server-backup.log
 # ---- Remove resolved/modprobe overrides ----
 info "Removing system overrides..."
 
-sudo rm -f /etc/systemd/resolved.conf.d/pihole.conf
+sudo rm -f /etc/systemd/resolved.conf.d/{pihole,20-pihole,20-technitium}.conf
 sudo rm -f /etc/modprobe.d/blacklist.conf
 sudo rm -f /etc/asound.conf
 sudo systemctl restart systemd-resolved 2>/dev/null || true
@@ -105,6 +105,7 @@ info "Removing firewall rules..."
 for port in $(sudo firewall-cmd --list-ports 2>/dev/null); do
     sudo firewall-cmd --permanent --remove-port="$port" 2>/dev/null || true
 done
+sudo firewall-cmd --permanent --delete-policy=dns-local 2>/dev/null || true
 for fwd in $(sudo firewall-cmd --list-forward-ports 2>/dev/null); do
     sudo firewall-cmd --permanent --remove-forward-port="$fwd" 2>/dev/null || true
 done

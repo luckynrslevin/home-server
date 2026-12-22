@@ -1,0 +1,40 @@
+# The state tasks/main.yml deploys and tasks/verify.yml checks.
+technitium_settings: >-
+  {{ {'dnsServerDomain': 'dns.' ~ caddy_domain,
+      'dnsServerLocalEndPoints': ['0.0.0.0:1053', '[::]:1053'],
+      'recursion': 'AllowOnlyForPrivateNetworks',
+      'forwarders': technitium_forwarders,
+      'dnssecValidation': true,
+      'qnameMinimization': true,
+      'enableBlocking': true,
+      'blockingType': 'AnyAddress',
+      'blockListUrls': technitium_block_lists,
+      'blockListUpdateIntervalHours': technitium_block_list_hours,
+      'qpmLimitBypassList': technitium_rate_limit_bypass,
+      'logQueries': false,
+      'maxLogFileDays': technitium_log_days,
+      'maxStatFileDays': technitium_stats_days}
+     | combine(technitium_settings_extra) }}
+
+# "this-server" overrides only the listed names; everything else below the
+# domain (e.g. the _acme-challenge TXT records) is still resolved normally.
+technitium_zones: >-
+  {{ [{'name': caddy_domain, 'forwarder': 'this-server',
+       'records': [{'name': caddy_domain, 'ip': ansible_default_ipv4.address},
+                   {'name': '*.' ~ caddy_domain, 'ip': ansible_default_ipv4.address}]}]
+     + ([{'name': technitium_domain_name, 'forwarder': technitium_local_router}]
+        if technitium_local_router and technitium_domain_name else [])
+     + ([{'name': technitium_local_network, 'forwarder': technitium_local_router}]
+        if technitium_local_router and technitium_local_network else [])
+     + _technitium_record_zones }}
+
+# Each custom record is a zone of its own, so that it works in any domain.
+# No forwarder: Technitium answers the IPv6 query itself with "no address".
+# A forwarder would say "no such name", and musl then gives up on the name.
+_technitium_record_zones: >-
+  {%- set zones = [] -%}
+  {%- for r in technitium_local_dns_records -%}
+  {%- set _ = zones.append({'name': r.hostname,
+                            'records': [{'name': r.hostname, 'ip': r.ip}]}) -%}
+  {%- endfor -%}
+  {{ zones }}
