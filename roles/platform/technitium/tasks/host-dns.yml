@@ -1,26 +1,52 @@
 ---
-# Same as in the pihole role, which explains the reasons: the firewalld port
-# forward misses queries the host sends to its own LAN address, and
-# systemd-resolved must ask the local server only.
-- name: Check if OUTPUT-chain DNS redirect rules already exist
+# The port forward 53 -> 1053 only catches queries from other machines. The
+# host itself also sends queries to its own LAN address, because that is the
+# DNS server the router announces, and would find port 53 closed. A firewalld
+# policy redirects those; queries to any other server are not touched.
+# (The direct rules the pihole role uses need iptables, which AlmaLinux 10
+# does not have: firewalld stores them but only logs INVALID_IPV.)
+- name: Read the firewall policy for queries of the host itself
   become: true
-  ansible.builtin.command: >-
-    firewall-cmd --permanent --direct --query-rule ipv4 nat OUTPUT 0
-    -d {{ ansible_default_ipv4.address }} -p {{ item }} --dport 53 -j REDIRECT --to-ports 1053
-  register: _technitium_redirect
+  ansible.builtin.command: firewall-cmd --permanent --policy dns-local --list-rich-rules
+  register: _technitium_policy
   changed_when: false
   failed_when: false
-  loop: [tcp, udp]
 
-- name: Add OUTPUT-chain DNS redirect rules
+- name: Create the firewall policy
   become: true
-  ansible.builtin.command: >-
-    firewall-cmd --permanent --direct --add-rule ipv4 nat OUTPUT 0
-    -d {{ ansible_default_ipv4.address }} -p {{ item.item }} --dport 53 -j REDIRECT --to-ports 1053
-  loop: "{{ _technitium_redirect.results | default([]) }}"
-  loop_control:
-    label: "{{ item.item | default('?') }}"
-  when: item.rc != 0
+  ansible.builtin.command: "firewall-cmd --permanent {{ item }}"
+  loop:
+    - --new-policy dns-local
+    - --policy dns-local --add-ingress-zone HOST
+    - --policy dns-local --add-egress-zone ANY
+  when: _technitium_policy.rc != 0
+  changed_when: true
+  notify: Reload firewalld
+
+- name: Set the rules of the firewall policy
+  become: true
+  ansible.builtin.command:
+    argv:
+      - firewall-cmd
+      - --permanent
+      - --policy
+      - dns-local
+      - "--{{ item.0 }}-rich-rule"
+      - "{{ item.1 }}"
+  loop: >-
+    {{ (['add'] | product(_technitium_rules | difference(_technitium_present)) | list)
+       + (['remove'] | product(_technitium_present | difference(_technitium_rules)) | list) }}
+  vars:
+    _technitium_present: "{{ _technitium_policy.stdout_lines if _technitium_policy.rc == 0 else [] }}"
+    _technitium_ip: "{{ ansible_default_ipv4.address }}"
+    # Written the way firewall-cmd lists them, to compare.
+    _technitium_rules:
+      - >-
+        rule family="ipv4" destination address="{{ _technitium_ip }}"
+        forward-port port="53" protocol="tcp" to-port="1053" to-addr="{{ _technitium_ip }}"
+      - >-
+        rule family="ipv4" destination address="{{ _technitium_ip }}"
+        forward-port port="53" protocol="udp" to-port="1053" to-addr="{{ _technitium_ip }}"
   changed_when: true
   notify: Reload firewalld
 

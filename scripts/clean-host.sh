@@ -105,6 +105,7 @@ info "Removing firewall rules..."
 for port in $(sudo firewall-cmd --list-ports 2>/dev/null); do
     sudo firewall-cmd --permanent --remove-port="$port" 2>/dev/null || true
 done
+sudo firewall-cmd --permanent --delete-policy=dns-local 2>/dev/null || true
 for fwd in $(sudo firewall-cmd --list-forward-ports 2>/dev/null); do
     sudo firewall-cmd --permanent --remove-forward-port="$fwd" 2>/dev/null || true
 done

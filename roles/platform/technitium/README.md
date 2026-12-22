@@ -47,6 +47,8 @@ required (at least 12 characters), e.g. from `openssl rand -hex 24`.
 ## Ports, volumes, web console
 
 - **53** tcp and udp, forwarded to 1053 for the rootless container
+  (firewalld policy `dns-local` does the same for queries the host sends to
+  its own LAN address)
 - Web console: `https://dns.<caddy_domain>`, behind Authelia (admins only) if
   that is deployed, then the console's own login
 - `technitium-config` (backed up): settings, zones, accounts, block lists
