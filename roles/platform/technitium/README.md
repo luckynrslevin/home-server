@@ -62,10 +62,13 @@ required (at least 12 characters), e.g. from `openssl rand -hex 24`.
 
 ## Known limits
 
-- **Custom records have an IPv4 address only.** For any other type the query
-  goes on to the forwarder of the zone. For a name in the local domain the
-  router then answers "no such name" to the IPv6 query, and some programs
-  (musl, so Alpine images) treat the name as unknown.
+- **Custom records replace the whole name.** Technitium answers everything for
+  that name and the names below it, so a record for `example.com` hides the real
+  `www.example.com`. Records have an IPv4 address only.
+- **Containers also know the DNS server of the network interface.** Podman
+  copies it from the host. If that is not this host (e.g. the router still
+  announces itself), Alpine based containers ask both at once and may not find
+  custom records. Let the router announce this host as the DNS server.
 - **Firewalls that block outside DNS** need an exception for this host, on
   port 53 over UDP and TCP. If the exception covers IPv4 only, the propagation
   check of Caddy can fail, because it may ask the DNS provider over IPv6. Set

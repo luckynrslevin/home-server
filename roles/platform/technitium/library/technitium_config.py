@@ -27,9 +27,11 @@ options:
     elements: dict
     default: []
     description: >-
-      Conditional forwarder zones. C(name) (domain, or a network in CIDR
-      notation for its reverse zone), C(forwarder) (IP address or
-      C(this-server)) and C(records), a list of C(name) and C(ip).
+      C(name) (domain, or a network in CIDR notation for its reverse zone)
+      and C(records), a list of C(name) and C(ip). With C(forwarder) (IP
+      address or C(this-server)) a conditional forwarder zone, which asks
+      there for everything it does not contain; without it a primary zone,
+      which answers everything itself.
       Zones and records made by this module carry a comment; those that are
       no longer listed are deleted. Everything else is left alone.
   wait_blocklists: {type: bool, default: false, description: Load the block lists if there are none yet and wait for them.}
@@ -104,19 +106,27 @@ def wanted_zones(zones):
     for zone in zones:
         name = reverse_zone(zone["name"]) if "/" in zone["name"] else zone["name"].rstrip(".").lower()
         entries = result.setdefault(name, set())
-        entries.add((name, "FWD", str(zone["forwarder"])))
+        if zone.get("forwarder"):
+            entries.add((name, "FWD", str(zone["forwarder"])))
         for record in zone.get("records") or []:
             entries.add((record["name"].rstrip(".").lower(), "A", str(record["ip"])))
     return result
 
 
-def managed(api, zone):
-    found = set()
+def zone_type(entries):
+    return "Forwarder" if any(kind == "FWD" for _, kind, _ in entries) else "Primary"
+
+
+def records(api, zone):
+    """Records of this module, and whether the zone also has others."""
+    ours, others = set(), False
     for record in api("zones/records/get", domain=zone, zone=zone, listZone="true")["records"]:
         if record.get("comments") == MARK and record["type"] in ("A", "FWD"):
             data = record["rData"]
-            found.add((record["name"].lower(), record["type"], data.get("ipAddress") or data.get("forwarder")))
-    return found
+            ours.add((record["name"].lower(), record["type"], data.get("ipAddress") or data.get("forwarder")))
+        elif record["type"] not in ("SOA", "NS"):  # every new zone has these
+            others = True
+    return ours, others
 
 
 def record_params(zone, entry):
@@ -130,19 +140,34 @@ def sync_zones(api, zones, check, changes):
     wanted = wanted_zones(zones)
     existing = {z["name"].lower(): z for z in api("zones/list")["zones"] if not z.get("internal")}
     for name in sorted(set(existing) - set(wanted)):
-        if existing[name]["type"] == "Forwarder" and managed(api, name):
-            changes.append(f"zone {name}: delete")
-            if not check:
+        if existing[name]["type"] not in ("Forwarder", "Primary"):
+            continue
+        ours, others = records(api, name)
+        if ours:
+            changes.append(f"zone {name}: delete" + (" own records" if others else ""))
+            if not check and others:
+                for entry in sorted(ours):
+                    api("zones/records/delete", **record_params(name, entry))
+            elif not check:
                 api("zones/delete", zone=name)
     for name in sorted(wanted):
-        if name not in existing:
-            changes.append(f"zone {name}: create")
+        kind = zone_type(wanted[name])
+        found = existing[name]["type"] if name in existing else None
+        current = set()
+        if found:
+            if found in ("Forwarder", "Primary"):
+                current, others = records(api, name)
+            if found not in ("Forwarder", "Primary") or (others and (not current or found != kind)):
+                raise ApiError(f"zone {name} has records made by hand; delete the zone or drop it from the config")
+        if found != kind:
+            current = set()
+            changes.append(f"zone {name}: {'change to' if found else 'create'} {kind}")
             if check:
                 continue
-            api("zones/create", zone=name, type="Forwarder", initializeForwarder="false")
-        elif existing[name]["type"] != "Forwarder":
-            raise ApiError(f"zone {name} exists with type {existing[name]['type']}; delete or rename it")
-        current = managed(api, name)
+            if found:
+                api("zones/delete", zone=name)
+            extra = {"initializeForwarder": "false"} if kind == "Forwarder" else {}
+            api("zones/create", zone=name, type=kind, **extra)
         # Add before deleting, so that a name is never without an answer.
         for entry in sorted(wanted[name] - current):
             changes.append(f"zone {name}: add {' '.join(entry)}")

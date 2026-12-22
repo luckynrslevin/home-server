@@ -28,10 +28,12 @@ technitium_zones: >-
      + _technitium_record_zones }}
 
 # Each custom record is a zone of its own, so that it works in any domain.
+# No forwarder: Technitium answers the IPv6 query itself with "no address".
+# A forwarder would say "no such name", and musl then gives up on the name.
 _technitium_record_zones: >-
   {%- set zones = [] -%}
   {%- for r in technitium_local_dns_records -%}
-  {%- set _ = zones.append({'name': r.hostname, 'forwarder': 'this-server',
+  {%- set _ = zones.append({'name': r.hostname,
                             'records': [{'name': r.hostname, 'ip': r.ip}]}) -%}
   {%- endfor -%}
   {{ zones }}

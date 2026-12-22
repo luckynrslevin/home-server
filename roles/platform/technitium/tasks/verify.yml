@@ -107,6 +107,13 @@
   changed_when: false
   failed_when: _technitium_verify_local.stdout | trim != ansible_default_ipv4.address
 
+- name: Verify custom records also answer the IPv6 query
+  ansible.builtin.command: "dig @127.0.0.1 -p 1053 +time=5 +tries=3 {{ item.hostname }} AAAA"
+  loop: "{{ technitium_local_dns_records }}"
+  register: _technitium_verify_records
+  changed_when: false
+  failed_when: "'status: NOERROR' not in _technitium_verify_records.stdout"
+
 - name: Verify the API refuses requests without a password
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ technitium_web_port }}/api/settings/get"
