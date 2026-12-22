@@ -103,10 +103,11 @@ The role:
 
 ## Restore
 
-The generic restore re-imports the tar/rsync/pgdump artifacts and
-restarts the pod. After that, `tasks/restore.yml` runs
-`occ maintenance:repair --include-expensive` to re-validate the file
-index against the on-disk files.
+The generic restore brings back `nextcloud-config` and `nextcloud-data` and
+restarts the pod. After that, `tasks/restore.yml` sets Nextcloud's database
+login from the restored `config.php`, recreates the database from the dump and
+runs `occ maintenance:data-fingerprint` (sync clients then ask before they
+change files) and `occ maintenance:repair --include-expensive`.
 
 ```bash
 ansible-playbook playbooks/restore.yml --limit <host> --tags nextcloud

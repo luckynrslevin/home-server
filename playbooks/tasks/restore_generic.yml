@@ -59,6 +59,11 @@
 # accepting upgrade-on-first-start migrations).
 # ===================================================================
 
+# Facts outlive the previous service of the same run.
+- name: "{{ svc._role_name | upper }}: forget the previous service's image manifest"
+  ansible.builtin.set_fact:
+    _image_manifest: []
+
 - name: "{{ svc._role_name | upper }}: find latest image manifest"
   ansible.builtin.shell: >-
     ls -t {{ restore_root }}/{{ svc._role_name }}/images/*.json 2>/dev/null | head -1
@@ -110,7 +115,7 @@
   loop: "{{ _image_manifest | default([]) | zip(_current_digests.results | default([])) | list }}"
   loop_control:
     label: "{{ item.0.name }}"
-  when: _image_manifest is defined
+  when: _image_manifest | length > 0
 
 # --- Stop the service (before pulling/tagging so nothing races) ---
 - name: "{{ svc._role_name | upper }}: stop service"
@@ -152,32 +157,49 @@
     label: "{{ item.name }}"
   when:
     - restore_pin_images | default(true)
-    - _image_manifest is defined
+    - _image_manifest | length > 0
   register: _pin_result
   changed_when: '"pinning" in _pin_result.stdout'
   failed_when: false
 
 # --- Restore tar volumes ---
+# An import does not set owner and mode of the volume's top directory. They
+# are taken from the volume of the deployed app, or e.g. Nextcloud cannot
+# write to its config directory.
 - name: "{{ svc._role_name | upper }}: restore tar volume {{ item.item.name }}"
   ansible.builtin.shell: |
+    set -o pipefail
     cd /tmp
-    sudo -u {{ svc.service_user }} podman volume rm {{ item.item.name }} || true
-    sudo -u {{ svc.service_user }} podman volume create {{ item.item.name }}
-    gunzip -c "{{ item.stdout }}" | \
-        sudo -u {{ svc.service_user }} podman volume import {{ item.item.name }} -
+    as_user() { sudo -u {{ svc.service_user }} "$@"; }
+    mountpoint() { as_user podman volume inspect {{ item.item.name }} --format '{% raw %}{{.Mountpoint}}{% endraw %}'; }
+    top=$(as_user podman unshare stat -c '%u:%g %a' "$(mountpoint)" 2>/dev/null)
+    as_user podman volume rm {{ item.item.name }} || true
+    as_user podman volume create {{ item.item.name }}
+    gunzip -c "{{ item.stdout }}" | as_user podman volume import {{ item.item.name }} - || exit 1
+    if [ -n "$top" ]; then
+        as_user podman unshare chown "${top% *}" "$(mountpoint)" &&
+        as_user podman unshare chmod "${top#* }" "$(mountpoint)"
+    fi
+  args:
+    executable: /bin/bash
   loop: "{{ _tar_latest.results | default([]) }}"
   loop_control:
     label: "{{ item.item.name }}"
 
 # --- Restore rsync volumes (skip opt-in ones) ---
+# The NAS does not keep owners. New files would belong to the container's
+# root, so they get the owner of the volume itself, which the app has set
+# when it was deployed (e.g. www-data for Nextcloud).
 - name: "{{ svc._role_name | upper }}: rsync restore {{ item.name }}"
   ansible.builtin.shell: |
+    set -e
     cd /tmp
     MP=$(sudo -u {{ svc.service_user }} podman volume inspect {{ item.name }} \
         --format='{% raw %}{{.Mountpoint}}{% endraw %}')
     sudo -u {{ svc.service_user }} podman unshare rsync -a --delete \
         --no-owner --no-group --numeric-ids \
         "{{ restore_root }}/{{ svc._role_name }}/{{ item.name }}/" "$MP/"
+    sudo -u {{ svc.service_user }} podman unshare chown -R --reference="$MP" "$MP"
   loop: >-
     {{ svc.volumes
        | selectattr('method', 'equalto', 'rsync')
@@ -198,10 +220,11 @@
 
 # --- Run post-restore hook if defined ---
 - name: "{{ svc._role_name | upper }}: run post-restore tasks"
-  ansible.builtin.include_tasks:
-    file: "{{ lookup('ansible.builtin.first_found', [
-                playbook_dir + '/../roles/platform/' + svc._role_name + '/tasks/' + svc.post_restore_tasks,
-                playbook_dir + '/../roles/apps/'     + svc._role_name + '/tasks/' + svc.post_restore_tasks]) }}"
+  # As a role, so that the hook sees the role's defaults (ports, database
+  # names) and the config file still wins over them.
+  ansible.builtin.include_role:
+    name: "{{ svc._role_name }}"
+    tasks_from: "{{ svc.post_restore_tasks }}"
     # Without this, `restore.yml --tags <service>` skips every task in the hook.
     apply:
       tags: ["{{ svc._role_name }}"]
