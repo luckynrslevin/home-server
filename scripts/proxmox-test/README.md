@@ -22,6 +22,7 @@ The server installs the code **from GitHub**, so a branch must be pushed before
 | 4 | Wait until `/var/lib/homeserver/firstboot.done` exists | first boot fails or takes longer than `TIMEOUT_MIN` (90) |
 | 5 | Apply the stored config again, then run `site.yml --tags verify` | the host does not run from its config file, the second apply or a check fails, or a deployed service ran no check |
 | 6 | From this machine: resolve every Caddy site and request it | DNS does not point to the VM, HTTP status is not 200, certificate is for another name |
+| 7 | Reboot the VM, run the checks of step 5 and 6 again | no SSH after 5 minutes, a system service failed, or a check fails: something does not start by itself |
 | always | Delete the ISO on Proxmox and locally (it contains all secrets) | |
 
 The VM keeps running for inspection; the next run replaces it. The plaintext
