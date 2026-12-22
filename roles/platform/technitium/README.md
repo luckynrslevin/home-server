@@ -59,3 +59,15 @@ required (at least 12 characters), e.g. from `openssl rand -hex 24`.
 - Sign-in through Authelia (OpenID Connect) instead of the second login
 - Query log per client in the web console (needs a Technitium app)
 - Measurements and tests listed in #334
+
+## Known limits
+
+- **Custom records have an IPv4 address only.** For any other type the query
+  goes on to the forwarder of the zone. For a name in the local domain the
+  router then answers "no such name" to the IPv6 query, and some programs
+  (musl, so Alpine images) treat the name as unknown.
+- **Firewalls that block outside DNS** need an exception for this host, on
+  port 53 over UDP and TCP. If the exception covers IPv4 only, the propagation
+  check of Caddy can fail, because it may ask the DNS provider over IPv6. Set
+  `caddy_acme_resolvers` to a resolver Caddy can reach, or
+  `caddy_acme_propagation_timeout: "-1"`.

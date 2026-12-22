@@ -89,13 +89,19 @@
   loop: [temp-dns.conf, pihole.conf, 20-pihole.conf]
   register: _technitium_dropins
 
+# "Domains=~." sends every query here. Without it systemd-resolved also asks
+# the DNS server of the network interface (the router) and takes the faster
+# answer. The empty "DNS=" and "DNSOverTLS=no" undo the os-base drop-in.
 - name: Configure systemd-resolved to use Technitium
   become: true
   ansible.builtin.copy:
     dest: /etc/systemd/resolved.conf.d/20-technitium.conf
     content: |
       [Resolve]
+      DNS=
       DNS=127.0.0.1:1053
+      DNSOverTLS=no
+      Domains=~.
       DNSStubListener=yes
     mode: "0644"
   register: _technitium_resolved

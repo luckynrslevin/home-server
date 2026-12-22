@@ -6,12 +6,14 @@
   ansible.builtin.command: resolvectl flush-caches
   changed_when: false
 
-- name: Verify systemd-resolved points at Technitium on 127.0.0.1:1053
+- name: Verify systemd-resolved sends every query to Technitium
   become: true
   ansible.builtin.command: resolvectl status
   register: _technitium_verify_resolved
   changed_when: false
-  failed_when: "'127.0.0.1:1053' not in _technitium_verify_resolved.stdout"
+  failed_when: >-
+    _technitium_verify_resolved.stdout is not search('DNS Servers: 127\.0\.0\.1:1053\s*\n')
+    or _technitium_verify_resolved.stdout is not search('DNS Domain: ~\.')
 
 # Check mode: reports what a deploy would change, without changing it.
 - name: Verify settings and zones match the config file
