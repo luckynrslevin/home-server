@@ -1,7 +1,10 @@
 ---
 # Container images
-nextcloud_image: "docker.io/library/nextcloud:apache"
-nextcloud_postgres_image: "public.ecr.aws/docker/library/postgres:16"
+# Nextcloud cannot skip a major version: raise it one at a time.
+nextcloud_image: "docker.io/library/nextcloud:35-apache"
+# The OS release is part of the tag: a different C library can change the
+# sort order of text and damage indexes.
+nextcloud_postgres_image: "public.ecr.aws/docker/library/postgres:16-trixie"
 nextcloud_redis_image: "public.ecr.aws/docker/library/redis:7-alpine"
 
 # Internal port the Nextcloud apache container listens on. Caddy

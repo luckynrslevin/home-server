@@ -15,14 +15,14 @@ machine-learning). Successor to Ente Photos, see
 | immich-valkey | `docker.io/valkey/valkey:9@sha256:…` |
 | immich-machine-learning | `ghcr.io/immich-app/immich-machine-learning:<immich_version>` — only when `immich_ml_enabled: true` |
 
-### Pinned versions, no auto-update
+### Updates
 
-Unlike the other roles, none of the Immich quadlets set
-`AutoUpdate=registry`. Immich regularly ships breaking changes (API, DB
-schema, required VectorChord version), and an unattended pull can leave
-the database unable to start. To upgrade:
+Server and machine-learning follow the minor releases of the major version in
+`immich_version` (`AutoUpdate=registry`). Postgres and Valkey are pinned,
+because Immich supports only certain extension versions. To move to a new
+major version:
 
-1. Read the release notes of the target version.
+1. Read its release notes and migration guide.
 2. Set `immich_version` and copy the `database` / `redis` image references
    from that release's `docker-compose.yml`
    (`https://github.com/immich-app/immich/releases/download/<version>/docker-compose.yml`)
@@ -38,7 +38,7 @@ the database unable to start. To upgrade:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `immich_version` | `v3.4.1` | Server + ML image tag. |
+| `immich_version` | `v3` | Server + ML image tag: major version, or an exact one such as `v3.4.1`. |
 | `immich_listen_port` | `2283` | Host port Caddy reverse-proxies. Not opened in the firewall. |
 | `immich_subdomain` | `photos` | `https://<sub>.<caddy_domain>`. Keep in step with `caddy_reverse_proxy_services`. |
 | `immich_ml_enabled` | `false` | Deploy the ML container and enable smart search / face recognition / OCR. Needs several GB RAM + CPU. |

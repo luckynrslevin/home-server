@@ -1,7 +1,7 @@
 # Custom Caddy image with bundled DNS-01 ACME provider plugins.
 #
 # Why this exists:
-#   The official `caddy:latest` image doesn't include any DNS provider
+#   The official `caddy:2` image doesn't include any DNS provider
 #   plugins, so Caddy can't run the DNS-01 ACME challenge — the
 #   platform's only supported cert path. Bundle a curated set of
 #   providers so any of them works without a per-user rebuild:
@@ -18,7 +18,7 @@
 # DNS_PROVIDERS list in the check stage; the image rebuilds
 # automatically via .github/workflows/caddy-build.yml (also on PRs).
 
-FROM caddy:builder AS builder
+FROM caddy:2-builder AS builder
 RUN xcaddy build \
     --with github.com/caddy-dns/desec \
     --with github.com/caddy-dns/cloudflare \
@@ -30,7 +30,7 @@ RUN xcaddy build \
     --with github.com/caddy-dns/ionos \
     --with github.com/caddy-dns/duckdns
 
-FROM caddy:latest
+FROM caddy:2
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 
 # Fail the build if a provider module is missing from the binary

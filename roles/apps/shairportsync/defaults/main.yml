@@ -1,5 +1,6 @@
 # Container image
-shairportsync_image: "docker.io/mikebrady/shairport-sync"
+# There is no tag for the major version alone.
+shairportsync_image: "docker.io/mikebrady/shairport-sync:5.9"
 
 # AirPlay device name (visible on iPhones, Macs, etc.)
 shairportsync_airplay_name: "{{ ansible_facts['hostname'] }}"

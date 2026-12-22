@@ -61,7 +61,8 @@
       }}.{{ _immich_verify_version.json.patch }}
   ansible.builtin.assert:
     that:
-      - _running | trim == immich_version
+      # immich_version may be a prefix: v3 matches v3.4.1.
+      - (_running | trim ~ '.').startswith(immich_version ~ '.')
     fail_msg: >-
       immich-server reports {{ _running | trim }} but immich_version is
       {{ immich_version }} — stale image or failed pull?

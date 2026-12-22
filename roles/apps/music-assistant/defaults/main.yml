@@ -2,7 +2,7 @@
 # Container images
 # Music Assistant publishes its server image on GHCR. No anonymous
 # pull rate limit (unlike Docker Hub).
-music_assistant_server_image: "ghcr.io/music-assistant/server:latest"
+music_assistant_server_image: "ghcr.io/music-assistant/server:2"
 
 # Whether to deploy the local Squeezelite player container alongside
 # the MA server. Squeezelite needs a real ALSA device on the host
