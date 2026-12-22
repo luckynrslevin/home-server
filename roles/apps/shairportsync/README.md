@@ -9,7 +9,7 @@ for mDNS/Bonjour to work end-to-end.
 
 ## Container image
 
-`docker.io/mikebrady/shairport-sync`
+`docker.io/mikebrady/shairport-sync:5.9`
 
 ## Service user
 

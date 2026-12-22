@@ -31,9 +31,7 @@
     cmd: "loginctl enable-linger immich"
   changed_when: false
 
-# The timer is enabled for consistency with the other roles, but none of
-# the Immich quadlets declare AutoUpdate=registry — images are pinned in
-# defaults/main.yml and upgraded deliberately (see comment there).
+# Updates server and machine-learning; postgres and valkey are pinned.
 - name: Enable podman auto-update timer for rootless user # noqa: no-changed-when
   become: true
   ansible.builtin.command:

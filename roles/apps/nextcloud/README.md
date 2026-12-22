@@ -8,8 +8,8 @@ Apache+PHP, Postgres, and Redis.
 
 | Container | Image |
 |-----------|-------|
-| nextcloud-server | `docker.io/library/nextcloud:apache` |
-| nextcloud-postgres | `public.ecr.aws/docker/library/postgres:16` |
+| nextcloud-server | `docker.io/library/nextcloud:35-apache` |
+| nextcloud-postgres | `public.ecr.aws/docker/library/postgres:16-trixie` |
 | nextcloud-redis | `public.ecr.aws/docker/library/redis:7-alpine` |
 
 ## Service user
@@ -20,7 +20,7 @@ Apache+PHP, Postgres, and Redis.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `nextcloud_image` | `docker.io/library/nextcloud:apache` | Apache+PHP single-container variant. |
+| `nextcloud_image` | `docker.io/library/nextcloud:35-apache` | Apache+PHP single-container variant. |
 | `nextcloud_listen_port` | `8090` | Internal port on the host that Caddy reverse-proxies. |
 | `nextcloud_admin_user` | `ncadmin` | Admin account auto-created on first start. |
 | `nextcloud_admin_password` | (generated) | Admin password. |

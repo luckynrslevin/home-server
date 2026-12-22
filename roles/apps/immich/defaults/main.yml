@@ -1,17 +1,16 @@
 ---
 # --------------------------------------------------------------------------
-# Container images — PINNED on purpose.
+# Container images
 #
-# Immich ships breaking changes (API, DB schema, required Postgres
-# extension versions) regularly, so unlike most roles in this repo the
-# Immich quadlets do NOT declare AutoUpdate=registry. Upgrades are a
-# deliberate act: bump immich_version and copy the postgres/valkey
-# references from the matching release's docker-compose.yml:
+# immich_version names the major version: server and ML follow its minor
+# releases through AutoUpdate=registry. A new major is a deliberate act:
+# read its release notes, then change immich_version and copy the
+# postgres/valkey references from the matching docker-compose.yml:
 #   https://github.com/immich-app/immich/releases/download/<version>/docker-compose.yml
-# Never move the postgres image to a different major / extension version
-# without reading the release notes.
+# Those two stay pinned. Never move the postgres image to a different
+# major / extension version without reading the release notes.
 # --------------------------------------------------------------------------
-immich_version: "v3.4.1"
+immich_version: "v3"
 immich_server_image: "ghcr.io/immich-app/immich-server:{{ immich_version }}"
 immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_version }}"
 immich_postgres_image: "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23"
