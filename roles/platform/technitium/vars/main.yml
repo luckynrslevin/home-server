@@ -1,6 +1,7 @@
 # The state tasks/main.yml deploys and tasks/verify.yml checks.
 technitium_settings: >-
   {{ {'dnsServerDomain': 'dns.' ~ caddy_domain,
+      'dnsServerLocalEndPoints': ['0.0.0.0:1053', '[::]:1053'],
       'recursion': 'AllowOnlyForPrivateNetworks',
       'forwarders': technitium_forwarders,
       'dnssecValidation': true,

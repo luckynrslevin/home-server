@@ -46,7 +46,11 @@ required (at least 12 characters), e.g. from `openssl rand -hex 24`.
 
 ## Ports, volumes, web console
 
-- **53** tcp and udp, forwarded to 1053 for the rootless container
+- The container uses the network of the host (`Network=host`). The port
+  forwarding of rootless Podman (pasta) lost about 1 % of the queries when 20
+  arrived at once. The container can therefore reach services that listen
+  only on the host itself.
+- **53** tcp and udp, forwarded by the firewall to 1053, where the server listens
   (firewalld policy `dns-local` does the same for queries the host sends to
   its own LAN address)
 - Web console: `https://dns.<caddy_domain>`, behind Authelia (admins only) if

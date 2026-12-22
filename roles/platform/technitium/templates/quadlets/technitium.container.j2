@@ -16,12 +16,12 @@ Secret=technitium_admin_password,type=mount,target=/run/secrets/admin_password
 Environment=DNS_SERVER_ADMIN_PASSWORD_FILE=/run/secrets/admin_password
 Environment=DNS_SERVER_LOG_FOLDER_PATH=/var/log/technitium/dns
 
-# More source ports for outgoing queries, as in the official compose file.
-Sysctl="net.ipv4.ip_local_port_range=1024 65535"
+Environment=DNS_SERVER_WEB_SERVICE_HTTP_PORT={{ technitium_web_port }}
 
-PublishPort=1053:53/tcp
-PublishPort=1053:53/udp
-PublishPort={{ technitium_web_port }}:5380/tcp
+# The port forwarding of rootless Podman (pasta) loses DNS queries when many
+# arrive at once. Port 1053 is set through the API (vars/main.yml); until
+# then the server cannot open its default port 53, which is only logged.
+Network=host
 
 [Service]
 Restart=on-failure

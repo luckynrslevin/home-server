@@ -6,7 +6,8 @@
 technitium_image: "docker.io/technitium/dns-server:15.6.2"
 
 # Host port of the web console and API (not opened in the firewall).
-# Must match the dns route in meta/install.yml.
+# Must match the dns route in meta/install.yml. Used on the first start only;
+# change it later in the web console as well.
 technitium_web_port: 5380
 
 # Upstream resolvers. Empty: resolve recursively from the root servers, so
