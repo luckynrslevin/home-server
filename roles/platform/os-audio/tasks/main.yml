@@ -18,32 +18,50 @@
 # (especially VMs with virtio-snd), card 0 is capture-only and card 1 is
 # playback. Without an override, ALSA-aware containers (shairport-sync)
 # pick card 0 and fail with "output_device_error_2".
+# Cards of snd_hda_intel do not count: they are gone after the next boot,
+# see the blacklist below. Prints "<number> <ID>".
 - name: Detect lowest ALSA card with a playback device
   ansible.builtin.shell: |
     set -o pipefail
-    awk -F'[: -]+' '/playback/ {print $1+0; exit}' /proc/asound/pcm
+    for card in $(awk -F- '/playback/ {print $1+0}' /proc/asound/pcm | sort -nu); do
+      driver=$(basename "$(readlink -f /sys/class/sound/card$card/device/driver)")
+      [ "$driver" = snd_hda_intel ] && continue
+      echo "$card $(cat /proc/asound/card$card/id)"
+      break
+    done
+  args:
+    executable: /bin/bash
   register: alsa_playback_card_result
   changed_when: false
   failed_when: false
 
-- name: Set ALSA playback card fact
-  ansible.builtin.set_fact:
-    alsa_playback_card: "{{ alsa_playback_card_result.stdout | default('') | trim }}"
+- name: Read /etc/asound.conf
+  ansible.builtin.command: cat /etc/asound.conf
+  register: _os_audio_conf
+  changed_when: false
+  failed_when: false
 
-# Only write an override when the playback card is NOT the default (card 0).
-# Hosts where card 0 already has playback get no /etc/asound.conf, leaving
-# any user-managed config untouched.
+# Only write an override when the playback card is NOT the default (card 0),
+# or to correct an earlier override. Any other user-managed config stays.
+# The ID is used because the number can change with every boot. The shorter
+# "defaults.pcm.card" (written here before) takes numbers only.
 - name: Override ALSA default card when playback is not on card 0
   become: true
   ansible.builtin.copy:
     dest: /etc/asound.conf
     content: |
-      defaults.pcm.card {{ alsa_playback_card }}
-      defaults.ctl.card {{ alsa_playback_card }}
+      # Managed by Ansible (os-audio)
+      pcm.!default "sysdefault:CARD={{ _os_audio_card[1] }}"
+      ctl.!default {
+        type hw
+        card {{ _os_audio_card[1] }}
+      }
     mode: "0644"
+  vars:
+    _os_audio_card: "{{ alsa_playback_card_result.stdout | default('') | split }}"
   when:
-    - alsa_playback_card != ""
-    - alsa_playback_card != "0"
+    - _os_audio_card | length == 2
+    - _os_audio_card[0] != "0" or _os_audio_conf.stdout is match('defaults[.]pcm[.]card |# Managed by Ansible')
 
 # Re-stat after the optional write so callers (shairportsync) know whether
 # to bind-mount the file into their container.

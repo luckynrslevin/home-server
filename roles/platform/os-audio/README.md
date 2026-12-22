@@ -9,9 +9,11 @@ and [music-assistant](../../apps/music-assistant/README.md).
 1. Installs `alsa-utils` (so `speaker-test`, `aplay`, etc. are
    available for debugging).
 2. Detects the lowest-numbered ALSA card with a `playback` PCM by
-   parsing `/proc/asound/pcm`.
-3. If that card isn't `card 0`, writes `/etc/asound.conf` to set
-   `defaults.pcm.card` and `defaults.ctl.card`. Common on VMs (e.g.
+   parsing `/proc/asound/pcm`. Cards of the `snd_hda_intel` driver are
+   ignored, because step 4 turns them off.
+3. If that card isn't `card 0`, makes it the default in
+   `/etc/asound.conf`, by its ID. The ID stays the same
+   when the card numbers change with a reboot. Common on VMs (e.g.
    virtio-snd) where `card 0` is capture-only and `card 1` has
    playback. Without this override, ALSA-aware containers fail with
    `output_device_error_2`.
