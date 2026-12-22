@@ -54,6 +54,14 @@
 	}
 }
 
+# The session cookie is valid for every site of the domain. Only the portal
+# may see it: an app could use it to act as the signed-in person elsewhere.
+# The second rule removes the separator left at the start.
+(hide_sso_cookie) {
+	header_up Cookie "(^|;\s*)authelia_session=[^;]*" ""
+	header_up Cookie "^;\s*" ""
+}
+
 {% endif %}
 # Apex — dashboard landing page.
 {{ caddy_domain }} {
@@ -74,6 +82,9 @@
 	import sso
 {% endif %}
 	reverse_proxy {{ svc.proto | default('http') }}://host.containers.internal:{{ svc.port }} {
+{% if caddy_sso_enabled | bool and svc.subdomain != 'auth' %}
+		import hide_sso_cookie
+{% endif %}
 {% if (svc.proto | default('http')) == 'https' %}
 		transport http {
 			tls_insecure_skip_verify
