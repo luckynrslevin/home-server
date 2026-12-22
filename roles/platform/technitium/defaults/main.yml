@@ -1,0 +1,60 @@
+# Evaluation of Technitium DNS as a replacement for Pi-hole + Unbound (#334).
+# Never select it together with pihole: both answer on port 53.
+
+# Pinned: major releases change the HTTP API this role depends on.
+# There is no GHCR mirror.
+technitium_image: "docker.io/technitium/dns-server:15.6.2"
+
+# Host port of the web console and API (not opened in the firewall).
+# Must match the dns route in meta/install.yml.
+technitium_web_port: 5380
+
+# Upstream resolvers. Empty: resolve recursively from the root servers, so
+# no third party sees the queries. Only for networks that block outside DNS.
+technitium_forwarders: []
+
+# Block lists: the same as Pi-hole uses (StevenBlack is its built-in one).
+technitium_block_lists:
+  - "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
+  - "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt"
+  - "https://raw.githubusercontent.com/Turtlecute33/Toolz/master/src/d3host.txt"
+  - "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.plus.txt"
+
+# Hagezi changes several times a day; its CDN caches for up to 12 hours, so
+# a shorter interval gains nothing.
+technitium_block_list_hours: 12
+
+# Names of the local domain, and the addresses of the LAN, are asked at the
+# router. Empty technitium_local_router: no forwarding.
+technitium_domain_name: lan
+technitium_local_network: ""   # e.g. 192.0.2.0/24
+technitium_local_router: ""    # e.g. 192.0.2.1
+
+# Custom A records: list of {ip, hostname}.
+technitium_local_dns_records: []
+
+# Without real client addresses all queries look like one client, which
+# would then hit the limit of 600 queries per minute.
+technitium_rate_limit_bypass:
+  - 127.0.0.0/8
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+
+technitium_log_days: 7
+technitium_stats_days: 90
+
+# Any other key of the settings API, e.g. {serveStale: false}.
+technitium_settings_extra: {}
+
+technitium_run_verification: true
+technitium_verify_canary_blocked: "ad.doubleclick.net"
+technitium_verify_canary_legit: "example.com"
+# Its DNSSEC signature is wrong on purpose.
+technitium_verify_canary_dnssec: "dnssec-failed.org"
+
+backup_manifest:
+  service_user: technitium
+  service_unit: technitium
+  volumes:
+    - { name: technitium-config, method: tar }

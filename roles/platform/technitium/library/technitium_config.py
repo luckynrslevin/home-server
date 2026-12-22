@@ -1,0 +1,212 @@
+#!/usr/bin/python
+"""Bring the settings and local zones of a Technitium DNS Server to a given state.
+
+Technitium reads its environment variables only on the very first start, so
+everything after that goes through its HTTP API. Changes only what differs.
+"""
+from __future__ import annotations
+
+import ipaddress
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from ansible.module_utils.basic import AnsibleModule
+
+DOCUMENTATION = r"""
+module: technitium_config
+short_description: Configure a Technitium DNS Server through its HTTP API
+options:
+  url: {type: str, required: true, description: Base URL of the web console.}
+  password: {type: str, required: true, description: Password of the admin account.}
+  settings: {type: dict, default: {}, description: Keys as in the settings API.}
+  zones:
+    type: list
+    elements: dict
+    default: []
+    description: >-
+      Conditional forwarder zones. C(name) (domain, or a network in CIDR
+      notation for its reverse zone), C(forwarder) (IP address or
+      C(this-server)) and C(records), a list of C(name) and C(ip).
+      Zones and records made by this module carry a comment; those that are
+      no longer listed are deleted. Everything else is left alone.
+  wait_blocklists: {type: bool, default: false, description: Load the block lists if there are none yet and wait for them.}
+  timeout: {type: int, default: 120, description: Seconds to wait for the server and the block lists.}
+"""
+
+MARK = "Managed by Ansible (home-server)"
+
+
+class ApiError(Exception):
+    pass
+
+
+class Api:
+    def __init__(self, url):
+        self.url, self.token = url.rstrip("/") + "/api/", None
+
+    def __call__(self, path, **params):
+        headers = {"Authorization": "Bearer " + self.token} if self.token else {}
+        # POST body, so that passwords do not end up in any URL log.
+        body = urllib.parse.urlencode(params).encode()
+        request = urllib.request.Request(self.url + path, body, headers)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            answer = json.load(response)
+        if answer.get("status") != "ok":
+            raise ApiError(f"{path}: {answer.get('errorMessage') or answer.get('status')}")
+        return answer.get("response", answer)
+
+    def login(self, password, timeout=0):
+        """True if the password is right; waits until the server answers."""
+        self.token = None
+        end = time.time() + timeout
+        while True:
+            try:
+                self.token = self("user/login", **{"user": "admin", "pass": password})["token"]
+                return True
+            except ApiError as error:
+                if "invalid username or password" in str(error).lower():
+                    return False
+                raise
+            except (OSError, ValueError):
+                if time.time() >= end:
+                    raise
+                time.sleep(2)
+
+
+def reverse_zone(network):
+    """Reverse zone of an IPv4 network, on a whole octet (as Technitium does)."""
+    net = ipaddress.ip_network(network, strict=False)
+    octets = str(net.network_address).split(".")[:max(1, net.prefixlen // 8)]
+    return ".".join(reversed(octets)) + ".in-addr.arpa"
+
+
+def wire(value):
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        return ",".join(value) or "false"  # "false" empties a list
+    return str(value)
+
+
+def differs(current, wanted):
+    if isinstance(wanted, list):
+        return [str(x) for x in current or []] != wanted
+    if isinstance(wanted, bool):
+        return bool(current) != wanted
+    return str("" if current is None else current) != str(wanted)
+
+
+def wanted_zones(zones):
+    result = {}
+    for zone in zones:
+        name = reverse_zone(zone["name"]) if "/" in zone["name"] else zone["name"].rstrip(".").lower()
+        entries = result.setdefault(name, set())
+        entries.add((name, "FWD", str(zone["forwarder"])))
+        for record in zone.get("records") or []:
+            entries.add((record["name"].rstrip(".").lower(), "A", str(record["ip"])))
+    return result
+
+
+def managed(api, zone):
+    found = set()
+    for record in api("zones/records/get", domain=zone, zone=zone, listZone="true")["records"]:
+        if record.get("comments") == MARK and record["type"] in ("A", "FWD"):
+            data = record["rData"]
+            found.add((record["name"].lower(), record["type"], data.get("ipAddress") or data.get("forwarder")))
+    return found
+
+
+def record_params(zone, entry):
+    name, kind, value = entry
+    params = {"zone": zone, "domain": name, "type": kind}
+    params.update({"ipAddress": value} if kind == "A" else {"forwarder": value, "protocol": "Udp"})
+    return params
+
+
+def sync_zones(api, zones, check, changes):
+    wanted = wanted_zones(zones)
+    existing = {z["name"].lower(): z for z in api("zones/list")["zones"] if not z.get("internal")}
+    for name in sorted(set(existing) - set(wanted)):
+        if existing[name]["type"] == "Forwarder" and managed(api, name):
+            changes.append(f"zone {name}: delete")
+            if not check:
+                api("zones/delete", zone=name)
+    for name in sorted(wanted):
+        if name not in existing:
+            changes.append(f"zone {name}: create")
+            if check:
+                continue
+            api("zones/create", zone=name, type="Forwarder", initializeForwarder="false")
+        elif existing[name]["type"] != "Forwarder":
+            raise ApiError(f"zone {name} exists with type {existing[name]['type']}; delete or rename it")
+        current = managed(api, name)
+        # Add before deleting, so that a name is never without an answer.
+        for entry in sorted(wanted[name] - current):
+            changes.append(f"zone {name}: add {' '.join(entry)}")
+            if not check:
+                extra = {"dnssecValidation": "false"} if entry[1] == "FWD" else {"ttl": 300}
+                api("zones/records/add", comments=MARK, **record_params(name, entry), **extra)
+        for entry in sorted(current - wanted[name]):
+            changes.append(f"zone {name}: remove {' '.join(entry)}")
+            if not check:
+                api("zones/records/delete", **record_params(name, entry))
+
+
+def main():
+    module = AnsibleModule(
+        argument_spec={
+            "url": {"type": "str", "required": True},
+            "password": {"type": "str", "required": True, "no_log": True},
+            "settings": {"type": "dict", "default": {}},
+            "zones": {"type": "list", "elements": "dict", "default": []},
+            "wait_blocklists": {"type": "bool", "default": False},
+            "timeout": {"type": "int", "default": 120},
+        },
+        supports_check_mode=True,
+    )
+    p, check, changes = module.params, module.check_mode, []
+    api = Api(p["url"])
+    try:
+        if not api.login(p["password"], p["timeout"]):
+            # "admin" is the password after a reset (tasks/reset-password.yml).
+            if check or not api.login("admin"):
+                module.fail_json(msg="Technitium refuses the admin password", password_refused=True)
+            api("user/changePassword", **{"pass": "admin", "newPass": p["password"]})
+            changes.append("admin password")
+        try:
+            current = api("settings/get")
+            unknown = sorted(set(p["settings"]) - set(current))
+            if unknown:
+                raise ApiError("settings this version does not have: " + ", ".join(unknown))
+            update = {k: v for k, v in p["settings"].items() if differs(current[k], v)}
+            if update:
+                changes += [f"setting {key}" for key in sorted(update)]
+                if not check:
+                    current = api("settings/set", **{k: wire(v) for k, v in update.items()})
+            sync_zones(api, p["zones"], check, changes)
+
+            def loaded():
+                return api("dashboard/stats/get", type="LastHour")["stats"]["blockListZones"]
+
+            blocked = loaded()
+            if p["wait_blocklists"] and current.get("blockListUrls") and not blocked and not check:
+                # After a failed download Technitium only tries again a day later.
+                if "blockListUrls" not in update:
+                    api("settings/forceUpdateBlockLists")
+                end = time.time() + p["timeout"]
+                while not blocked and time.time() < end:
+                    time.sleep(2)
+                    blocked = loaded()
+        finally:
+            api("user/logout")
+    except (ApiError, OSError, ValueError, KeyError) as error:
+        module.fail_json(msg=f"{type(error).__name__}: {error}", changes=changes)
+    module.exit_json(changed=bool(changes), changes=changes, block_list_zones=blocked,
+                     forwarders=current.get("forwarders") or [], version=current.get("version"))
+
+
+if __name__ == "__main__":
+    main()

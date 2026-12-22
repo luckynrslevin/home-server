@@ -1,0 +1,59 @@
+# technitium
+
+[Technitium DNS Server](https://technitium.com/dns/): ad blocking, local names
+and recursive resolution in one rootless container.
+
+**Evaluation** as a replacement for `pihole` (Pi-hole + Unbound), see
+[#334](https://github.com/luckynrslevin/home-server/issues/334). Select one of
+the two in `platform_services`, never both; the role refuses to run otherwise.
+The setup script does not offer it yet: add `technitium` and
+`technitium_admin_password` to the config file by hand.
+
+On a host that runs Pi-hole, first run `homeserver.sh remove pihole`.
+
+## How it is configured
+
+Technitium reads its environment variables only on the first start. After
+that, [`library/technitium_config.py`](library/technitium_config.py) compares
+settings and zones with the config file through the HTTP API and changes what
+differs. `tasks/verify.yml` runs the same module in check mode, so it also
+reports changes made in the web console.
+
+- **Settings** the role does not name keep the value from the web console.
+  Set more of them with `technitium_settings_extra`.
+- **Zones** the role makes carry the comment "Managed by Ansible
+  (home-server)". They are removed when they are no longer in the config file.
+  Other zones are not touched.
+- **Admin password:** if the server refuses the one in the config file (changed
+  there or in the web console, or an older backup restored), the role resets it
+  to the value from the config file.
+
+## Local names
+
+`<caddy_domain>` and `*.<caddy_domain>` point to this host. The zone forwards
+everything else to the server itself (`this-server`), so other record types,
+such as the `_acme-challenge` TXT records, still resolve normally.
+
+`technitium_local_dns_records` adds single names. With
+`technitium_local_router` set, names below `technitium_domain_name` and the
+reverse lookup of `technitium_local_network` are asked at the router. The
+reverse zone covers whole octets: a `/23` becomes a `/16`.
+
+## Variables
+
+See [`defaults/main.yml`](defaults/main.yml). `technitium_admin_password` is
+required (at least 12 characters), e.g. from `openssl rand -hex 24`.
+
+## Ports, volumes, web console
+
+- **53** tcp and udp, forwarded to 1053 for the rootless container
+- Web console: `https://dns.<caddy_domain>`, behind Authelia (admins only) if
+  that is deployed, then the console's own login
+- `technitium-config` (backed up): settings, zones, accounts, block lists
+- `technitium-logs` (not backed up)
+
+## Not done yet
+
+- Sign-in through Authelia (OpenID Connect) instead of the second login
+- Query log per client in the web console (needs a Technitium app)
+- Measurements and tests listed in #334

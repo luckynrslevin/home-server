@@ -1,0 +1,105 @@
+---
+- name: Assert Technitium can be deployed
+  ansible.builtin.assert:
+    that:
+      - "'pihole' not in deploy_services"
+      - technitium_admin_password | default('') | length >= 12
+      - technitium_admin_password != 'admin'
+    fail_msg: >-
+      technitium replaces pihole: select only one of them in platform_services
+      (both answer on port 53), and set technitium_admin_password (at least
+      12 characters) in the config file.
+    quiet: true
+
+- name: Ensure rootless user group exists
+  ansible.builtin.group:
+    name: technitium
+    gid: "{{ my_linux_users.technitium.gid }}"
+    state: present
+
+- name: Ensure rootless user exists
+  ansible.builtin.user:
+    name: technitium
+    state: present
+    uid: "{{ my_linux_users.technitium.uid }}"
+    group: technitium
+    create_home: true
+
+- name: Enable linger for rootless user
+  become: true
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger technitium"
+  changed_when: false
+
+- name: Read the existing admin password secret
+  become: true
+  become_user: technitium
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.technitium.uid }}"
+  ansible.builtin.command:
+    cmd: podman secret inspect technitium_admin_password
+    chdir: /tmp
+  register: _technitium_secret
+  changed_when: false
+  failed_when: false
+
+# A sha256 label of the value tells whether the secret is current.
+- name: Create or update the admin password secret
+  become: true
+  become_user: technitium
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.technitium.uid }}"
+  ansible.builtin.command:
+    cmd: >-
+      podman secret create --replace
+      --label sha256={{ technitium_admin_password | hash('sha256') }}
+      technitium_admin_password -
+    chdir: /tmp
+    stdin: "{{ technitium_admin_password }}"
+    stdin_add_newline: false
+  when: >-
+    _technitium_secret.rc != 0 or
+    (_technitium_secret.stdout | from_json)[0].Spec.Labels.sha256 | default('')
+    != technitium_admin_password | hash('sha256')
+  changed_when: true
+  no_log: true
+
+- name: Save current role path
+  ansible.builtin.set_fact:
+    technitium_role_path: "{{ role_path }}"
+
+- name: Deploy Technitium using podman_quadlet
+  ansible.builtin.include_role:
+    name: luckynrslevin.podman_quadlet
+  vars:
+    podman_quadlet_app_name: technitium
+    podman_quadlet_rootless_user_name: technitium
+    podman_quadlet_files_templates_src_path: "{{ technitium_role_path }}"
+    podman_quadlet_file_names:
+      - technitium.container.j2
+      - technitium-config.volume
+      - technitium-logs.volume
+    podman_quadlet_firewall_port_forwards: &technitium_forwards
+      - { port: 53, proto: tcp, toport: 1053 }
+      - { port: 53, proto: udp, toport: 1053 }
+    podman_quadlet_firewall_port_forwards_v6: *technitium_forwards
+
+- name: Configure Technitium
+  ansible.builtin.import_tasks: configure.yml
+
+# Last, so that the host never asks a server that is not configured yet.
+- name: Let the host use Technitium
+  ansible.builtin.import_tasks: host-dns.yml
+
+- name: Run post-install verification
+  ansible.builtin.import_tasks: verify.yml
+  when: technitium_run_verification | bool
+  tags:
+    - verify
+
+- name: Register backup manifest
+  ansible.builtin.set_fact:
+    _backup_manifests: >-
+      {{ _backup_manifests | default([]) +
+         [backup_manifest | combine({'_role_name': role_name})] }}
+  when: backup_manifest is defined

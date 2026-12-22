@@ -50,6 +50,7 @@
       - caddy
       - authelia
       - pihole
+      - technitium
       - syncthing
       - paperless-ngx
       - jellyfin
@@ -177,6 +178,16 @@
         svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'pihole') | first }}"
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'pihole') | list | length > 0
       tags: [pihole]
+
+    - name: Restore technitium
+      ansible.builtin.include_tasks:
+        file: tasks/restore_generic.yml
+        apply:
+          tags: [technitium]
+      vars:
+        svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'technitium') | first }}"
+      when: _restore_manifests | selectattr('_role_name', 'equalto', 'technitium') | list | length > 0
+      tags: [technitium]
 
     - name: Restore syncthing
       ansible.builtin.include_tasks:

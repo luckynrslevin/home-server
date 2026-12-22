@@ -1,0 +1,82 @@
+---
+# Same as in the pihole role, which explains the reasons: the firewalld port
+# forward misses queries the host sends to its own LAN address, and
+# systemd-resolved must ask the local server only.
+- name: Check if OUTPUT-chain DNS redirect rules already exist
+  become: true
+  ansible.builtin.command: >-
+    firewall-cmd --permanent --direct --query-rule ipv4 nat OUTPUT 0
+    -d {{ ansible_default_ipv4.address }} -p {{ item }} --dport 53 -j REDIRECT --to-ports 1053
+  register: _technitium_redirect
+  changed_when: false
+  failed_when: false
+  loop: [tcp, udp]
+
+- name: Add OUTPUT-chain DNS redirect rules
+  become: true
+  ansible.builtin.command: >-
+    firewall-cmd --permanent --direct --add-rule ipv4 nat OUTPUT 0
+    -d {{ ansible_default_ipv4.address }} -p {{ item.item }} --dport 53 -j REDIRECT --to-ports 1053
+  loop: "{{ _technitium_redirect.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item | default('?') }}"
+  when: item.rc != 0
+  changed_when: true
+  notify: Reload firewalld
+
+- name: Flush handlers so the firewalld reload happens now
+  ansible.builtin.meta: flush_handlers
+
+- name: Install systemd-resolved
+  become: true
+  ansible.builtin.dnf:
+    name: systemd-resolved
+    state: present
+
+- name: Enable and start systemd-resolved
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    enabled: true
+    state: started
+
+- name: Point /etc/resolv.conf at systemd-resolved stub
+  become: true
+  ansible.builtin.file:
+    src: /run/systemd/resolve/stub-resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+
+- name: Create systemd-resolved drop-in directory
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Remove DNS drop-ins that would add other servers
+  become: true
+  ansible.builtin.file:
+    path: "/etc/systemd/resolved.conf.d/{{ item }}"
+    state: absent
+  loop: [temp-dns.conf, pihole.conf, 20-pihole.conf]
+  register: _technitium_dropins
+
+- name: Configure systemd-resolved to use Technitium
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/20-technitium.conf
+    content: |
+      [Resolve]
+      DNS=127.0.0.1:1053
+      DNSStubListener=yes
+    mode: "0644"
+  register: _technitium_resolved
+
+- name: Restart systemd-resolved # noqa: no-handler
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted
+  when: _technitium_resolved.changed or _technitium_dropins.changed
