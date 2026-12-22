@@ -42,11 +42,11 @@ Apps declare a `backup_manifest` in `defaults/main.yml`. The backup role reads m
 
 Schema: see `roles/META-SCHEMA.md`.
 
-### 4. `my_linux_users` inventory dict
+### 4. `my_linux_users`
 
-Provides `{uid, gid, home, …}` per service user. Apps look up their own entry. The dict is owned by inventory (private repo).
+Provides `{uid, gid, home, …}` per service user. Apps look up their own entry. The dict is derived from the roles' `meta/install.yml`; `my_linux_users_override` in the config file changes single entries.
 
-### 5. `smtp_*` inventory vars
+### 5. `smtp_*` variables
 
 Optional. Apps that send mail (paperless-ngx, nextcloud, backup alerts) consume the standard names (`smtp_host`, `smtp_port`, `smtp_username`, `smtp_password`, `smtp_from`) and must gracefully no-op if undefined.
 
@@ -65,7 +65,8 @@ These rules are enforced by `scripts/check-role-boundaries.sh`.
 ## Adding a new role
 
 1. Default to `roles/apps/<name>/`.
-2. Declare a `backup_manifest` in `defaults/main.yml` if the role has state worth restoring.
-3. Add a `caddy_route` template if it has a web UI.
-4. Add `<name>` to your host's `apps:` list in `00-services.yml` (or `platform_services:` if it's foundational infra). The convenient way is `homeserver.sh add <name>` — that prompts for any required secrets, vaults them, updates `apps:` / `platform_services` / `caddy_reverse_proxy_services` / `my_linux_users`, and runs the role's playbook.
-5. Run `scripts/check-role-boundaries.sh` before opening a PR.
+2. Describe it in `meta/install.yml` ([schema](../roles/META-SCHEMA.md)): secrets and settings, Linux user, Caddy route, OIDC client. The setup script, the inventory and Caddy read it from there.
+3. Declare a `backup_manifest` in `defaults/main.yml` if the role has state worth restoring, and add the role to `playbooks/restore.yml`.
+4. Add `tasks/verify.yml`, a playbook `playbooks/<name>.yml` and an entry in `playbooks/site.yml`.
+5. Add the app to `installable` in `scripts/alma10-iso/homeserver-config.sh` and its keys to `docs/config.example.yml`.
+6. Run `scripts/check-role-boundaries.sh` and `python3 scripts/test_service_defaults.py` before opening a PR.

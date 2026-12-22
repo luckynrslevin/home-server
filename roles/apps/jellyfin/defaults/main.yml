@@ -12,13 +12,12 @@ jellyfin_enable_hw_transcoding: false
 jellyfin_time_zone: "Europe/Berlin"
 
 # First-run automation — admin account, locale, libraries.
-# Set jellyfin_admin_password from a vault-encrypted secret in your
-# private inventory (homeserver.sh generates this automatically). Leaving
-# it empty disables the postinstall step.
+# jellyfin_admin_password comes from the config file. Leaving it empty
+# disables the postinstall step.
 jellyfin_admin_user: jellyfinadmin
 jellyfin_admin_password: ""
 
-# Default locale for the metadata wizard. Override in host_vars when
+# Default locale for the metadata wizard. Override in the config file when
 # your household isn't English/US.
 jellyfin_metadata_language: "en"
 jellyfin_metadata_country: "US"
@@ -32,7 +31,7 @@ jellyfin_metadata_country: "US"
 #   movies | tvshows | music | musicvideos | homevideos
 #   playlists | books | mixed (discouraged)
 #
-# Override the whole list in host_vars to drop entries you don't want
+# Override the whole list in the config file to drop entries you don't want
 # (e.g. omit homevideos if you don't keep any).
 jellyfin_libraries:
   - { name: "Music", type: "music", path: "/media/music" }
@@ -46,7 +45,7 @@ jellyfin_libraries:
 # point each entry's `host_path` at the host mountpoint. Read-only by
 # default; Jellyfin doesn't need to write to your media files.
 #
-# Example (in host_vars):
+# Example (in the config file):
 #   jellyfin_extra_media_mounts:
 #     - { host_path: /srv/jellyfin-video, container_path: /media/video-nas, ro: true }
 jellyfin_extra_media_mounts: []
@@ -56,7 +55,7 @@ jellyfin_extra_media_mounts: []
 # Pair with `jellyfin_extra_media_mounts` so the in-container path
 # resolves to the NFS-backed host directory.
 #
-# Example (in host_vars):
+# Example (in the config file):
 #   jellyfin_nas_mounts:
 #     - { src: "nas:/volume1/video", path: /srv/jellyfin-video,
 #         opts: "ro,noatime,vers=4,_netdev" }

@@ -2,7 +2,9 @@
 
 The fast path: get a working homeserver in under an hour, running
 the setup directly on the server itself. No separate Ansible
-control machine needed.
+control machine needed. Installing a dedicated machine from scratch? The
+[unattended install](../scripts/alma10-iso/README.md) does it from a USB
+stick, including the OS.
 
 > [!TIP]
 > Looking for a step-by-step wizard with progress bars instead of
@@ -65,86 +67,86 @@ sudo -n true && echo "OK: sudo without password works"
 If that prints `OK`, you're good. If it asks for a password,
 configure the `NOPASSWD:ALL` sudoers drop-in first.
 
-## Step 2 — Run the interactive setup script
+## Step 2 — Create the config file
+
+One file describes the whole server: domain, services, accounts and every
+password. Create it on your **laptop** (Linux with `git`, `python3-yaml` and
+`openssl`):
+
+```bash
+git clone https://github.com/luckynrslevin/home-server.git
+home-server/scripts/alma10-iso/homeserver-config.sh ~/homeserver.yml
+```
+
+The script asks questions and generates the secrets. The first questions
+(disk, keyboard, network, ...) are only used by the
+[unattended install](../scripts/alma10-iso/README.md); accept their defaults
+if the OS is installed already. [config.example.yml](config.example.yml)
+shows a complete file.
 
 > [!IMPORTANT]
-> Run this **on the server** (i.e. via the SSH session you opened
-> in Step 1) — **not on your laptop.** The script provisions the
-> machine it runs on.
+> The file contains all secrets in plain text. Save it in your **password
+> manager**: that copy is the master, and all you need to rebuild the server.
+
+## Step 3 — Apply it on the server
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/luckynrslevin/home-server/main/homeserver.sh \
-  -o /tmp/homeserver.sh && bash /tmp/homeserver.sh
+scp ~/homeserver.yml youruser@<server-ip>:
+ssh youruser@<server-ip>
+curl -fsSL https://raw.githubusercontent.com/luckynrslevin/home-server/main/homeserver.sh -o /tmp/homeserver.sh
+bash /tmp/homeserver.sh apply ~/homeserver.yml && rm ~/homeserver.yml
 ```
 
-The script is interactive — it walks you through:
+`apply` installs Ansible and podman, clones this repo to `~/home-server`,
+stores the config as `~/.config/homeserver/config.yml` (mode 600) and deploys
+everything. It asks nothing and takes about 20 minutes.
 
-1. Installs Ansible, podman, dependencies.
-2. Clones the public repo into `~/home-server`.
-3. Installs the Galaxy role dependency
-   (`luckynrslevin.podman_quadlet`).
-4. Walks you through inventory + host_vars setup, generates
-   vault-encrypted secrets.
-5. Lets you pick which services to deploy.
-6. Runs `ansible-playbook playbooks/site.yml --connection=local
-   --limit <hostname>` against the local box.
+When it finishes, open `https://<caddy_domain>/` to see the dashboard, with a
+green padlock: the certificates are from Let's Encrypt, so no device needs
+extra setup.
 
-The server acts as **its own Ansible controller** — no separate
-workstation needed.
+## Step 4 — Day-2 commands
 
-When it finishes, open `https://<caddy_domain>/` in your browser to
-see the dashboard. You should see a green padlock — Caddy issues
-real Let's Encrypt certificates via DNS-01 against your deSEC
-subdomain, so every device trusts them out of the box (no per-device
-CA install).
-
-## Step 3 — Day-2 lifecycle commands
-
-`homeserver.sh` is also the entry point for everything after the initial
-install. Operators rarely need to invoke ansible directly.
+On the server, in `~/home-server`:
 
 ```bash
-homeserver.sh add <service>          # add a service that wasn't picked at install
-homeserver.sh add                    # (no args) list available services + descriptions
-homeserver.sh remove <service>       # remove a service; data volumes preserved
-homeserver.sh remove <service> --purge   # remove + delete data volumes
-homeserver.sh upgrade                # bump within current major release, re-deploy
-homeserver.sh backup                 # trigger the backup systemd service now
-homeserver.sh restore                # restore from latest NAS backup
-homeserver.sh uninstall              # full wipe (= scripts/clean-host.sh)
-homeserver.sh --help                 # all verbs + flags
+./homeserver.sh apply [<file>]         # apply a changed config (without a file: the stored one)
+./homeserver.sh remove <service>       # remove a service, keep its data
+./homeserver.sh remove <service> --purge   # remove it with its data and secrets
+./homeserver.sh upgrade                # newest release of the current major version
+./homeserver.sh backup                 # run the backup now
+./homeserver.sh restore                # restore everything from the latest NAS backup
+./homeserver.sh uninstall              # remove all containers, service users and the checkout
+./homeserver.sh --help
 ```
 
-Examples:
+**To change something** (add a service, other domain, new SMTP password): run
+`homeserver-config.sh ~/homeserver.yml` again on your laptop, save the file in
+your password manager, copy it to the server and `apply` it. Existing values
+are offered as defaults, secrets for new services are generated.
+
+Most app admin passwords in the file are only used when the app is first
+installed. To change one later, change it in the app and in the file. Accounts
+in `sso_users` are the exception: they follow the file.
+
+`remove` and `upgrade` also change the stored file, so update your master copy
+afterwards.
+
+## Run single playbooks (optional)
+
+`apply` leaves a normal Ansible checkout in `~/home-server`. Its inventory is
+the stored config file:
 
 ```bash
-# I picked syncthing during install but actually want Paperless too:
-homeserver.sh add paperless-ngx
-
-# Upgrade to the latest v2.x release after a few weeks:
-homeserver.sh upgrade
-
-# Decommission Jellyfin but keep its media volume for now:
-homeserver.sh remove jellyfin
+cd ~/home-server
+ansible-playbook playbooks/pihole.yml
+ansible-playbook playbooks/site.yml --tags verify
 ```
-
-Each verb is idempotent and prints the underlying ansible command on
-error so power users can drop down to `ansible-playbook` if they want
-to debug deeper. Adding a brand-new service to the project (writing a
-new role) is the only flow that doesn't go through `homeserver.sh`.
-
-## Hand off to Ansible from your laptop (optional)
-
-If you'd rather drive the host from your laptop instead of staying
-on the server, the project also supports the classic
-"Ansible-host pushes to managed host" model. See the project
-[README](../README.md) for that flow.
 
 ## Troubleshooting
 
-If `homeserver.sh install` aborts mid-deploy, the partial state is safe to
-re-run from — every role is idempotent. Re-running picks up where it
-left off.
+If `homeserver.sh apply` stops, fix the cause and run it again. Every role
+can be repeated safely.
 
 For role-specific issues, each role has its own README under
 `roles/<name>/README.md` with debugging notes.

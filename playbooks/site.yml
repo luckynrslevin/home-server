@@ -9,7 +9,7 @@
 #   ansible-playbook playbooks/site.yml --limit homeserver-test  # test
 #   ansible-playbook playbooks/site.yml                          # all hosts
 #
-# Each host defines its own platform_services + apps lists in host_vars.
+# Each host defines its own platform_services + apps lists in the config file.
 # Mandatory platform roles (caddy, dashboard) are asserted below.
 # Optional platform roles (pihole, backup, os-tailscale) are additionally
 # gated by <svc>_enabled (defaults to true when the service is listed).
@@ -38,7 +38,7 @@
           - caddy_domain is defined
           - caddy_domain | length > 0
         fail_msg: >-
-          caddy_domain must be set in host_vars (e.g. 'homeserver.lan').
+          caddy_domain must be set in the config file (e.g. 'homeserver.lan').
           Without it, Caddy serves no reverse-proxy routes and every
           web UI becomes unreachable.
 

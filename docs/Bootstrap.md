@@ -1,8 +1,8 @@
-# Open an Ansible path to a fresh host
+# Prepare SSH access on a fresh host
 
 `scripts/bootstrap-host.sh` runs **on the target itself** (you SSH or
-console in first) and prepares a freshly-installed RHEL-family host so
-Ansible can take over from your laptop. Supported targets: RHEL,
+console in first) and prepares a freshly-installed RHEL-family host for
+`homeserver.sh`. Supported targets: RHEL,
 AlmaLinux, Rocky, CentOS Stream, Oracle Linux (8 or 9), and Fedora.
 The script checks `/etc/os-release` and refuses to run on anything
 else (Debian/Ubuntu/Arch/…).
@@ -89,12 +89,8 @@ to run from your laptop:
 4. **Close port 22** in local firewalld:
    `sudo firewall-cmd --permanent --remove-service=ssh && sudo firewall-cmd --reload`
 
-Then hand off to Ansible:
-
-```bash
-ansible -i inventory/hosts.yml <host> -m ping
-ansible-playbook playbooks/site.yml --limit <host>
-```
+Then continue with the [Quickstart](Quickstart.md): create the config file on
+your laptop and apply it on the server.
 
 ## Topology
 
@@ -108,7 +104,7 @@ ansible-playbook playbooks/site.yml --limit <host>
 |          |  ◄───────────────────  ssh listening on   |
 |          |       (verify)          new port           |
 |          |                                            |
-|          |   ansible playbooks                        |
+|          |   scp config, homeserver.sh apply          |
 |          |  ───────────────────►                      |
 +----------+                                            |
 ```

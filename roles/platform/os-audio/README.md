@@ -1,8 +1,8 @@
 # os-audio
 
 Host-level audio prerequisite for any role that talks to ALSA. Not
-deployed standalone — imported by [shairportsync](../shairportsync/README.md)
-and [jukebox](../jukebox/README.md).
+deployed standalone — imported by [shairportsync](../../apps/shairportsync/README.md)
+and [music-assistant](../../apps/music-assistant/README.md).
 
 ## What it does
 
@@ -20,7 +20,7 @@ and [jukebox](../jukebox/README.md).
    the line was newly added (skipped for `ansible_connection: local`
    — rebooting the controller would kill the playbook).
 
-After this role runs, [shairportsync](../shairportsync/README.md)'s
+After this role runs, [shairportsync](../../apps/shairportsync/README.md)'s
 quadlet template bind-mounts `/etc/asound.conf` into the container if
 the file exists.
 
@@ -54,6 +54,6 @@ ansible-playbook playbooks/shairportsync.yml --limit homeserver
 
 ## Cross-role dependencies
 
-Required by [shairportsync](../shairportsync/README.md) and
-[jukebox](../jukebox/README.md). Both `import_role` it as their first
+Required by [shairportsync](../../apps/shairportsync/README.md) and
+[music-assistant](../../apps/music-assistant/README.md). Both `import_role` it as their first
 real task.

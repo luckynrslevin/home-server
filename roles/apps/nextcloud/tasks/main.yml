@@ -6,10 +6,8 @@
       - nextcloud_admin_password | length > 0
       - nextcloud_db_password | length > 0
     fail_msg: >-
-      nextcloud_admin_password and nextcloud_db_password must be set
-      (vault-encrypted) in host_vars before deploying. Generate with:
-        openssl rand -base64 24 | ansible-vault encrypt_string \
-          --encrypt-vault-id default --stdin-name '<varname>'
+      nextcloud_admin_password and nextcloud_db_password must be set in
+      the config file (homeserver-config.sh generates them).
 
 - name: Ensure rootless user group exists
   ansible.builtin.group:

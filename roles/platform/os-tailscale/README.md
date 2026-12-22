@@ -45,7 +45,7 @@ See `defaults/main.yml`. Common knobs:
 | Variable | Default | Purpose |
 |---|---|---|
 | `tailscale_enabled` | `true` | Master enable flag — site.yml skips the role if false even when `os-tailscale` is in `platform_services`. Per-service playbook bypasses this. |
-| `os_tailscale_auth_key` | `""` | Vault-encrypted reusable / single-use auth key from the admin console. Empty = manual login. |
+| `os_tailscale_auth_key` | `""` | Reusable / single-use auth key from the admin console. Empty = manual login. |
 | `os_tailscale_hostname` | `inventory_hostname` | The label that appears in the admin console. |
 | `os_tailscale_advertise_routes` | `[]` | List of CIDRs to advertise as subnet routes (e.g. `["192.168.1.0/24"]`). Routes also need approval in the admin console. |
 | `os_tailscale_tags` | `[]` | Tags to apply at first login, e.g. `["tag:server"]`. Must be pre-declared in the tailnet ACL. |
@@ -60,27 +60,19 @@ See `defaults/main.yml`. Common knobs:
    [admin console](https://login.tailscale.com/admin/settings/keys)
    — Reusable + Ephemeral or single-use, your call. Optionally
    pre-tag it (`tag:server`) so the node lands with that tag.
-2. **Stash it in vault**:
-   ```bash
-   ansible-vault encrypt_string '<paste-key>' --name vault_os_tailscale_auth_key
-   ```
-3. **Set host_vars**:
+2. **Add it to the config file**:
    ```yaml
-   os_tailscale_auth_key: "{{ vault_os_tailscale_auth_key }}"
-   os_tailscale_advertise_routes: ["192.168.1.0/24"]   # optional
+   platform_services: [..., os-tailscale]
+   os_tailscale_auth_key: "tskey-auth-..."
+   os_tailscale_advertise_routes: ["192.0.2.0/24"]   # optional
    ```
-4. **Apply** as part of `playbooks/site.yml` (this role is in the
-   default role list once added) or with a one-off:
-   ```bash
-   ansible-playbook -i ../home-server-private/inventory/hosts.yml \
-     playbooks/site.yml --limit homeserver --tags os-tailscale
-   ```
-5. **Approve routes** in the admin console under Machines → homeserver →
+3. **Apply it**: `homeserver.sh apply <file>`.
+4. **Approve routes** in the admin console under Machines → homeserver →
    Edit route settings (subnet routes don't enable themselves).
 
 ## Manual login (no auth key)
 
-If you'd rather not put an auth key in vault, leave the variable
+If you'd rather not put an auth key in the config file, leave the variable
 empty and complete login interactively after the role applies:
 
 ```bash

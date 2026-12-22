@@ -54,7 +54,7 @@ enabled on your account.
 7. Scope: **Mail** (or "Alle" / "All" if your UI doesn't split).
 8. **Erstellen** (Create).
 9. **Copy the displayed password immediately** — it's shown only once.
-   Paste into your password manager and into the inventory vault step
+   Paste into your password manager and into the config file
    below.
 
 If "App-Passwörter" doesn't appear in the menu, 2FA isn't enabled on
@@ -63,31 +63,18 @@ the cleaner path is: turn on 2FA first, then generate an app password.
 
 ---
 
-## Inventory configuration
+## Config file
 
-Add these vars to `inventory/host_vars/<host>/30-smtp.yml` (in
-your private overlay — or use `homeserver.sh config smtp` to open
-it in your `$EDITOR` and auto-apply via `playbooks/site.yml`):
+`homeserver-config.sh` asks for these values and writes them into the host's
+config file:
 
 ```yaml
-##################################################################################################
-### SMTP relay (project-level — used by Nextcloud, Paperless, …)
-smtp_host: "smtp.mailbox.org"
-smtp_port: 587
-smtp_username: "you@mailbox.org"
-smtp_encryption: "starttls"           # "starttls" for 587; "ssl" for 465
-smtp_from: "homeserver@yourdomain"    # appears as From: on outgoing mail
-smtp_password: !vault | ...           # vault-encrypt the app password
-```
-
-Vault-encrypt the password before pasting:
-
-```bash
-ansible-vault encrypt_string \
-  --encrypt-vault-id default \
-  --stdin-name 'smtp_password'
-# paste the app password, then Ctrl-D
-# copy the YAML block it prints into the inventory under smtp_password:
+smtp_host: smtp.mailbox.org
+smtp_port: '587'
+smtp_username: you@mailbox.org
+smtp_password: <app password>
+smtp_encryption: starttls             # "starttls" for 587; "ssl" for 465
+smtp_from: homeserver@yourdomain      # appears as From: on outgoing mail
 ```
 
 ### Provider-specific notes
@@ -109,8 +96,7 @@ can use anything at that domain.
 
 ## Verification
 
-After setting the vars and re-running the role(s) that consume SMTP
-(Nextcloud, Paperless), the easiest end-to-end test is to
+After applying the config file, the easiest end-to-end test is to
 trigger a real email:
 
 - **Nextcloud**: Settings → Personal → Email → "Send test email" button.
@@ -141,8 +127,8 @@ If the app password leaks or the homeserver is rebuilt:
 
 1. Mailbox.org webmail → Sicherheit → App-Passwörter → revoke the old one.
 2. Generate a new one, label it the same (`homeserver-smtp`).
-3. Re-vault-encrypt and replace the value in inventory.
-4. Re-run any role that consumes SMTP (or `playbooks/site.yml`).
+3. Replace `smtp_password` in the config file.
+4. Run `homeserver.sh apply <file>` on the server.
 
 The main account password is never touched.
 

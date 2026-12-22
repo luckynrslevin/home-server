@@ -3,82 +3,70 @@
 > **Setup Guide** · Step 5 of 6 · ▰▰▰▰▰▱ 83% · ~33 min spent · ~22 min to go
 > [← Step 4: SSH & sudo](04-ssh-and-sudo.md) · **Step 5: Run homeserver.sh** · [Step 6: Verify →](06-verify-and-explore.md)
 
-The longest step (~20 min), but most of it is unattended. ~3
-minutes of your attention up front, ~17 minutes of "container
-images pull and services start" you can use to make coffee.
+The longest step (~20 min), but most of it is unattended: ~5 minutes of
+questions on your laptop, then the server works on its own.
 
-## Heads-up on the prompts
+## 1. Create the config file — on your laptop
 
-`homeserver.sh` is interactive. It will ask you for:
-
-| Prompt | What to paste | From Step |
-|---|---|---|
-| **deSEC subdomain** (without `.dedyn.io`) | `mydomain` | 1 |
-| **deSEC API token** | the long opaque string | 1 |
-| **SMTP relay** (optional but recommended) | host / username / app-password | — |
-| **Which services to deploy?** | y/N per service (defaults are sensible) | — |
-
-Have your deSEC values from Step 1 ready in your clipboard /
-notes.
-
-> [!TIP]
-> The SMTP prompt accepts skipping (`n`), but several apps
-> (Nextcloud password resets, share notifications, Paperless
-> notifications) need a working relay to be useful day-to-day.
-> See [SMTP-Setup.md](../SMTP-Setup.md) for picking a provider
-> (Mailbox.org / Posteo / etc.) and generating an app password.
-
-## Run homeserver.sh
-
-In your SSH session on the server:
+One file describes the whole server. On a Linux machine with `git`,
+`python3-yaml` and `openssl`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/luckynrslevin/home-server/main/homeserver.sh \
-  -o /tmp/homeserver.sh && bash /tmp/homeserver.sh
+git clone https://github.com/luckynrslevin/home-server.git
+home-server/scripts/alma10-iso/homeserver-config.sh ~/homeserver.yml
 ```
 
+Have these ready:
+
+| Question | Value | From step |
+|---|---|---|
+| DNS provider, domain, API token | your provider, e.g. `home.example.com` | 1 |
+| SMTP host, user, password | your mail provider and app password | 2 |
+| Which services? | y/N per service | — |
+| Single sign-on accounts | passwords for `admin` and `user`, or Enter to generate them | — |
+
+The questions about disk, keyboard and network are only for the
+[unattended install](../../scripts/alma10-iso/README.md). Accept the defaults,
+the OS is installed already. All other passwords are generated.
+[config.example.yml](../config.example.yml) shows a complete file.
+
 > [!IMPORTANT]
-> Run this **on the server** (i.e. inside the SSH session from
-> Step 4) — not on your laptop. **The script provisions the
-> machine it runs on.**
+> The file contains all secrets in plain text. Save it in your **password
+> manager** now: that copy is the master, and all you need to rebuild the
+> server.
 
-### What you'll see
+## 2. Apply it — on the server
 
-Roughly in order:
+Copy the file from your laptop, then log in:
 
-1. **Prereqs install** — Ansible, podman, python3.11, EPEL — about
-   ~1 min.
-2. **Repo clone** — pulls this project into `~/home-server`.
-3. **Vault setup** — generates or asks for a vault password
-   (encrypts your deSEC token at rest).
-4. **The prompts** — server IP, hostname, deSEC subdomain + token,
-   service picker.
-5. **Deploy** — Ansible runs. **~15–20 min**. You can step away;
-   the script doesn't need more input after the prompts.
+```bash
+scp ~/homeserver.yml youruser@<server-ip>:
+ssh youruser@<server-ip>
+```
 
-## What homeserver.sh does behind the scenes
+On the server:
 
-- Writes the wildcard A record (`*.<sub>.dedyn.io → <server LAN
-  IP>`) to deSEC via API. (One less manual step in the deSEC
-  dashboard.)
-- Generates your split-layout inventory under
-  `~/home-server/inventory/host_vars/<hostname>/` — one file per
-  section (`00-services.yml`, `10-caddy.yml`, `30-smtp.yml`,
-  `40-pihole.yml`, …, plus `apps/<svc>.yml` per deployed app),
-  with vault-encrypted secrets in the relevant files. See
-  `inventory/examples/homeserver.example/README.md` for the
-  layout contract.
-- If you provide a private overlay repo URL, the inventory is
-  written there and selective symlinks (`inventory/hosts.yml` and
-  `inventory/host_vars`) point the public clone at the overlay
-  — secrets stay out of the public repo.
-- Runs `ansible-playbook playbooks/site.yml --limit <hostname>`
-  against your box, deploying every role you picked.
-- Caddy issues one Let's Encrypt cert per site name (apex + each
-  reverse-proxied subdomain) via DNS-01 against deSEC — no
-  inbound port forwarding needed.
-- Pi-hole gets a wildcard local DNS record so LAN clients resolve
-  the subdomain to your homeserver's IP.
+```bash
+curl -fsSL https://raw.githubusercontent.com/luckynrslevin/home-server/main/homeserver.sh -o /tmp/homeserver.sh
+bash /tmp/homeserver.sh apply ~/homeserver.yml && rm ~/homeserver.yml
+```
+
+It asks nothing. **~15–20 min**; you can step away.
+
+## What happens
+
+- Installs Ansible and podman and clones this project to `~/home-server`.
+- Stores the config as `~/.config/homeserver/config.yml`, readable only by
+  your user. The server is deployed from this file.
+- deSEC: writes the two A records. Other providers: checks that the records
+  from step 1 exist.
+- Deploys every service you picked and tests each one.
+- Caddy gets one Let's Encrypt certificate per site through your DNS provider,
+  so no port of your router has to be opened.
+- Pi-hole answers your domain with the server's address on your LAN.
+
+If it stops with an error, fix the cause and run
+`~/home-server/homeserver.sh apply` again.
 
 ## Time check
 

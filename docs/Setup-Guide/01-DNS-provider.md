@@ -71,27 +71,22 @@ the deSEC API.
 | Duck DNS | Token shown on the duckdns.org start page after login. |
 | deSEC | Token Management (see [01-deSEC-account.md](01-deSEC-account.md)). |
 
-Keep the token in your password manager; `homeserver.sh` stores it
-vault-encrypted.
+Keep the token in your password manager. It goes into the config file in
+Step 5.
 
 ### Providers with several credentials
 
-Put them vault-encrypted into
-`inventory/host_vars/<host>/20-extras.yml` **before** running
-`homeserver.sh`, with keys exactly as documented by the module
-(`github.com/caddy-dns/<provider>`), e.g. netcup:
+`homeserver-config.sh` only asks for a single token. For the providers that
+need several values, write them into the config file yourself, with keys
+exactly as documented by the module (`github.com/caddy-dns/<provider>`), e.g.
+netcup:
 
 ```yaml
+caddy_acme_provider: netcup
 caddy_acme_credentials:
   customer_number: "12345"
-  api_key: !vault |
-    ...
-  api_password: !vault |
-    ...
-```
-
-```bash
-ansible-vault encrypt_string --encrypt-vault-id default --stdin-name api_key
+  api_key: "..."
+  api_password: "..."
 ```
 
 ## 4. Check before installing (optional)
@@ -103,18 +98,18 @@ curl -s 'https://dns.google/resolve?name=home.example.com&type=A'
 curl -s 'https://dns.google/resolve?name=anything.home.example.com&type=A'
 ```
 
-Both must return your server's LAN IP. `homeserver.sh` runs the same
-check (Step 6.5) and waits until it passes.
+Both must return your server's LAN IP. `homeserver.sh apply` runs the same
+check and waits up to five minutes for the records.
 
 ## Test hosts
 
-- Answer "y" to the **Let's Encrypt staging** question in
-  `homeserver.sh` (sets `caddy_acme_ca`): no rate limits, but
-  browsers warn. Switch back with `homeserver.sh config caddy --editor`
-  (remove `caddy_acme_ca`) and redeploy `playbooks/caddy.yml`.
-- If the network only lets Pi-hole query outside DNS servers,
-  `homeserver.sh` detects it and sets
-  `caddy_acme_propagation_timeout: "-1"` (Caddy then skips its own
-  nameserver check; Let's Encrypt validates from outside anyway).
+- Answer "y" to the **Let's Encrypt staging** question of
+  `homeserver-config.sh` (sets `caddy_acme_ca`): no rate limits, but
+  browsers warn. To switch back, remove `caddy_acme_ca` from the config file
+  and apply it.
+- If the network only lets Pi-hole query outside DNS servers, answer "y" to
+  the propagation check question (sets `caddy_acme_propagation_timeout: "-1"`;
+  Caddy then skips its own nameserver check, Let's Encrypt validates from
+  outside anyway).
 
 ➡️ **[Step 2: SMTP account](02-smtp-account.md)**

@@ -58,7 +58,7 @@ skipped with a debug message — the container is not installed.
 
 ## Cross-role dependencies
 
-Imports [os-audio](../os-audio/README.md) before deploying the
+Imports [os-audio](../../platform/os-audio/README.md) before deploying the
 container. That role:
 - installs `alsa-utils`,
 - detects the playback ALSA card,
@@ -98,7 +98,7 @@ On VMs (especially virtio-snd), `card 0` is often capture-only
 (microphone) and `card 1` has the playback PCM. shairport-sync starts
 fine but every AirPlay connection drops with `output_device_error_2`.
 
-[os-audio](../os-audio/README.md) detects this and writes
+[os-audio](../../platform/os-audio/README.md) detects this and writes
 `/etc/asound.conf` automatically. To do it by hand:
 
 ```bash

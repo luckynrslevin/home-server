@@ -45,10 +45,9 @@ this time.
 
 ### Why passwordless sudo?
 
-`homeserver.sh` in Step 4 runs a bunch of `sudo dnf install` /
+`homeserver.sh` in Step 5 runs a bunch of `sudo dnf install` /
 `sudo systemctl` / etc. calls non-interactively. If sudo prompts
-for a password mid-install, the script can't answer it from a
-piped heredoc. NOPASSWD is the standard pattern for an admin user
+for a password mid-install, nobody is there to answer. NOPASSWD is the standard pattern for an admin user
 that drives automation on their own box.
 
 ## Sanity check

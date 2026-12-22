@@ -2,7 +2,8 @@
 
 One config file per host. From it, `build-iso.sh` builds an AlmaLinux 10 USB
 stick that installs the OS without questions and, on first boot, runs
-`homeserver.sh apply` on the same config. No overlay repo needed.
+`homeserver.sh apply` on the same config.
+[config.example.yml](../../docs/config.example.yml) shows a complete file.
 
 ```
 homeserver-config.sh  ──►  <host>.yml  ──►  build-iso.sh  ──►  USB stick
@@ -132,3 +133,35 @@ needed if the installer reported that it could not wipe it; harmless otherwise).
   run on such a host: edit the file and apply it.
 - Routers with DNS-rebind protection (OpenWrt, Fritz!Box) must allow the
   server's domain, see the DNS-provider guide.
+
+## Moving a host from the old overlay setup
+
+Hosts installed before the config file (inventory in a private repository,
+Ansible Vault) are moved by hand, usually together with a reinstall. Create the
+file with `homeserver-config.sh`, then carry these over from the old inventory:
+
+- **Host name:** `install_hostname` is the old `os_base_hostname`. It is part of
+  the backup path (`backup-<host>`), so it must not change.
+- **User IDs:** if they differ from the role defaults, set
+  `my_linux_users_override`, or restored files belong to the wrong user. Changed
+  routes go into `caddy_reverse_proxy_services_override`.
+- **Secrets:** copy the decrypted values instead of the generated ones. The
+  database passwords and `paperless_secret_key` belong to the existing data.
+- **Templates:** values are not rendered. Write out `{{ ... }}`, e.g. in
+  `paperless_url`.
+- **Drop:** Ente keys, `backup_nas_snapshot_*`, `backup_verify_snapshot_*`,
+  `ansible_*`, `deploy_services`.
+- **Release:** `home_server_release` must contain `inventory/config.py`.
+- **Sign-in:** Nextcloud is no longer the identity provider for Paperless; see
+  [SSO-Bootstrap.md](../../docs/SSO-Bootstrap.md).
+
+Before the move: import Ente photos into Immich
+([roles/apps/immich](../../roles/apps/immich/README.md#migrating-from-ente-photos)),
+set the daily snapshot schedule on the NAS
+([NAS-Setup.md](../../docs/NAS-Setup.md)) and run a backup. `apply` refuses to
+run while `inventory/host_vars` is still in the checkout. Paperless now tags
+documents by the subfolder they were dropped in
+(`paperless_consumer_subdirs_as_tags`).
+
+Afterwards, delete the old repository only once everything runs, and revoke the
+keys it contained (Tailscale, DNS provider).
