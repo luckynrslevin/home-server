@@ -6,6 +6,7 @@ Wants=network-online.target
 [Container]
 ContainerName=authelia
 Image={{ authelia_image }}
+AutoUpdate=registry
 
 Volume=authelia-config.volume:/config
 Volume=authelia-data.volume:/data

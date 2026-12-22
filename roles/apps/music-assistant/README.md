@@ -13,7 +13,7 @@ without a client device.
 
 | Container               | Image                                            |
 |-------------------------|--------------------------------------------------|
-| music-assistant-server  | `ghcr.io/music-assistant/server:latest`          |
+| music-assistant-server  | `ghcr.io/music-assistant/server:2`          |
 | music-assistant-player  | `docker.io/giof71/squeezelite`                   |
 
 ## Service user
@@ -25,7 +25,7 @@ Added to the host `audio` group for `/dev/snd` access.
 
 | Variable                              | Default                                       | Purpose                                                                            |
 |---------------------------------------|-----------------------------------------------|------------------------------------------------------------------------------------|
-| `music_assistant_server_image`        | `ghcr.io/music-assistant/server:latest`       | MA server container image.                                                         |
+| `music_assistant_server_image`        | `ghcr.io/music-assistant/server:2`       | MA server container image.                                                         |
 | `music_assistant_player_image`        | `docker.io/giof71/squeezelite`                | Squeezelite player image.                                                          |
 | `music_assistant_web_port`            | `8095`                                        | Host port for the MA web UI (Caddy proxies it).                                    |
 | `music_assistant_squeezelite_preset`  | `default`                                     | Squeezelite preset matching your DAC. Override per-host.                           |

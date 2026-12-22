@@ -122,8 +122,8 @@ Used for **PostgreSQL databases**.
 
 ### 4. Image-version manifest (auto, every run)
 
-Most quadlets use `:latest` image tags with `podman auto-update`
-enabled — the running container image may have moved forward between
+Most quadlets name only the major version of their image, with
+`podman auto-update` enabled — the running container image may have moved forward between
 the moment a backup was written and the moment a restore happens.
 Restoring an older volume into a newer container risks DB-schema
 mismatches, config-format breakage, or worse.
@@ -141,7 +141,7 @@ backups from that run.
     "containers": [
       {
         "name": "nextcloud-server",
-        "image": "docker.io/library/nextcloud:apache",
+        "image": "docker.io/library/nextcloud:35-apache",
         "image_id": "sha256:abc…",
         "image_digest": "sha256:def…"
       },

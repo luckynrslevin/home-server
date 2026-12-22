@@ -4,7 +4,8 @@ PartOf=immich-pod.service
 
 [Container]
 ContainerName=%N
-# Pinned to immich_version — no AutoUpdate. See defaults/main.yml.
+# Follows the major version in immich_version, see defaults/main.yml.
+AutoUpdate=registry
 Image={{ immich_ml_image }}
 
 Pod=immich.pod

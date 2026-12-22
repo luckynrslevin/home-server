@@ -2,7 +2,7 @@
 
 This directory holds the Dockerfile and CI workflow that produces
 **`ghcr.io/luckynrslevin/caddy-acme`**, the Caddy image the
-`caddy` role pulls. It's the same upstream `caddy:latest` plus
+`caddy` role pulls. It's the same upstream `caddy:2` plus
 a curated set of DNS-01 ACME provider plugins compiled in via `xcaddy`:
 
 | Plugin | Module | When you need it |

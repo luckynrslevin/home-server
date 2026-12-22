@@ -9,9 +9,9 @@ Gotenberg (document conversion).
 
 | Container | Image |
 |-----------|-------|
-| paperless-db | `docker.io/library/postgres:16` |
+| paperless-db | `public.ecr.aws/docker/library/postgres:16-trixie` |
 | paperless-redis | `docker.io/library/redis:7-alpine` |
-| paperless-ngx | `ghcr.io/paperless-ngx/paperless-ngx:latest` |
+| paperless-ngx | `ghcr.io/paperless-ngx/paperless-ngx:3.6` |
 | paperless-gotenberg | `docker.io/gotenberg/gotenberg:8` |
 | paperless-sftp (optional) | `docker.io/atmoz/sftp:latest` — only when `paperless_sftp_ingest_enabled` is true |
 

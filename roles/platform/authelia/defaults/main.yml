@@ -1,6 +1,7 @@
 ---
-# Pinned: Authelia changes its configuration keys between minor releases.
-authelia_image: "ghcr.io/authelia/authelia:4.39.28"
+# Patch releases only: a new minor version can need changes to the
+# configuration, and Authelia advises against updating to it unattended.
+authelia_image: "ghcr.io/authelia/authelia:4.39"
 
 # Host port Caddy reaches Authelia on (not opened in the firewall).
 # Must match the auth route in meta/install.yml and caddy_sso_upstream.

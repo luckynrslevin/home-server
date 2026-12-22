@@ -1,8 +1,11 @@
 ---
 # Container images
-paperless_postgres_image: "public.ecr.aws/docker/library/postgres:16"
+# The OS release is part of the tag: a different C library can change the
+# sort order of text and damage indexes.
+paperless_postgres_image: "public.ecr.aws/docker/library/postgres:16-trixie"
 paperless_redis_image: "public.ecr.aws/docker/library/redis:7-alpine"
-paperless_app_image: "ghcr.io/paperless-ngx/paperless-ngx:latest"
+# There is no tag for the major version alone.
+paperless_app_image: "ghcr.io/paperless-ngx/paperless-ngx:3.6"
 paperless_gotenberg_image: "docker.io/gotenberg/gotenberg:8"
 
 # Paperless-ngx admin account created on first startup.
