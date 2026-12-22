@@ -74,6 +74,28 @@
     state: link
     force: true
 
+# systemd-resolved changes to TCP when Technitium does not answer in time,
+# e.g. while the host boots. SELinux allows it TCP only to DNS ports: without
+# this label the host then has no DNS at all, although Technitium is running.
+- name: Let systemd-resolved reach Technitium over TCP (SELinux)
+  become: true
+  when: ansible_facts['selinux']['status'] | default('disabled') == 'enabled'
+  block:
+    - name: Install the SELinux management tool
+      ansible.builtin.package:
+        name: policycoreutils-python-utils
+        state: present
+
+    - name: Read the SELinux port labels
+      ansible.builtin.command: semanage port --list --locallist --noheading
+      register: _technitium_ports
+      changed_when: false
+
+    - name: Label port 1053 as a DNS port
+      ansible.builtin.command: semanage port --add --type dns_port_t --proto tcp 1053
+      when: _technitium_ports.stdout is not search('dns_port_t +tcp .*[ ,]1053([^0-9]|$)')
+      changed_when: true
+
 - name: Create systemd-resolved drop-in directory
   become: true
   ansible.builtin.file:
