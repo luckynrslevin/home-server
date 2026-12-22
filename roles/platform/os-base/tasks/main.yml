@@ -57,6 +57,14 @@
   when: os_base_swap_needs_provision
   changed_when: true
 
+# No swap file is created when the host already has enough swap. An entry
+# for a missing file would be a failed unit after every boot.
+- name: Check if the swap file exists
+  become: true
+  ansible.builtin.stat:
+    path: "{{ os_base_swap_file }}"
+  register: os_base_swap_file_stat
+
 - name: Persist swap in /etc/fstab
   become: true
   ansible.posix.mount:
@@ -65,7 +73,17 @@
     fstype: swap
     opts: defaults
     state: present
-  when: os_base_swap_size_mb | int > 0
+  when:
+    - os_base_swap_size_mb | int > 0
+    - os_base_swap_file_stat.stat.exists
+
+- name: Remove the /etc/fstab entry of a missing swap file
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^{{ os_base_swap_file | regex_escape }}\s+none\s+swap\s'
+    state: absent
+  when: not os_base_swap_file_stat.stat.exists
 
 - name: Set vm.swappiness
   become: true

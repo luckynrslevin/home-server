@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end test of the unattended install on a disposable Proxmox VM:
 # build ISO -> upload -> recreate VM -> wait for first boot -> run verify tags
-# -> check DNS and every web UI from this machine.
+# -> check DNS and every web UI from this machine -> reboot and check again.
 # The ISO (it contains all secrets) is deleted on Proxmox and locally on exit,
 # whether the test passed or not. The VM is kept for inspection.
 #
@@ -191,7 +191,7 @@ task POST "/nodes/$NODE/qemu" \
   --data-urlencode "scsihw=virtio-scsi-pci" --data-urlencode "scsi0=$DISK_STORE:64,discard=on" \
   --data-urlencode "cpu=x86-64-v2-AES" --data-urlencode "cores=4" --data-urlencode "memory=8192" \
   --data-urlencode "net0=virtio,bridge=vmbr0" \
-  --data-urlencode "audio0=device=ich9-intel-hda,driver=none" \
+  --data-urlencode "audio0=device=AC97,driver=none" \
   --data-urlencode "ide2=$ISO_STORE:iso/$ISO_NAME,media=cdrom" \
   --data-urlencode "boot=order=scsi0;ide2"
 VMID="$id"
@@ -265,12 +265,16 @@ vssh 'grep -qx "inventory = inventory/config.py" ~/home-server/ansible.cfg' \
 log "applying the stored config again"
 vssh "bash ~/home-server/homeserver.sh apply" 2>&1 | redact >"$RESULTS/apply.log" \
   || { tail -40 "$RESULTS/apply.log" >&2; die "second apply failed"; }
-# Skipped tasks (roles that are not deployed) are hidden: what is listed ran.
-vssh "cd ~/home-server && ANSIBLE_DISPLAY_SKIPPED_HOSTS=false PATH=\$HOME/.local/bin:\$PATH ansible-playbook playbooks/site.yml --limit $HOST --tags verify" 2>&1 \
-  | redact | tee "$RESULTS/verify.log"
-for svc in $(python3 -I -c 'import sys,yaml; c=yaml.safe_load(open(sys.argv[1])); print(*c.get("platform_services", []), *c.get("apps", []))' "$WORK/testvm.yml"); do
-  grep -q "^TASK \[$svc : " "$RESULTS/verify.log" || die "no verify task ran for '$svc'"
-done
+run_verify() { # run_verify <log name>
+  local svc
+  # Skipped tasks (roles that are not deployed) are hidden: what is listed ran.
+  vssh "cd ~/home-server && ANSIBLE_DISPLAY_SKIPPED_HOSTS=false PATH=\$HOME/.local/bin:\$PATH ansible-playbook playbooks/site.yml --limit $HOST --tags verify" 2>&1 \
+    | redact | tee "$RESULTS/$1.log"
+  for svc in $(python3 -I -c 'import sys,yaml; c=yaml.safe_load(open(sys.argv[1])); print(*c.get("platform_services", []), *c.get("apps", []))' "$WORK/testvm.yml"); do
+    grep -q "^TASK \[$svc : " "$RESULTS/$1.log" || die "no verify task ran for '$svc'"
+  done
+}
+run_verify verify
 
 # ------------------------------------------------------------------ 6. from here
 # DNS and web UIs as a LAN client sees them: system resolver, no --resolve.
@@ -296,11 +300,35 @@ check_site() { # check_site <name>
     | openssl x509 -noout -checkhost "$name" | grep -q "does match" \
     || { echo "TLS: certificate does not match $name"; return 1; }
 }
-failed=0
-for name in $sites; do
-  for try in $(seq 6); do
-    if msg="$(check_site "$name" 2>&1)"; then log "ok: https://$name/"; break; fi
-    if [[ $try -eq 6 ]]; then echo "$msg" >&2; failed=1; else sleep 15; fi
+check_sites() {
+  local name msg try failed=0
+  for name in $sites; do
+    for try in $(seq 6); do
+      if msg="$(check_site "$name" 2>&1)"; then log "ok: https://$name/"; break; fi
+      if [[ $try -eq 6 ]]; then echo "$msg" >&2; failed=1; else sleep 15; fi
+    done
   done
+  [[ $failed -eq 0 ]] || die "web UI check failed"
+}
+check_sites
+
+# ------------------------------------------------------------------ 7. reboot
+# Everything must come back by itself, e.g. after a power failure.
+log "rebooting the VM"
+boot_id() { vssh 'cat /proc/sys/kernel/random/boot_id' 2>/dev/null; }
+old_boot="$(boot_id)"
+[[ -n "$old_boot" ]] || die "could not read the boot ID"
+vssh 'sudo systemd-run --quiet --on-active=2 systemctl reboot'
+deadline=$((SECONDS + 300))
+until new_boot="$(boot_id)" && [[ -n "$new_boot" && "$new_boot" != "$old_boot" ]]; do
+  (( SECONDS < deadline )) || die "no SSH 5 minutes after the reboot — check the VM console"
+  sleep 5
 done
-[[ $failed -eq 0 ]] || die "web UI check failed"
+state="$(vssh 'timeout 300 systemctl is-system-running --wait' || true)"
+log "system state after the reboot: ${state:-unknown}"
+if [[ "$state" != running ]]; then
+  vssh 'systemctl --failed --no-legend --plain' >&2 || true
+  die "the system did not start cleanly"
+fi
+run_verify verify-reboot
+check_sites
