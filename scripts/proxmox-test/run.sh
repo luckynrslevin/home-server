@@ -189,7 +189,7 @@ task POST "/nodes/$NODE/qemu" \
   --data-urlencode "ostype=l26" --data-urlencode "machine=q35" --data-urlencode "bios=ovmf" \
   --data-urlencode "efidisk0=$DISK_STORE:1,efitype=4m,pre-enrolled-keys=0" \
   --data-urlencode "scsihw=virtio-scsi-pci" --data-urlencode "scsi0=$DISK_STORE:64,discard=on" \
-  --data-urlencode "cpu=x86-64-v2-AES" --data-urlencode "cores=2" --data-urlencode "memory=8192" \
+  --data-urlencode "cpu=host" --data-urlencode "cores=2" --data-urlencode "memory=8192" \
   --data-urlencode "net0=virtio,bridge=vmbr0" \
   --data-urlencode "audio0=device=AC97,driver=none" \
   --data-urlencode "ide2=$ISO_STORE:iso/$ISO_NAME,media=cdrom" \
