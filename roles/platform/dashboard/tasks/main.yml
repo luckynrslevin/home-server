@@ -34,6 +34,7 @@
       {{ {'platform_services': platform_services | default([]),
           'apps': apps | default([]),
           'caddy_domain': caddy_domain,
+          'external_services': external_services | default([]),
           'nas_host_display': nas_host_display | default('')} | to_nice_json }}
 
 - name: Create dashboard output directory

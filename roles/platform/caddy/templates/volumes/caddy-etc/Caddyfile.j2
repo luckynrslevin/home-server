@@ -75,13 +75,18 @@
 }
 
 {% for svc in caddy_reverse_proxy_services %}
-# {{ svc.subdomain }} → {{ svc.proto | default('http') }}://localhost:{{ svc.port }}
+{# `upstream`: another device, from external_services. #}
+{% set upstream = svc.upstream | default((svc.proto | default('http')) ~ '://host.containers.internal:' ~ svc.port | default('')) %}
+# {{ svc.subdomain }} → {{ upstream }}
 {{ svc.subdomain }}.{{ caddy_domain }} {
 	import acme_tls
 {% if caddy_sso_enabled | bool and svc.sso | default(false) %}
 	import sso
 {% endif %}
-	reverse_proxy {{ svc.proto | default('http') }}://host.containers.internal:{{ svc.port }} {
+	reverse_proxy {{ upstream }} {
+{% if svc.rewrite_host | default(false) %}
+		header_up Host {upstream_hostport}
+{% endif %}
 {% if caddy_sso_enabled | bool and svc.subdomain != 'auth' %}
 		import hide_sso_cookie
 {% endif %}

@@ -126,8 +126,11 @@ The routes come from the selected roles (`side_effects` in their
 ```yaml
 caddy_reverse_proxy_services_override:
   - { subdomain: music, sso: false }              # change an entry
-  - { subdomain: printer, port: 8631 }            # add one
+  - { subdomain: printer, port: 8631 }            # add one on this host
 ```
+
+Web pages of other devices (router, NAS) go into `external_services`, see
+[dashboard](../dashboard/README.md#links-to-other-devices).
 
 ### DNS records
 

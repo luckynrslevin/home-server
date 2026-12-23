@@ -121,3 +121,13 @@ jellyfin_admin_password: <generated>
 
 # --- Music Assistant ---
 music_assistant_squeezelite_mac: 02:00:00:00:00:01
+
+# --- Links to other devices (router, NAS, ...) ---
+# With a subdomain, Caddy passes https://router.home.example.com on to the
+# device. See roles/platform/dashboard/README.md.
+external_services:
+- name: Router
+  url: https://192.0.2.1
+  subdomain: router
+- name: Internet provider           # no subdomain: only a link
+  url: https://www.example.com

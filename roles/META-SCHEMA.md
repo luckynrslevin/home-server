@@ -49,7 +49,8 @@ that it may differ from the restored data.
   `docs/SSO-Bootstrap.md`.
 
 The config file can change single entries with
-`caddy_reverse_proxy_services_override` and `my_linux_users_override`.
+`caddy_reverse_proxy_services_override` and `my_linux_users_override`. Routes to
+other devices come from `external_services` (see the dashboard role).
 
 ## `on_remove`
 
