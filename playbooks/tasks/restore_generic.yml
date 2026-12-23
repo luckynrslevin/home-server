@@ -17,7 +17,7 @@
   ansible.builtin.set_fact:
     _image_manifest: "{{ _snapshots[svc._role_name].images }}"
     _db_dump_command: >-
-      home-server-backup dump-db {{ _snapshots[svc._role_name].id }}
+      /usr/local/bin/home-server-backup dump-db {{ _snapshots[svc._role_name].id }}
       {{ (svc.databases | default([{'container': ''}]) | first).container }}
   when: _restore_format == 'restic'
 
