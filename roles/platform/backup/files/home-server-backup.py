@@ -193,6 +193,8 @@ class Backup:
                 self.clean_up()
         except (BackupError, OSError) as error:
             self.error(str(error))
+        except SystemExit:
+            self.error("the backup was cancelled")
         finally:
             log(f"=== Backup finished ({self.errors} errors) ===")
             if self.errors:
