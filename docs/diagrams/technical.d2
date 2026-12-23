@@ -1,6 +1,6 @@
 # Technical-architecture perspective: rootful + rootless containers
 # wired into the host's systemd via podman quadlets, with an external
-# NAS receiving backups in three flavours (tar / pgdump / rsync).
+# NAS receiving the encrypted backups (restic).
 #
 # Render: d2 docs/diagrams/technical.d2 docs/diagrams/technical.svg
 
@@ -75,9 +75,7 @@ nas: "NAS" {
   label.near: top-center
   style.fill: ${colors.c4}
   grid-columns: 1
-  tar: "tar\nconfig / state volumes" { shape: cylinder }
-  pgdump: "pgdump\nPostgres logical dumps" { shape: cylinder }
-  rsync: "rsync\nbulk / media data" { shape: cylinder }
+  restic: "restic\nencrypted, one snapshot\nper app and night" { shape: cylinder }
 }
 
 homeserver.workloads.rootful -> nas: "backup" {

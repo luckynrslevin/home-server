@@ -51,8 +51,7 @@ via Caddy at `https://syncthing.<caddy_domain>`.
   private key, sync index database.
 - `systemd-syncthing-data` — the synced folders themselves.
 
-Splitting these means the data volume can be backed up separately
-(big, mostly-static) while the config is tarred (small, hot).
+The data is big and mostly static, the config small and often changed.
 
 ## Deployment
 
