@@ -45,7 +45,7 @@ After creating your account create your domain:
   - If it's taken, pick another and re-check.
 
 You now own `mydomain.dedyn.io` and any subdomain under it
-(`pihole.mydomain.dedyn.io`, `paperless.mydomain.dedyn.io`,
+(`dns.mydomain.dedyn.io`, `paperless.mydomain.dedyn.io`,
 etc.) — Caddy will mint one Let's Encrypt cert per name (apex
 + each subdomain) via DNS-01 against deSEC in Step 4.
 

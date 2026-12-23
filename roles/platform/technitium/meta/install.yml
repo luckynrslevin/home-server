@@ -1,9 +1,17 @@
 # Install spec of the role, see roles/META-SCHEMA.md.
 
 display_name: "Technitium DNS"
-description: "Ad-blocking, recursive DNS server (evaluation, instead of Pi-hole)"
+description: "Ad-blocking, recursive DNS server for every device on the LAN"
 
 inventory_vars:
+  - name: technitium_local_network
+    type: config
+    prompt: "LAN subnet (CIDR)"
+    default: "host_detect:lan_subnet"
+  - name: technitium_local_router
+    type: config
+    prompt: "LAN gateway / router"
+    default: "host_detect:lan_gateway"
   - name: technitium_admin_password
     type: secret
     generator: "openssl rand -hex 24"

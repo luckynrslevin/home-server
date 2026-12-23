@@ -179,10 +179,14 @@ if re.fullmatch(r"v\d+(\.\d+)*", prev) and not has_installer(prev):
     del old["home_server_release"]
 ask("home_server_release", "Release tag or branch", default_release(), r"[A-Za-z0-9._/-]+")
 platform = ["caddy", "dashboard"]
-for svc, label in (("pihole", "Pi-hole DNS ad-blocker"), ("backup", "Nightly backup to a NAS"),
+prev = old.get("platform_services")
+if yes("Deploy technitium? (DNS server with ad blocking)", "technitium" in prev if prev is not None else True):
+    platform.append("technitium")
+elif "pihole" in (prev or []) and yes("Keep pihole? (predecessor of technitium)", True):
+    platform.append("pihole")
+for svc, label in (("backup", "Nightly backup to a NAS"),
                    ("authelia", "Single sign-on for the web UIs")):
-    prev = old.get("platform_services")
-    if yes(f"Deploy {svc}? ({label})", (svc in prev) if prev is not None else svc == "pihole"):
+    if yes(f"Deploy {svc}? ({label})", svc in (prev or [])):
         platform.append(svc)
 new["platform_services"] = platform
 installable = ["immich", "nextcloud", "paperless-ngx", "syncthing", "shairportsync", "jellyfin", "music-assistant"]
@@ -213,17 +217,18 @@ staging = "https://acme-staging-v02.api.letsencrypt.org/directory"
 if yes("Use Let's Encrypt STAGING (test hosts; browsers warn)?", bool(old.get("caddy_acme_ca"))):
     new["caddy_acme_ca"] = staging
 blocked = outbound_dns_blocked()
-if yes("Skip Caddy's own DNS propagation check (needed if only Pi-hole may query outside DNS)?"
+if yes("Skip Caddy's own DNS propagation check (needed if only the DNS service may query outside DNS)?"
        + (" — outbound DNS looks BLOCKED here" if blocked else ""),
        str(old.get("caddy_acme_propagation_timeout", "-1" if blocked else "")) == "-1"):
     new["caddy_acme_propagation_timeout"] = "-1"
 
 # ------------------------------------------------------------------ LAN / SMTP
 section("LAN and timezone")
-if "pihole" in platform:
+dns = next((s for s in ("technitium", "pihole") if s in platform), None)
+if dns:
     net, gw = detect_route()
-    ask("pihole_local_network", "LAN subnet (CIDR) of the server", net, r"(\d{1,3}\.){3}\d{1,3}/\d{1,2}")
-    ask("pihole_local_router", "LAN gateway / router", gw, r"(\d{1,3}\.){3}\d{1,3}")
+    ask(f"{dns}_local_network", "LAN subnet (CIDR) of the server", net, r"(\d{1,3}\.){3}\d{1,3}/\d{1,2}")
+    ask(f"{dns}_local_router", "LAN gateway / router", gw, r"(\d{1,3}\.){3}\d{1,3}")
 if "paperless-ngx" in apps:
     new["paperless_time_zone"] = tz
 
@@ -319,7 +324,7 @@ groups = [
     ("Release and services", lambda k: k in ("home_server_release", "platform_services", "apps")),
     ("Platform: single sign-on accounts", lambda k: k == "sso_users"),
     ("Caddy / DNS-01", lambda k: k.startswith("caddy_")),
-    ("LAN, timezone, SMTP", lambda k: k.startswith(("pihole_local_", "smtp_", "paperless_time_zone"))),
+    ("LAN, timezone, SMTP", lambda k: k.startswith(("technitium_local_", "pihole_local_", "smtp_", "paperless_time_zone"))),
 ]
 done = set()
 out = ["# home-server host configuration — CONTAINS SECRETS IN PLAINTEXT.",

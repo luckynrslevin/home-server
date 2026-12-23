@@ -48,14 +48,14 @@ stable IPv6 address you want to use.
 
 A private IP in public DNS is fine — it is only reachable from your
 LAN / VPN. Many routers block such answers ("DNS rebind protection"),
-also when they only forward to Pi-hole. Add your domain as an
+also when they only forward to the DNS server of this project. Add your domain as an
 exception there:
 
 - Fritz!Box: Heimnetz → Netzwerk → Netzwerkeinstellungen → DNS-Rebind-Schutz → Hostnamen-Ausnahmen
 - OpenWrt: Network → DHCP and DNS → Filter → Domain whitelist, or
   `uci add_list dhcp.@dnsmasq[0].rebind_domain='example.com' && uci commit dhcp && /etc/init.d/dnsmasq restart`
 
-Symptom: `dig +short <name> @<pihole-ip>` returns the LAN IP, but
+Symptom: `dig +short <name> @<server-ip>` returns the LAN IP, but
 `dig +short <name>` (via the router) returns nothing.
 
 **deSEC:** skip this step — `homeserver.sh` writes both records via
@@ -107,7 +107,7 @@ check and waits up to five minutes for the records.
   `homeserver-config.sh` (sets `caddy_acme_ca`): no rate limits, but
   browsers warn. To switch back, remove `caddy_acme_ca` from the config file
   and apply it.
-- If the network only lets Pi-hole query outside DNS servers, answer "y" to
+- If the network only lets the DNS service query outside DNS servers, answer "y" to
   the propagation check question (sets `caddy_acme_propagation_timeout: "-1"`;
   Caddy then skips its own nameserver check, Let's Encrypt validates from
   outside anyway).

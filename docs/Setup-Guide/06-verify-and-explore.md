@@ -33,7 +33,7 @@ If you see a padlock — congratulations, you're done. 🎉
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| **DNS doesn't resolve** the subdomain | Your laptop isn't using Pi-hole as DNS, OR you haven't picked Pi-hole in the service list | Set your laptop's DNS to the homeserver's IP, or add the homeserver to your router's DHCP DNS server. |
+| **DNS doesn't resolve** the subdomain | Your laptop isn't using the homeserver as DNS, OR you haven't picked Technitium in the service list | Set your laptop's DNS to the homeserver's IP, or add the homeserver to your router's DHCP DNS server. |
 | **Cert warning** | Caddy's first cert issuance hadn't completed yet when you opened the URL | Wait 1–2 min; reload. If still wrong, check `journalctl --user -u caddy -n 50` on the server for an ACME error. |
 | **Some subdomains work, others fail with `SSL_ERROR_INTERNAL_ERROR_ALERT`** | One subdomain's cert hasn't been issued yet — Caddy issues one cert per name (apex + each reverse-proxied subdomain) and they trickle in on first deploy. | Wait ~2 min and reload. If still failing, check `sudo -u webproxy XDG_RUNTIME_DIR=/run/user/1011 podman logs caddy` for the failed name. Closes the apex+wildcard race that was [#170](https://github.com/luckynrslevin/home-server/issues/170). |
 | **Connection refused** | Server's firewall not yet open on 443 | Run `~/home-server/homeserver.sh apply` on the server. |
@@ -47,8 +47,8 @@ With single sign-on (`authelia`) you log in once, as `admin` or `user`, with
 the passwords from your config file. See
 [SSO-Bootstrap.md](../SSO-Bootstrap.md).
 
-- **Pi-hole admin** (`https://pihole.<domain>/admin`) — see the queries
-  already being filtered. Password: `pihole_admin_password`.
+- **Technitium DNS** (`https://dns.<domain>/`) — see the queries already
+  being filtered. User `admin`, password `technitium_admin_password`.
 - **Syncthing** (`https://syncthing.<domain>/`) — set up a folder share
   between this server and your laptop / phone. Password:
   `syncthing_admin_password`.

@@ -20,10 +20,10 @@ road:
 
 | Where you are | Tailscale on? | URL works? | Why |
 |---|---|---|---|
-| Home LAN | — | ✅ | Pi-hole resolves `*.<sub>.dedyn.io` to the homeserver's LAN IP. |
+| Home LAN | — | ✅ | Technitium on the homeserver resolves `*.<sub>.dedyn.io` to the homeserver's LAN IP. |
 | Public Wi-Fi | ❌ | ❌ | Public DNS resolves to the LAN IP, which isn't routable from the internet. |
 | Public Wi-Fi | ✅ | ❌ *(without this guide)* | Tailscale uses the laptop's local DNS, which goes to public DNS and lands on the same unreachable LAN IP. |
-| Public Wi-Fi | ✅ | ✅ *(after this guide)* | Tailscale's split-DNS forwards `*.dedyn.io` to your homeserver's Pi-hole, which returns the LAN IP. The homeserver's tailnet subnet route delivers the packet over the tunnel. |
+| Public Wi-Fi | ✅ | ✅ *(after this guide)* | Tailscale's split-DNS forwards `*.dedyn.io` to your homeserver's DNS server, which returns the LAN IP. The homeserver's tailnet subnet route delivers the packet over the tunnel. |
 
 ## Step 1 — Confirm the homeserver advertises its LAN subnet
 
@@ -42,7 +42,7 @@ the packet through the homeserver".
 
 ## Step 2 — Add the homeserver as a tailnet nameserver
 
-Now tell every tailnet device to use the homeserver's Pi-hole for
+Now tell every tailnet device to use the homeserver's DNS server for
 the relevant queries.
 
 1. Open <https://login.tailscale.com/admin/dns>.
@@ -56,7 +56,7 @@ the relevant queries.
 4. **Important**: tick **Restrict to domain** and enter
    `<your-subdomain>.dedyn.io` (or just `dedyn.io` if you want all
    deSEC subdomains routed). This is the **Split DNS** mode — only
-   queries for that domain go to your Pi-hole; everything else uses
+   queries for that domain go to your homeserver; everything else uses
    the device's normal DNS. **Do not** tick "Override local DNS"
    unless you specifically want all your tailnet devices' DNS
    centralized through your homeserver.
@@ -68,7 +68,7 @@ From a tailnet-connected device on a different network (café,
 phone hotspot), open a terminal:
 
 ```bash
-# 1. Confirm name resolution goes to the LAN IP via Pi-hole.
+# 1. Confirm name resolution goes to the LAN IP via the homeserver.
 dig +short paperless.<your-subdomain>.dedyn.io
 # Expected: 192.168.1.<homeserver>  (your home LAN IP)
 

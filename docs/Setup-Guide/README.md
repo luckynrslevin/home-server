@@ -6,7 +6,7 @@ Welcome. By the end of this guide you'll have a fully-deployed
 homeserver reachable from your laptop at
 `https://<your-domain>/` — green padlock, no warnings, no
 per-device cert install. The dashboard shows every service that's
-running and lets you click straight into Pi-hole, Syncthing,
+running and lets you click straight into Technitium, Syncthing,
 Paperless, Immich, Jellyfin, Music Assistant.
 
 > [!TIP]

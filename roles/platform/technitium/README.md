@@ -3,13 +3,12 @@
 [Technitium DNS Server](https://technitium.com/dns/): ad blocking, local names
 and recursive resolution in one rootless container.
 
-**Evaluation** as a replacement for `pihole` (Pi-hole + Unbound), see
+Successor of `pihole` (Pi-hole + Unbound); test results are in
 [#334](https://github.com/luckynrslevin/home-server/issues/334). Select one of
 the two in `platform_services`, never both; the role refuses to run otherwise.
-The setup script does not offer it yet: add `technitium` and
-`technitium_admin_password` to the config file by hand.
 
-On a host that runs Pi-hole, first run `homeserver.sh remove pihole`.
+There is no move in place from a host that runs Pi-hole: install a new host and
+restore the other services from the backup.
 
 ## How it is configured
 
@@ -62,7 +61,6 @@ required (at least 12 characters), e.g. from `openssl rand -hex 24`.
 
 - Sign-in through Authelia (OpenID Connect) instead of the second login
 - Query log per client in the web console (needs a Technitium app)
-- Measurements and tests listed in #334
 
 ## Known limits
 

@@ -29,7 +29,7 @@ home_server_release: main           # release tag or branch
 platform_services:
 - caddy                             # caddy and dashboard are required
 - dashboard
-- pihole
+- technitium
 - backup
 - authelia
 apps:
@@ -60,12 +60,12 @@ caddy_acme_provider: dode           # see docs/Setup-Guide/01-DNS-provider.md
 caddy_acme_token: <API token of the DNS provider>
 # Test hosts only: staging certificates, not trusted by browsers.
 # caddy_acme_ca: https://acme-staging-v02.api.letsencrypt.org/directory
-# Only if the network lets nobody but Pi-hole query outside DNS servers.
+# Only if the network lets nobody but the DNS service query outside DNS servers.
 # caddy_acme_propagation_timeout: '-1'
 
 # --- LAN, timezone, SMTP ---
-pihole_local_network: 192.0.2.0/24
-pihole_local_router: 192.0.2.1
+technitium_local_network: 192.0.2.0/24
+technitium_local_router: 192.0.2.1
 paperless_time_zone: Europe/Berlin
 smtp_host: smtp.example.com
 smtp_port: '587'
@@ -75,7 +75,7 @@ smtp_encryption: starttls
 smtp_from: you@example.com
 
 # --- Service settings and generated secrets ---
-pihole_admin_password: <generated>
+technitium_admin_password: <generated>
 backup_nas_hostname: nas
 backup_nas_ip: 192.0.2.20
 backup_nas_volume: /volume1

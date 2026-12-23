@@ -63,7 +63,7 @@ It asks nothing. **~15–20 min**; you can step away.
 - Deploys every service you picked and tests each one.
 - Caddy gets one Let's Encrypt certificate per site through your DNS provider,
   so no port of your router has to be opened.
-- Pi-hole answers your domain with the server's address on your LAN.
+- Technitium answers your domain with the server's address on your LAN.
 
 If it stops with an error, fix the cause and run
 `~/home-server/homeserver.sh apply` again.

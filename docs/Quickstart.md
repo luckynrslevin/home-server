@@ -43,13 +43,13 @@ using a VM (UTM, VirtualBox, Proxmox, …), configure it with
 **bridged networking** so it gets its own IP address from your home
 router, just like a physical machine.
 
-Services like AirPlay (Shairport-sync) and DNS (Pi-hole) rely on
+Services like AirPlay (Shairport-sync) and DNS (Technitium) rely on
 mDNS / Bonjour discovery and direct LAN connectivity, and won't work
 correctly behind a NAT or on a virtual host-only network.
 
 Also: pin the server's IP via a **DHCP reservation on your router**.
 Several roles assume the server's LAN IP is stable (Caddy reverse
-proxy hostnames, Pi-hole local DNS records). Lease drift will
+proxy hostnames, local DNS records). Lease drift will
 eventually break them.
 
 ## Step 1 — SSH in as your sudo user
@@ -139,7 +139,7 @@ the stored config file:
 
 ```bash
 cd ~/home-server
-ansible-playbook playbooks/pihole.yml
+ansible-playbook playbooks/technitium.yml
 ansible-playbook playbooks/site.yml --tags verify
 ```
 

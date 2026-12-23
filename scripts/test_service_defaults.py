@@ -48,8 +48,8 @@ from check_config import missing  # noqa: E402
 
 with open(os.path.join(sd.ROLES_DIR, "..", "docs", "config.example.yml")) as handle:
     example = yaml.safe_load(handle)
-# technitium is only offered for evaluation, instead of pihole (#334).
-assert set(everything) - {"technitium"} <= set(example["platform_services"] + example["apps"]), "example misses a service"
+# pihole: only on hosts that have not moved to technitium yet (#342).
+assert set(everything) - {"pihole"} <= set(example["platform_services"] + example["apps"]), "example misses a service"
 assert missing(example) == [], f"docs/config.example.yml misses {missing(example)}"
 
 print(f"OK: {len(users)} users, {len(routes)} routes, {len(clients)} OIDC clients from {len(everything)} roles")
