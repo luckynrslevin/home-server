@@ -41,7 +41,41 @@ apps:
 - jellyfin
 - music-assistant
 
-# --- Platform: single sign-on accounts (authelia) ---
+# From here on: one section per service. A key belongs to the service it is
+# named after, e.g. nextcloud_db_password.
+
+# --- SMTP relay ---
+smtp_host: smtp.example.com
+smtp_port: '587'
+smtp_username: you@example.com
+smtp_password: <app password>
+smtp_encryption: starttls
+smtp_from: you@example.com
+
+# --- Caddy ---
+caddy_domain: home.example.com      # sites become <name>.home.example.com
+caddy_acme_provider: dode           # see docs/Setup-Guide/01-DNS-provider.md
+caddy_acme_token: <API token of the DNS provider>
+# Test hosts only: staging certificates, not trusted by browsers.
+# caddy_acme_ca: https://acme-staging-v02.api.letsencrypt.org/directory
+# Only if the network lets nobody but the DNS service query outside DNS servers.
+# caddy_acme_propagation_timeout: '-1'
+# Change a route of a service:
+# caddy_reverse_proxy_services_override:
+# - {subdomain: music, sso: false}
+
+# --- Technitium DNS ---
+technitium_local_network: 192.0.2.0/24
+technitium_local_router: 192.0.2.1
+technitium_admin_password: <generated>
+
+# --- Backup ---
+backup_nas_hostname: nas
+backup_nas_ip: 192.0.2.20
+backup_nas_volume: /volume1
+backup_time: '02:00:00'
+
+# --- Authelia ---
 sso_users:
 - name: admin
   email: admin@example.com
@@ -53,56 +87,37 @@ sso_users:
   password: <typed or generated>
   groups:
   - users
-
-# --- Caddy / DNS-01 ---
-caddy_domain: home.example.com      # sites become <name>.home.example.com
-caddy_acme_provider: dode           # see docs/Setup-Guide/01-DNS-provider.md
-caddy_acme_token: <API token of the DNS provider>
-# Test hosts only: staging certificates, not trusted by browsers.
-# caddy_acme_ca: https://acme-staging-v02.api.letsencrypt.org/directory
-# Only if the network lets nobody but the DNS service query outside DNS servers.
-# caddy_acme_propagation_timeout: '-1'
-
-# --- LAN, timezone, SMTP ---
-technitium_local_network: 192.0.2.0/24
-technitium_local_router: 192.0.2.1
-paperless_time_zone: Europe/Berlin
-smtp_host: smtp.example.com
-smtp_port: '587'
-smtp_username: you@example.com
-smtp_password: <app password>
-smtp_encryption: starttls
-smtp_from: you@example.com
-
-# --- Service settings and generated secrets ---
-technitium_admin_password: <generated>
-backup_nas_hostname: nas
-backup_nas_ip: 192.0.2.20
-backup_nas_volume: /volume1
-backup_time: '02:00:00'
 authelia_session_secret: <generated>
 authelia_storage_encryption_key: <generated>
 authelia_oidc_hmac_secret: <generated>
 authelia_oidc_jwk: |-
   <generated RSA private key, several lines>
+
+# --- Immich ---
 immich_admin_password: <generated>
 immich_db_password: <generated>
 immich_oidc_client_secret: <generated>
+# Any variable from a role's defaults/main.yml can be added; the setup script
+# keeps it and sorts it into the section of its service. Example:
+# immich_ml_enabled: true
+
+# --- Nextcloud ---
 nextcloud_admin_password: <generated>
 nextcloud_db_password: <generated>
 nextcloud_oidc_client_secret: <generated>
+
+# --- Paperless-NGX ---
+paperless_time_zone: Europe/Berlin
 paperless_secret_key: <generated>
 paperless_db_password: <generated>
 paperless_admin_password: <generated>
 paperless_oidc_client_secret: <generated>
-syncthing_admin_password: <generated>
-jellyfin_admin_password: <generated>
-music_assistant_squeezelite_mac: 02:00:00:00:00:01
 
-# --- Other values ---
-# Any variable from a role's defaults/main.yml can be added; the setup script
-# keeps it. Examples:
-# immich_ml_enabled: true
-# jellyfin_enable_hw_transcoding: true
-# caddy_reverse_proxy_services_override:
-# - {subdomain: music, sso: false}
+# --- Syncthing ---
+syncthing_admin_password: <generated>
+
+# --- Jellyfin ---
+jellyfin_admin_password: <generated>
+
+# --- Music Assistant ---
+music_assistant_squeezelite_mac: 02:00:00:00:00:01

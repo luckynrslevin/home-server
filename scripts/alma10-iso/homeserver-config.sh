@@ -319,30 +319,40 @@ for svc in selected:
 extra = {k: v for k, v in old.items() if k not in new}
 
 # ------------------------------------------------------------------ write
+# One section per service: a key belongs to the service whose prefix it has.
+def prefixes(svc):
+    own = {"paperless-ngx": ("paperless_",), "authelia": ("authelia_", "sso_"),
+           "dashboard": ("dashboard_", "nas_host_"), "os-tailscale": ("os_tailscale_", "tailscale_")}
+    return own.get(svc, (svc.replace("-", "_") + "_",))
+
+def title(svc):
+    return (meta.get(svc) or {}).get("display_name") or svc
+
+roles = [d.split(os.sep)[-2] for d in sorted(glob.glob(os.path.join(repo, "roles", "*", "*", "")))]
+deployed = platform + apps
 groups = [
-    ("Host and OS installation (used by build-iso.sh / kickstart)", lambda k: k.startswith("install_")),
-    ("Release and services", lambda k: k in ("home_server_release", "platform_services", "apps")),
-    ("Platform: single sign-on accounts", lambda k: k == "sso_users"),
-    ("Caddy / DNS-01", lambda k: k.startswith("caddy_")),
-    ("LAN, timezone, SMTP", lambda k: k.startswith(("technitium_local_", "pihole_local_", "smtp_", "paperless_time_zone"))),
+    ("Host and OS installation (used by build-iso.sh / kickstart)", ("install_",)),
+    ("Release and services", ("home_server_release", "platform_services", "apps")),
+    ("SMTP relay", ("smtp_",)),
 ]
+groups += [(title(s), prefixes(s)) for s in deployed]
+groups += [(f"{title(s)} (not in the service list)", prefixes(s)) for s in roles if s not in deployed]
 done = set()
 out = ["# home-server host configuration — CONTAINS SECRETS IN PLAINTEXT.",
        "# Store it in your password manager; never commit it. Rebuild the host with:",
        "#   scripts/alma10-iso/build-iso.sh <this file> <AlmaLinux-10-...-x86_64_v2-minimal.iso> -w /dev/sdX",
        "# Edit with scripts/alma10-iso/homeserver-config.sh <this file>.", ""]
-def dump(title, keys):
+def dump(heading, keys):
     if not keys:
         return
-    out.append(f"# --- {title} ---")
+    out.append(f"# --- {heading} ---")
     out.append(yaml.safe_dump({k: new.get(k, extra.get(k)) for k in keys}, sort_keys=False,
                               default_flow_style=False, allow_unicode=True, width=1000).rstrip())
     out.append("")
-for title, pred in groups:
-    keys = [k for k in new if pred(k) and k not in done]
-    done.update(keys); dump(title, keys)
-dump("Service settings and generated secrets", [k for k in new if k not in done])
-dump("Other values (kept from the previous file)", list(extra))
+for heading, starts in groups:
+    keys = [k for k in [*new, *extra] if k.startswith(starts) and k not in done]
+    done.update(keys); dump(heading, keys)
+dump("Other values", [k for k in [*new, *extra] if k not in done])
 
 d = os.path.dirname(os.path.abspath(path))
 fd, tmp = tempfile.mkstemp(dir=d, prefix=".hs-config-")
