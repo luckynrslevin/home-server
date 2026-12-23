@@ -68,6 +68,7 @@ caddy_acme_token: <API token of the DNS provider>
 technitium_local_network: 192.0.2.0/24
 technitium_local_router: 192.0.2.1
 technitium_admin_password: <generated>
+technitium_oidc_client_secret: <generated>
 
 # --- Backup ---
 backup_nas_hostname: nas

@@ -38,3 +38,10 @@ _technitium_record_zones: >-
                             'records': [{'name': r.hostname, 'ip': r.ip}]}) -%}
   {%- endfor -%}
   {{ zones }}
+
+# Sign-in through Authelia. The local account "admin" stays: this role uses
+# it, and it is the way in when Authelia is down.
+technitium_sso: >-
+  {{ {'authority': sso_issuer, 'client_id': 'technitium',
+      'client_secret': technitium_oidc_client_secret, 'admin_group': 'admins'}
+     if sso_enabled | default(false) | bool else {} }}

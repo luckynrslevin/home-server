@@ -21,7 +21,8 @@ Passwords are changed in the config file only; apply it again.
 | App | How it signs in | `admin` | `user` |
 |---|---|---|---|
 | Dashboard | Authelia gate | full page | page without the admin sites |
-| Technitium, Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
+| Technitium | Authelia gate (`admins` only), then OIDC through Authelia (button *Single Sign-On*) | administrator | no |
+| Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
 | Paperless | OIDC through Authelia | administrator | normal account |
 | Nextcloud | OIDC through Authelia | administrator (group `admin`) | normal account |
 | Music Assistant | Authelia gate, then its own login | yes | yes |
@@ -33,6 +34,9 @@ deploy and link them to the Authelia login: Paperless and Nextcloud by name,
 Immich by e-mail address. An existing account that matches, such as
 Paperless's `admin`, is linked rather than duplicated. Nobody else can create
 an account through the sign-in.
+
+Technitium creates its account at the first sign-in, named after the e-mail
+address. Its local account `admin` is a separate one.
 
 Jellyfin's TV and mobile apps cannot sign in through Authelia. The deploy
 creates the accounts inside Jellyfin instead and sets their passwords to those
@@ -52,6 +56,7 @@ Each app keeps a local admin login, with its password in the config file:
 | Paperless | `https://paperless.<domain>/accounts/login/?process=login`, user `admin` | `paperless_admin_password` |
 | Nextcloud | `https://cloud.<domain>/login?direct=1`, user `ncadmin` | `nextcloud_admin_password` |
 | Immich | `https://photos.<domain>/auth/login?autoLaunch=0`, `admin@<domain>` | `immich_admin_password` |
+| Technitium | `http://127.0.0.1:5380` on the server, e.g. through `ssh -L 5380:127.0.0.1:5380 <server>`, user `admin` | `technitium_admin_password` |
 | Jellyfin | always its own login, user `jellyfinadmin` | `jellyfin_admin_password` |
 
 ## How apps join

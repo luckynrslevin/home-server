@@ -1,0 +1,17 @@
+---
+# Test hosts use Let's Encrypt's staging CA, which Technitium must trust to
+# talk to Authelia (SSL_CERT_FILE, see the quadlet).
+- name: Download the staging root certificates
+  ansible.builtin.uri:
+    url: "{{ item }}"
+    return_content: true
+  loop: "{{ acme_staging_root_urls }}"
+  register: _technitium_staging_roots
+
+- name: Write the staging root certificates
+  ansible.builtin.copy:
+    content: "{{ _technitium_staging_roots.results | map(attribute='content') | map('trim') | join('\n') }}\n"
+    dest: /home/technitium/staging-roots.pem
+    owner: technitium
+    group: technitium
+    mode: "0644"
