@@ -34,6 +34,14 @@ options:
       which answers everything itself.
       Zones and records made by this module carry a comment; those that are
       no longer listed are deleted. Everything else is left alone.
+  sso:
+    type: dict
+    default: {}
+    description: >-
+      Sign-in through OpenID Connect: C(authority), C(client_id),
+      C(client_secret) and C(admin_group), whose members become
+      administrators. Empty switches it off. The server never returns the
+      secret, so a changed one is applied but not reported.
   wait_blocklists: {type: bool, default: false, description: Load the block lists if there are none yet and wait for them.}
   timeout: {type: int, default: 120, description: Seconds to wait for the server and the block lists.}
 """
@@ -180,6 +188,36 @@ def sync_zones(api, zones, check, changes):
                 api("zones/records/delete", **record_params(name, entry))
 
 
+def sync_sso(api, sso, check, changes):
+    """Returns True if the web console may restart because of the change."""
+    current = api("admin/sso/get")
+    if not sso:
+        if not current["ssoEnabled"]:
+            return False
+        changes.append("sign-in: off")
+        if not check:
+            api("admin/sso/set", ssoEnabled="false")
+        return not check
+    group_map = [{"remoteGroup": sso["admin_group"], "localGroup": "Administrators"}]
+    wanted = {"ssoEnabled": True, "ssoAuthority": sso["authority"], "ssoClientId": sso["client_id"],
+              "ssoMetadataAddress": None, "ssoScopes": ["email", "groups", "openid", "profile"],
+              "ssoAllowSignup": True, "ssoAllowSignupOnlyForMappedUsers": True, "ssoGroupMap": group_map}
+    found = {**current, "ssoScopes": sorted(current["ssoScopes"])}
+    differ = [key for key, value in wanted.items() if found.get(key) != value]
+    if not current["ssoClientSecret"]:
+        differ.append("ssoClientSecret")
+    changes += [f"sign-in: {key}" for key in differ]
+    if check:
+        return False
+    # Always sent, for the secret (e.g. after restoring an older backup). The
+    # console restarts only if something is different.
+    api("admin/sso/set", ssoEnabled="true", ssoAuthority=sso["authority"], ssoClientId=sso["client_id"],
+        ssoClientSecret=sso["client_secret"], ssoMetadataAddress="",
+        ssoScopes="|".join(wanted["ssoScopes"]), ssoAllowSignup="true",
+        ssoAllowSignupOnlyForMappedUsers="true", ssoGroupMap=f"{sso['admin_group']}|Administrators")
+    return True
+
+
 def main():
     module = AnsibleModule(
         argument_spec={
@@ -187,6 +225,7 @@ def main():
             "password": {"type": "str", "required": True, "no_log": True},
             "settings": {"type": "dict", "default": {}},
             "zones": {"type": "list", "elements": "dict", "default": []},
+            "sso": {"type": "dict", "default": {}, "no_log": True},
             "wait_blocklists": {"type": "bool", "default": False},
             "timeout": {"type": "int", "default": 120},
         },
@@ -225,7 +264,13 @@ def main():
                 while not blocked and time.time() < end:
                     time.sleep(2)
                     blocked = loaded()
+            restart = sync_sso(api, p["sso"], check, changes)
         finally:
+            api("user/logout")
+        if restart:
+            time.sleep(4)  # it stops two seconds after the answer
+            if not api.login(p["password"], p["timeout"]):
+                raise ApiError("no login after the restart of the web console")
             api("user/logout")
     except (ApiError, OSError, ValueError, KeyError) as error:
         module.fail_json(msg=f"{type(error).__name__}: {error}", changes=changes)

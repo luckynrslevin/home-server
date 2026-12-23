@@ -53,13 +53,20 @@ required (at least 12 characters), e.g. from `openssl rand -hex 24`.
   (firewalld policy `dns-local` does the same for queries the host sends to
   its own LAN address)
 - Web console: `https://dns.<caddy_domain>`, behind Authelia (admins only) if
-  that is deployed, then the console's own login
+  that is deployed
 - `technitium-config` (backed up): settings, zones, accounts, block lists
 - `technitium-logs` (not backed up)
 
+## Sign-in
+
+With Authelia, its accounts in the group `admins` sign in with the button
+*Single Sign-On* and are administrators. The local account `admin` stays: this
+role uses it for the API, and it works when Authelia is down
+([how](../../../docs/SSO-Bootstrap.md#when-authelia-is-down)). DNS itself does
+not need Authelia.
+
 ## Not done yet
 
-- Sign-in through Authelia (OpenID Connect) instead of the second login
 - Query log per client in the web console (needs a Technitium app)
 
 ## Known limits

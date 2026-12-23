@@ -7,6 +7,7 @@
         password: "{{ technitium_admin_password }}"
         settings: "{{ technitium_settings }}"
         zones: "{{ technitium_zones }}"
+        sso: "{{ technitium_sso }}"
         wait_blocklists: true
       register: _technitium_config
   rescue:

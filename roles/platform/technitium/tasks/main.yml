@@ -64,6 +64,16 @@
   changed_when: true
   no_log: true
 
+# Technitium checks the certificate of Authelia and cannot be told not to.
+- name: Write the extra root certificates of the config file
+  ansible.builtin.copy:
+    content: "{{ caddy_acme_ca_roots | trim }}\n"
+    dest: /home/technitium/ca-roots.pem
+    owner: technitium
+    group: technitium
+    mode: "0644"
+  when: caddy_acme_ca_roots | default('') | length > 0
+
 - name: Save current role path
   ansible.builtin.set_fact:
     technitium_role_path: "{{ role_path }}"

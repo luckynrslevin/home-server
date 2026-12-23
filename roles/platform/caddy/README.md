@@ -36,6 +36,7 @@ a branch build (`caddy_image: …:test-<branch>`).
 | `caddy_acme_subdomain`          | `""`    | For `desec`: the dedyn.io subdomain (without `.dedyn.io`). Used by `homeserver.sh`. |
 | `caddy_acme_zone`               | `""`    | Informational only (BYO apex zone). |
 | `caddy_acme_ca`                 | `""`    | ACME directory; set to the LE staging URL on test hosts. |
+| `caddy_acme_ca_roots`           | `""`    | Root certificates (PEM) of that CA, for Technitium's sign-in through Authelia. Filled in by the setup script. |
 | `caddy_acme_propagation_delay`  | `2m`    | Wait before the CA validates the TXT record. |
 | `caddy_acme_propagation_timeout`| `""`    | `-1` disables Caddy's own nameserver check — needed when the host can't reach outside DNS on port 53. |
 | `caddy_acme_resolvers`          | `[]`    | Optional resolvers for Caddy's propagation check. |

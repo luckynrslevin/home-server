@@ -58,6 +58,8 @@ caddy_acme_provider: dode           # see docs/Setup-Guide/01-DNS-provider.md
 caddy_acme_token: <API token of the DNS provider>
 # Test hosts only: staging certificates, not trusted by browsers.
 # caddy_acme_ca: https://acme-staging-v02.api.letsencrypt.org/directory
+# caddy_acme_ca_roots: |          # filled in by the setup script
+#   <root certificates of that CA>
 # Only if the network lets nobody but the DNS service query outside DNS servers.
 # caddy_acme_propagation_timeout: '-1'
 # Change a route of a service:
@@ -68,6 +70,7 @@ caddy_acme_token: <API token of the DNS provider>
 technitium_local_network: 192.0.2.0/24
 technitium_local_router: 192.0.2.1
 technitium_admin_password: <generated>
+technitium_oidc_client_secret: <generated>
 
 # --- Backup ---
 backup_nas_hostname: nas

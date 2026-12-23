@@ -22,6 +22,7 @@
     password: "{{ technitium_admin_password }}"
     settings: "{{ technitium_settings }}"
     zones: "{{ technitium_zones }}"
+    sso: "{{ technitium_sso }}"
     wait_blocklists: true
   check_mode: true
   register: _technitium_verify
@@ -120,3 +121,50 @@
     return_content: true
   register: _technitium_verify_noauth
   failed_when: _technitium_verify_noauth.json.status | default('') == 'ok'
+
+# Sign in through Authelia as every admin, the way a browser does, and check
+# for administrator rights. Accounts of other groups do not get this far: the
+# authelia role checks that Caddy refuses them.
+- name: Verify the admins can sign in through Authelia
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      jar=$(mktemp); trap 'rm -f "$jar"' EXIT
+      app=dns.{{ caddy_domain }}; auth=auth.{{ caddy_domain }}; port={{ caddy_listen_port_https | default(443) }}
+      c=(curl -sS --fail --max-time 30 -b "$jar" -c "$jar" -H 'Accept: text/html'
+         --resolve "$app:$port:127.0.0.1" --resolve "$auth:$port:127.0.0.1"
+         {{ '--insecure' if (caddy_acme_ca | default('') | length > 0) else '' }})
+      "${c[@]}" -o /dev/null -H 'Content-Type: application/json' -d @- "https://$auth/api/firstfactor"
+      portal=$("${c[@]}" -o /dev/null -w '%{redirect_url}' "https://$app/sso/login")
+      case "$portal" in "https://$auth/"*) ;; *) echo "no redirect to Authelia: ${portal%%\?*}" >&2; exit 1 ;; esac
+      # Authelia answers with a form that the browser sends to Technitium.
+      form=$("${c[@]}" "$portal" | python3 -c '
+      import html, re, sys, urllib.parse
+      fields = {}
+      for tag in re.findall(r"<input[^>]*>", sys.stdin.read()):
+          pairs = dict(re.findall(r"""(\w+)="([^"]*)\"""", tag))
+          if "name" in pairs:
+              fields[pairs["name"]] = html.unescape(pairs.get("value", ""))
+      if "code" not in fields:
+          sys.exit("no code from Authelia")
+      print(urllib.parse.urlencode(fields))')
+      back=$("${c[@]}" -o /dev/null -w '%{redirect_url}' -d "$form" "https://$app/sso/callback")
+      case "$back" in *error=*) echo "Technitium: ${back#*error=}" >&2; exit 1 ;; esac
+      token=$(awk '$6 == "token" { print $7 }' "$jar")
+      "${c[@]}" -H "Authorization: Bearer $token" "https://$app/api/user/session/get"
+      "${c[@]}" -o /dev/null -H "Authorization: Bearer $token" "https://$app/api/user/logout"
+    executable: /bin/bash
+    stdin: "{{ {'username': item.name, 'password': item.password} | to_json }}"
+  loop: "{{ sso_users | selectattr('groups', 'defined') | selectattr('groups', 'contains', 'admins') if technitium_sso else [] }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: authelia_policy | default('one_factor') == 'one_factor'
+  register: _technitium_verify_sso
+  changed_when: false
+  retries: 5
+  delay: 10
+  until: _technitium_verify_sso.rc == 0
+  failed_when: >-
+    _technitium_verify_sso.rc != 0
+    or not (_technitium_verify_sso.stdout | from_json).isSsoUser
+    or not (_technitium_verify_sso.stdout | from_json).info.permissions.Administration.canDelete

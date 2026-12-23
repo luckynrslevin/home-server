@@ -16,10 +16,20 @@ inventory_vars:
     type: secret
     generator: "openssl rand -hex 24"
     user_facing: true
+  - name: technitium_oidc_client_secret
+    type: secret
+    generator: "openssl rand -hex 32"
 
 side_effects:
   caddy_reverse_proxy_services:
     - { subdomain: dns, port: 5380, label: "DNS console", sso: true, admin_only: true }
+  oidc_clients:
+    - client_id: technitium
+      client_name: Technitium DNS
+      subdomain: dns
+      redirect_paths: ["/sso/callback"]
+      token_endpoint_auth_method: client_secret_post
+      secret_var: technitium_oidc_client_secret
   my_linux_users:
     technitium:
       uid: 1018
@@ -29,6 +39,7 @@ on_remove:
   inventory_vars_to_clear: []
   inventory_vars_to_clear_on_purge:
     - technitium_admin_password
+    - technitium_oidc_client_secret
   volumes_to_preserve_unless_purge:
     - technitium-config
     - technitium-logs

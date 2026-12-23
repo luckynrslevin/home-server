@@ -62,6 +62,9 @@ def missing(config):
             problems.append("sso_users (list with name and password)")
         elif not any("admins" in (u.get("groups") or []) for u in users):
             problems.append("sso_users (one account needs groups: [admins])")
+    if config.get("caddy_acme_ca") and {"technitium", "authelia"} <= set(services) \
+            and "BEGIN CERTIFICATE" not in str(config.get("caddy_acme_ca_roots") or ""):
+        problems.append("caddy_acme_ca_roots (root certificates of the CA in caddy_acme_ca)")
     for service in ("caddy", "dashboard"):
         if service not in services:
             problems.append(f"platform_services: {service}")
