@@ -27,7 +27,7 @@ homeserver.sh caddy restore-certs        # per-service helper
 
 # Plain Ansible against the config inventory (one host)
 ansible-playbook playbooks/site.yml
-ansible-playbook playbooks/pihole.yml --skip-tags verify
+ansible-playbook playbooks/technitium.yml --skip-tags verify
 
 # Install role dependencies (currently just luckynrslevin.podman_quadlet)
 ansible-galaxy install -r roles/requirements.yml -p .ansible/roles/
@@ -51,10 +51,10 @@ SSH to hosts by alias only (`ssh homeserver`, `ssh ans-test`) — never with raw
 
 `roles/` is split into two layers:
 
-- `roles/platform/` — infrastructure every app may rely on: `caddy`, `authelia`, `pihole`, `backup`, `os-base`, `os-tailscale`, `os-audio`, `dashboard`.
+- `roles/platform/` — infrastructure every app may rely on: `caddy`, `authelia`, `technitium` (successor of `pihole`, which stays until all hosts have moved), `backup`, `os-base`, `os-tailscale`, `os-audio`, `dashboard`.
 - `roles/apps/` — self-contained application roles. Apps depend on platform contracts only; **never** on each other.
 
-The only allowed app→platform couplings are documented in `docs/PLATFORM-CONTRACT.md` (caddy proxy, pihole DNS, backup manifests, `my_linux_users`, `smtp_*`, `luckynrslevin.podman_quadlet`). The boundary is enforced by `scripts/check-role-boundaries.sh`.
+The only allowed app→platform couplings are documented in `docs/PLATFORM-CONTRACT.md` (caddy proxy, LAN DNS, backup manifests, `my_linux_users`, `smtp_*`, `luckynrslevin.podman_quadlet`). The boundary is enforced by `scripts/check-role-boundaries.sh`.
 
 `ansible.cfg`'s `roles_path` resolves roles by name across both layers, so playbooks reference `- role: <name>` without caring where the role lives.
 
@@ -64,7 +64,7 @@ A new role is an **app by default**. Promote to platform only when ≥2 apps dep
 
 `playbooks/site.yml` is the only playbook that should grow when a new service is added. Each host's `deploy_services` list is derived from `platform_services` + `apps` in its config file, and every optional role in `site.yml` is gated by `"<name>" in (deploy_services | default([]))`. **Caddy is mandatory and asserted** in pre_tasks — every web UI in the project is reverse-proxied through it on `https://*.<caddy_domain>` with real Let's Encrypt certificates (DNS-01 against the provider in `caddy_acme_provider`). Per-service HTTP ports are not exposed on the LAN. `caddy_domain` is also asserted.
 
-Single-service playbooks (`playbooks/pihole.yml` etc.) exist for fast iteration but `site.yml` is the source of truth.
+Single-service playbooks (`playbooks/technitium.yml` etc.) exist for fast iteration but `site.yml` is the source of truth.
 
 ### Roles follow one shape
 
@@ -98,7 +98,7 @@ Restore is `playbooks/restore.yml` plus `playbooks/tasks/restore_generic.yml` pl
 
 ### Verification is part of deploy
 
-Most app roles ship a `tasks/verify.yml` that asserts the service actually works post-deploy (e.g. Pi-hole verifies container health, gravity is populated, a canary is blocked, upstream is Unbound and not leaking externally). These run by default and hard-fail the play. Skip with `--skip-tags verify` or `<role>_run_verification: false`.
+Most app roles ship a `tasks/verify.yml` that asserts the service actually works post-deploy (e.g. Technitium verifies that settings match the config file, the block lists are loaded, a canary is blocked and no other resolver is used). These run by default and hard-fail the play. Skip with `--skip-tags verify` or `<role>_run_verification: false`.
 
 ## Conventions worth knowing
 

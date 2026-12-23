@@ -56,7 +56,7 @@ When this is done, the overlay repo and the vault are no longer needed.
 ## Next steps
 
 1. Owner reviews the restore (#331), session cookie and documentation PRs.
-2. For the next major release: evaluate Technitium as a replacement for Pi-hole and Unbound.
+2. For the next major release: switch from Pi-hole and Unbound to Technitium (#342).
 3. After that release: move the production host by hand.
 
 ## Important files

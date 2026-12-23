@@ -32,9 +32,9 @@ An app with OIDC declares `side_effects.oidc_clients` in its
 (name, password, email, groups; group `admins` means administrator). See
 `docs/SSO-Bootstrap.md`.
 
-### 2. Pi-hole LAN DNS (`roles/platform/pihole`)
+### 2. LAN DNS (`roles/platform/technitium`, or `pihole` on hosts not moved yet)
 
-`*.<caddy_domain>` resolves to the home-server's LAN IP. Apps assume this exists; no app reaches into pihole config.
+`*.<caddy_domain>` resolves to the home-server's LAN IP. Apps assume this exists; no app reaches into the DNS server's config.
 
 ### 3. Backup manifests (`roles/platform/backup`)
 

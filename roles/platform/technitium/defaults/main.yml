@@ -1,5 +1,4 @@
-# Evaluation of Technitium DNS as a replacement for Pi-hole + Unbound (#334).
-# Never select it together with pihole: both answer on port 53.
+# Never select technitium together with pihole: both answer on port 53.
 
 # Pinned: major releases change the HTTP API this role depends on.
 # There is no GHCR mirror.

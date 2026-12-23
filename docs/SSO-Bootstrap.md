@@ -21,7 +21,7 @@ Passwords are changed in the config file only; apply it again.
 | App | How it signs in | `admin` | `user` |
 |---|---|---|---|
 | Dashboard | Authelia gate | yes | yes |
-| Pi-hole, Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
+| Technitium, Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
 | Paperless | OIDC through Authelia | administrator | normal account |
 | Nextcloud | OIDC through Authelia | administrator (group `admin`) | normal account |
 | Music Assistant | Authelia gate, then its own login | yes | yes |
