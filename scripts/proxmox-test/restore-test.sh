@@ -125,7 +125,9 @@ step_wipe() {
 
 step_deploy() { ansible-playbook playbooks/site.yml --skip-tags verify >"$W/deploy.log" || { grep -A5 '^fatal' "$W/deploy.log"; return 1; }; }
 
-step_restore() { ansible-playbook playbooks/restore.yml >"$W/restore.log" || { grep -A8 '^fatal' "$W/restore.log" | cut -c1-1500; return 1; }; tail -2 "$W/restore.log"; }
+# RESTORE_ARGS: e.g. "-e restore_from=old" to test the format from before restic.
+# shellcheck disable=SC2086
+step_restore() { ansible-playbook playbooks/restore.yml ${RESTORE_ARGS:-} >"$W/restore.log" || { grep -A8 '^fatal' "$W/restore.log" | cut -c1-1500; return 1; }; tail -2 "$W/restore.log"; }
 
 step_check() {
   local rc=0

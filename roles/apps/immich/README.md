@@ -110,7 +110,7 @@ sudo su - immich -c "podman exec immich-postgres psql -U immich -d immich -c 'UP
 | Volume | Mount | Backup |
 |---|---|---|
 | `immich-data` | `/data` (library, upload, profile, backups) | yes |
-| `immich-postgres-data` | `/var/lib/postgresql/data` | pgdump (`immich` DB) |
+| `immich-postgres-data` | `/var/lib/postgresql/data` | as a dump |
 | `immich-thumbs` | `/data/thumbs` | none — regenerated |
 | `immich-encoded-video` | `/data/encoded-video` | none — regenerated |
 | `immich-ml-cache` | `/cache` (ML only) | none — models re-downloaded |
