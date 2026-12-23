@@ -31,6 +31,7 @@ import subprocess
 import sys
 from datetime import datetime
 from glob import glob
+from urllib.parse import urlsplit, urlunsplit
 
 try:
     import yaml
@@ -77,8 +78,8 @@ def _safe_yaml_load(path):
 
 
 def load_host_config(path):
-    """Return {platform_services, apps, caddy_domain, nas_host_display} from
-    the file the dashboard role writes at deploy time. It holds no secrets."""
+    """Return {platform_services, apps, caddy_domain, nas_host_display,
+    external_services} from the file the dashboard role writes at deploy time. It holds no secrets."""
     try:
         with open(path) as f:
             doc = json.load(f)
@@ -89,6 +90,7 @@ def load_host_config(path):
         "apps": doc.get("apps") or [],
         "caddy_domain": doc.get("caddy_domain") or "",
         "nas_host_display": doc.get("nas_host_display") or "",
+        "external_services": doc.get("external_services") or [],
     }
 
 
@@ -666,7 +668,7 @@ CSS = """
                       min-width: 95px; color: #6c757d;
                       font-size: 0.8em; font-weight: 600; margin-right: 6px;
                       text-transform: uppercase; }
-    .svc td.ct-name::before { display: none; }
+    .svc td.ct-name::before, .links-table td::before { display: none; }
     .svc td.ct-name { font-weight: 600; font-size: 1em; padding-top: 8px; }
   }
 """
@@ -792,8 +794,35 @@ def render_service_table(svc):
     )
 
 
-def render_dashboard(services, generated_at):
-    tables = "\n".join(render_service_table(s) for s in services)
+def external_links(entries, caddy_domain):
+    """Links to other devices (external_services in the config file). With a
+    subdomain the link goes through Caddy, else straight to the device."""
+    links = []
+    for entry in entries:
+        url = entry["url"]
+        if entry.get("subdomain"):
+            parts = urlsplit(url)
+            url = urlunsplit(("https", f"{entry['subdomain']}.{caddy_domain}",
+                              parts.path, parts.query, parts.fragment))
+        links.append({"name": entry["name"], "url": url})
+    return links
+
+
+def render_links_table(links):
+    if not links:
+        return ""
+    rows = "".join(
+        '<tr><td><a href="%s" target="_blank" rel="noopener">%s</a></td>'
+        '<td><code>%s</code></td></tr>'
+        % (html_escape(l["url"]), html_escape(l["name"]), html_escape(l["url"]))
+        for l in links
+    )
+    return ('<table class="svc links-table"><caption>Other devices</caption>'
+            '<tbody>%s</tbody></table>' % rows)
+
+
+def render_dashboard(services, generated_at, links=()):
+    tables = "\n".join([*(render_service_table(s) for s in services), render_links_table(links)])
     return (
         "<!DOCTYPE html>\n"
         '<html lang="en">\n<head>\n'
@@ -852,7 +881,8 @@ def main(argv=None):
     ]
 
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    html = render_dashboard(services, generated_at)
+    links = external_links(inventory["external_services"], inventory["caddy_domain"])
+    html = render_dashboard(services, generated_at, links)
 
     os.makedirs(args.output_dir, exist_ok=True)
     out = os.path.join(args.output_dir, "index.html")

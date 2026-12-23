@@ -34,6 +34,20 @@ merged = sd.proxy_routes(["jellyfin"], [{"subdomain": "jellyfin", "port": 1}, {"
 assert [(r["subdomain"], r["port"]) for r in merged] == [("extra", 2), ("jellyfin", 1)]
 assert merged[1]["label"] == "Web UI", "an override keeps the other keys"
 
+devices = [{"name": "Router", "url": "https://192.0.2.1/cgi-bin/luci", "subdomain": "router"},
+           {"name": "NAS", "url": "http://192.0.2.20:5000", "subdomain": "nas", "sso": False},
+           {"name": "Provider", "url": "https://example.com/"}]
+external = {r["subdomain"]: r for r in sd.proxy_routes([], external=devices)}
+assert set(external) == {"router", "nas"}, "an entry without subdomain is only a link"
+assert external["router"]["upstream"] == "https://192.0.2.1"
+assert external["router"]["sso"] and external["router"]["admin_only"], "protected unless told otherwise"
+assert external["nas"]["upstream"] == "http://192.0.2.20:5000" and not external["nas"]["sso"]
+try:
+    sd.proxy_routes(["jellyfin"], external=[{"name": "x", "url": "http://192.0.2.1", "subdomain": "jellyfin"}])
+    raise SystemExit("a subdomain of a service must be refused")
+except sd.AnsibleError:
+    pass
+
 clients = sd.oidc_clients(everything)
 ids = [c["client_id"] for c in clients]
 assert ids == sorted(set(ids)), f"duplicate or unsorted client ids: {ids}"
@@ -44,7 +58,14 @@ assert sd.oidc_clients(["jellyfin"]) == []
 
 # docs/config.example.yml names every key a full installation needs.
 sys.path.insert(0, os.path.join(sd.ROLES_DIR, "..", "scripts"))
-from check_config import missing  # noqa: E402
+from check_config import external_problems, missing  # noqa: E402
+
+assert external_problems(devices, set()) == []
+for bad in ({"name": "x", "url": "ftp://192.0.2.1"}, {"name": "x", "url": "https://a b/"},
+            {"name": "x", "url": "https://user:pw@192.0.2.1"}, {"url": "http://192.0.2.1"}, "x",
+            {"name": "x", "url": "http://192.0.2.1", "subdomain": "a.b"},
+            {"name": "x", "url": "http://192.0.2.1", "subdomain": "taken"}):
+    assert external_problems([bad], {"taken"}), f"must be refused: {bad}"
 
 with open(os.path.join(sd.ROLES_DIR, "..", "docs", "config.example.yml")) as handle:
     example = yaml.safe_load(handle)

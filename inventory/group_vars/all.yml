@@ -15,7 +15,8 @@ my_linux_users: >-
             overrides=my_linux_users_override | default({})) }}
 caddy_reverse_proxy_services: >-
   {{ lookup('service_defaults', 'caddy_reverse_proxy_services', deploy_services,
-            overrides=caddy_reverse_proxy_services_override | default([])) }}
+            overrides=caddy_reverse_proxy_services_override | default([]),
+            external=external_services | default([])) }}
 
 # Single sign-on through Authelia (OIDC). Apps declare their client in
 # meta/install.yml (side_effects.oidc_clients); the secret is the config

@@ -2,7 +2,7 @@
 # role's meta/install.yml (side_effects).
 #
 #   lookup('service_defaults', 'my_linux_users', services, overrides={...})
-#   lookup('service_defaults', 'caddy_reverse_proxy_services', services, overrides=[...])
+#   lookup('service_defaults', 'caddy_reverse_proxy_services', services, overrides=[...], external=[...])
 #   lookup('service_defaults', 'oidc_clients', services)
 #
 # Used by inventory/group_vars/all.yml. It lives next to the playbooks so
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import glob
 import os
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -42,10 +43,25 @@ def linux_users(services, overrides=None, roles_dir=ROLES_DIR):
     return users
 
 
-def proxy_routes(services, overrides=None, roles_dir=ROLES_DIR):
+def external_route(entry):
+    """Caddy route to another device (router, NAS) from external_services."""
+    url = urlsplit(entry["url"])
+    return {"subdomain": entry["subdomain"], "label": entry["name"],
+            "proto": url.scheme, "upstream": f"{url.scheme}://{url.netloc}",
+            "rewrite_host": entry.get("rewrite_host", False),
+            "sso": entry.get("sso", True), "admin_only": entry.get("admin_only", True)}
+
+
+def proxy_routes(services, overrides=None, external=None, roles_dir=ROLES_DIR):
     routes = {}
     for entry in side_effects(services, "caddy_reverse_proxy_services", roles_dir):
         routes.update({route["subdomain"]: dict(route) for route in entry})
+    for entry in external or []:
+        if not entry.get("subdomain"):
+            continue  # only a link on the dashboard
+        if entry["subdomain"] in routes:
+            raise AnsibleError(f"external_services: subdomain '{entry['subdomain']}' is already in use")
+        routes[entry["subdomain"]] = external_route(entry)
     for route in overrides or []:
         sub = route["subdomain"]
         routes[sub] = {**routes.get(sub, {}), **route}
@@ -68,4 +84,5 @@ class LookupModule(LookupBase):
     def run(self, terms, variables=None, **kwargs):
         if len(terms) != 2 or terms[0] not in KINDS:
             raise AnsibleError("usage: lookup('service_defaults', %s, services)" % "|".join(KINDS))
-        return [KINDS[terms[0]](list(terms[1]), kwargs.get("overrides"))]
+        extra = {"external": kwargs["external"]} if "external" in kwargs else {}
+        return [KINDS[terms[0]](list(terms[1]), kwargs.get("overrides"), **extra)]

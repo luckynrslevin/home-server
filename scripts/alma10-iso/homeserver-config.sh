@@ -232,6 +232,24 @@ if dns:
 if "paperless-ngx" in apps:
     new["paperless_time_zone"] = tz
 
+section("Other devices on the dashboard (router, NAS, ...)")
+devices = list(old.get("external_services") or [])
+for d in devices:
+    print(f"  {d.get('name')}: {d.get('url')}" + (f" as {d['subdomain']}.{new['caddy_domain']}" if d.get("subdomain") else ""))
+if devices and not yes("Keep these?", True):
+    devices = []
+while yes("Add a device?", False):
+    d = {"name": ask("", "  Name", "", r".+", store=False),
+         "url": ask("", "  Address of its web page (http://... or https://...)", "", r"https?://[^\s/@]+(/\S*)?", store=False)}
+    sub = ask("", f"  Subdomain below {new['caddy_domain']}, - = only a link", "-",
+              r"-|[a-z0-9]([a-z0-9-]*[a-z0-9])?", store=False)
+    if sub != "-":
+        d["subdomain"] = sub
+    devices.append(d)
+old.pop("external_services", None)
+if devices:
+    new["external_services"] = devices
+
 section("SMTP relay (password resets, notifications) — see docs/SMTP-Setup.md")
 ask("smtp_host", "SMTP host", "smtp.mailbox.org")
 ask("smtp_port", "SMTP port", "587", r"\d+")
@@ -336,6 +354,7 @@ groups = [
     ("SMTP relay", ("smtp_",)),
 ]
 groups += [(title(s), prefixes(s)) for s in deployed]
+groups.append(("Links to other devices (router, NAS, ...)", ("external_services",)))
 groups += [(f"{title(s)} (not in the service list)", prefixes(s)) for s in roles if s not in deployed]
 done = set()
 out = ["# home-server host configuration — CONTAINS SECRETS IN PLAINTEXT.",

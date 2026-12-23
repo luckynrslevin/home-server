@@ -7,11 +7,44 @@ Prints the missing keys (never values) and exits 1 if there are any.
 """
 import glob
 import os
+import re
 import sys
+from urllib.parse import urlsplit
 
 import yaml
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def external_problems(entries, taken):
+    """Links to other devices: they end up in the Caddyfile and on the dashboard."""
+    if not isinstance(entries, list):
+        return ["external_services (must be a list)"]
+    problems = []
+    for number, entry in enumerate(entries, 1):
+        where = f"external_services, entry {number}"
+        if not isinstance(entry, dict):
+            problems.append(f"{where}: needs name and url")
+            continue
+        if not entry.get("name"):
+            problems.append(f"{where}: name")
+        try:
+            url = urlsplit(str(entry.get("url") or ""))
+            valid = url.scheme in ("http", "https") and re.fullmatch(
+                r"([A-Za-z0-9._-]+|\[[0-9A-Fa-f:]+\])(:\d{1,5})?", url.netloc)
+        except ValueError:
+            valid = False
+        if not valid:
+            problems.append(f"{where}: url (http:// or https://, without user name)")
+        sub = entry.get("subdomain")
+        if sub is None:
+            continue
+        if not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", str(sub)):
+            problems.append(f"{where}: subdomain (lower case letters, digits, hyphens)")
+        elif sub in taken:
+            problems.append(f"{where}: subdomain '{sub}' is already in use")
+        taken = taken | {sub}
+    return problems
 
 
 def missing(config):
@@ -33,12 +66,15 @@ def missing(config):
         if service not in services:
             problems.append(f"platform_services: {service}")
     known = set()
+    taken = set()
     for path in glob.glob(os.path.join(REPO, "roles", "*", "*", "meta", "install.yml")):
         name = path.split(os.sep)[-3]
         known.add(name)
         if name in services:
             with open(path) as handle:
                 meta = yaml.safe_load(handle) or {}
+            routes = (meta.get("side_effects") or {}).get("caddy_reverse_proxy_services") or []
+            taken |= {route["subdomain"] for route in routes}
             problems += [
                 var["name"]
                 for var in meta.get("inventory_vars") or []
@@ -47,7 +83,7 @@ def missing(config):
     for service in services:
         if service not in known and not os.path.isdir(os.path.join(REPO, "roles", "platform", service)):
             problems.append(f"unknown service: {service}")
-    return problems
+    return problems + external_problems(config.get("external_services") or [], taken)
 
 
 if __name__ == "__main__":

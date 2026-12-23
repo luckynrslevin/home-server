@@ -51,6 +51,37 @@ side_effects:
     - { subdomain: pihole, port: 8443, proto: https, path: /admin, label: "Admin UI" }
 ```
 
+## Links to other devices
+
+`external_services` in the config file adds the web pages of a router, a NAS
+or anything else. The setup script asks for them.
+
+```yaml
+external_services:
+  - name: Router
+    url: https://192.0.2.1
+    subdomain: router
+  - name: Internet provider
+    url: https://www.example.com
+```
+
+| Field | Default | Effect |
+|---|---|---|
+| `name`, `url` | required | Text and target of the link. |
+| `subdomain` | none | Caddy serves the page as `https://<subdomain>.<caddy_domain>`, with a real certificate. Without it, the dashboard links straight to `url`. |
+| `sso` | `true` | Ask Authelia first, if it is deployed. |
+| `admin_only` | `true` | Only accounts in the group `admins`. |
+| `rewrite_host` | `false` | Send the device its own address as host name. For devices that refuse unknown names, such as a Fritz!Box. |
+
+- The device keeps its own login. Without Authelia that is the only one.
+- Phone and desktop apps that talk to the device (e.g. of a NAS) cannot sign
+  in at Authelia. Let them use the address of the device itself.
+- Caddy does not check the certificate of the device, because these are almost
+  always self-signed.
+- Use the address of the page itself: if the device redirects from http to
+  https or to another port, enter the final address.
+- Prefer an IP address. A name must be one this host can resolve.
+
 ## Container image
 
 None. Pure host-level Python script + systemd unit + timer.
