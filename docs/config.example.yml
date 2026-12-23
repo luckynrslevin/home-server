@@ -58,6 +58,8 @@ caddy_acme_provider: dode           # see docs/Setup-Guide/01-DNS-provider.md
 caddy_acme_token: <API token of the DNS provider>
 # Test hosts only: staging certificates, not trusted by browsers.
 # caddy_acme_ca: https://acme-staging-v02.api.letsencrypt.org/directory
+# caddy_acme_ca_roots: |          # filled in by the setup script
+#   <root certificates of that CA>
 # Only if the network lets nobody but the DNS service query outside DNS servers.
 # caddy_acme_propagation_timeout: '-1'
 # Change a route of a service:

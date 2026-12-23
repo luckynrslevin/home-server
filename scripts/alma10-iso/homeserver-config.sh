@@ -31,7 +31,7 @@ python3 -c 'import yaml' 2>/dev/null \
 [[ -d "$REPO/roles" ]] || { echo "ERROR: run from a home-server checkout ($REPO/roles missing)" >&2; exit 1; }
 
 PY=$(cat <<'PYEOF'
-import getpass, glob, ipaddress, os, re, socket, struct, subprocess, sys, tempfile
+import getpass, glob, ipaddress, os, re, socket, struct, subprocess, sys, tempfile, urllib.request
 import yaml
 
 repo, path = sys.argv[1], sys.argv[2]
@@ -216,6 +216,17 @@ ask_secret("caddy_acme_token", f"{provider} API token")
 staging = "https://acme-staging-v02.api.letsencrypt.org/directory"
 if yes("Use Let's Encrypt STAGING (test hosts; browsers warn)?", bool(old.get("caddy_acme_ca"))):
     new["caddy_acme_ca"] = staging
+    roots = old.get("caddy_acme_ca_roots")
+    if not roots:
+        try:
+            roots = "\n".join(
+                urllib.request.urlopen(f"https://letsencrypt.org/certs/staging/{name}.pem", timeout=20).read().decode().strip()
+                for name in ("letsencrypt-stg-root-x1", "letsencrypt-stg-root-x2")) + "\n"
+        except OSError as error:
+            sys.exit(f"ERROR: cannot download the root certificates of the staging CA: {error}")
+    new["caddy_acme_ca_roots"] = roots
+else:
+    old.pop("caddy_acme_ca_roots", None)
 blocked = outbound_dns_blocked()
 if yes("Skip Caddy's own DNS propagation check (needed if only the DNS service may query outside DNS)?"
        + (" — outbound DNS looks BLOCKED here" if blocked else ""),
@@ -361,11 +372,15 @@ out = ["# home-server host configuration — CONTAINS SECRETS IN PLAINTEXT.",
        "# Store it in your password manager; never commit it. Rebuild the host with:",
        "#   scripts/alma10-iso/build-iso.sh <this file> <AlmaLinux-10-...-x86_64_v2-minimal.iso> -w /dev/sdX",
        "# Edit with scripts/alma10-iso/homeserver-config.sh <this file>.", ""]
+class Dumper(yaml.SafeDumper):
+    """Certificates and keys as readable blocks, one line per line."""
+Dumper.add_representer(str, lambda dumper, text: dumper.represent_scalar(
+    "tag:yaml.org,2002:str", text, style="|" if "\n" in text else None))
 def dump(heading, keys):
     if not keys:
         return
     out.append(f"# --- {heading} ---")
-    out.append(yaml.safe_dump({k: new.get(k, extra.get(k)) for k in keys}, sort_keys=False,
+    out.append(yaml.dump({k: new.get(k, extra.get(k)) for k in keys}, Dumper=Dumper, sort_keys=False,
                               default_flow_style=False, allow_unicode=True, width=1000).rstrip())
     out.append("")
 for heading, starts in groups:

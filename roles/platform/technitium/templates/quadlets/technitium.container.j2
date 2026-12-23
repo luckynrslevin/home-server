@@ -18,11 +18,11 @@ Environment=DNS_SERVER_LOG_FOLDER_PATH=/var/log/technitium/dns
 
 Environment=DNS_SERVER_WEB_SERVICE_HTTP_PORT={{ technitium_web_port }}
 
-{% if sso_enabled | default(false) | bool and acme_staging_root_urls | default([]) | length > 0 %}
-# Test host: trust the staging CA that signed the portal's certificate, in
-# addition to the certificates in the image.
-Volume=/home/technitium/staging-roots.pem:/etc/staging-roots.pem:ro,Z
-Environment=SSL_CERT_FILE=/etc/staging-roots.pem
+{% if caddy_acme_ca_roots | default('') | length > 0 %}
+# Test host: trust the CA that signed Authelia's certificate, in addition to
+# the certificates in the image.
+Volume=/home/technitium/ca-roots.pem:/etc/ca-roots.pem:ro,Z
+Environment=SSL_CERT_FILE=/etc/ca-roots.pem
 
 {% endif %}
 # The port forwarding of rootless Podman (pasta) loses DNS queries when many

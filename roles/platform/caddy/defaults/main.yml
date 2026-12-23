@@ -111,6 +111,11 @@ caddy_acme_resolvers: []
 # itself, not for any real traffic. Switch back to "" for prod.
 caddy_acme_ca: ""
 
+# Root certificates (PEM text) of that CA. Only needed with caddy_acme_ca, for
+# services that check the certificate of Authelia: at the moment technitium.
+# The setup script fills it in for the staging CA.
+caddy_acme_ca_roots: ""
+
 # End-of-role smoke test: every Caddy site name serves a certificate
 # (trusted unless caddy_acme_ca is set) on this host. Tag: verify.
 caddy_run_verification: true
