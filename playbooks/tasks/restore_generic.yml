@@ -5,45 +5,25 @@
 #   service_user   — Linux username (key into my_linux_users for UID)
 #   service_unit   — systemd --user unit to stop/start
 #   volumes[]      — list of {name, method, restore_opt_in?}
-#   databases[]    — optional list of {container, db_user, db_name, method}
+#   databases[]    — optional list of {container, db_user, db_name}
 #   post_restore_tasks — optional role-relative path for post-restore hook
 #   _role_name     — injected by the aggregation set_fact
 #
-# Reads from per-host NAS layout:
-#   nas:/<vol>/backup-<host>/<app>/{tar,rsync,pgdump}/<volume_or_container>/
+# Expected from restore.yml: _restore_format (restic or old), _snapshots.
+# The post-restore hooks get the dump of the service's database from the
+# output of _db_dump_command.
 
-# --- Mount the host's NAS share ---
-- name: "{{ svc._role_name | upper }}: mount NAS host share"
-  block:
-    - ansible.builtin.file:
-        path: "{{ restore_root }}"
-        state: directory
-    - ansible.posix.mount:
-        path: "{{ restore_root }}"
-        src: "{{ nas_host }}:{{ nas_volume }}/backup-{{ inventory_hostname }}"
-        fstype: nfs
-        opts: "{{ nfs_opts }}"
-        state: ephemeral
+- name: "{{ svc._role_name | upper }}: use the snapshot of {{ _snapshots[svc._role_name].time | default('') }}"
+  ansible.builtin.set_fact:
+    _image_manifest: "{{ _snapshots[svc._role_name].images }}"
+    _db_dump_command: >-
+      home-server-backup dump-db {{ _snapshots[svc._role_name].id }}
+      {{ (svc.databases | default([{'container': ''}]) | first).container }}
+  when: _restore_format == 'restic'
 
-# --- Find latest tar backups ---
-- name: "{{ svc._role_name | upper }}: find latest tar backups"
-  ansible.builtin.shell: >
-    ls -t {{ restore_root }}/{{ svc._role_name }}/{{ item.name }}/*.tar.gz | head -1
-  register: _tar_latest
-  loop: "{{ svc.volumes | selectattr('method', 'equalto', 'tar') | list }}"
-  loop_control:
-    label: "{{ item.name }}"
-  changed_when: false
-
-# --- Find latest pgdump backups ---
-- name: "{{ svc._role_name | upper }}: find latest pgdump backups"
-  ansible.builtin.shell: >
-    ls -t {{ restore_root }}/{{ svc._role_name }}/{{ item.container }}/*.sql.gz | head -1
-  register: _pgdump_latest
-  loop: "{{ svc.databases | default([]) }}"
-  loop_control:
-    label: "{{ item.container }}"
-  changed_when: false
+- name: Find the backups in the old format
+  ansible.builtin.import_tasks: restore_old_format_find.yml
+  when: _restore_format == 'old'
 
 # ===================================================================
 # Image-version manifest check + pin
@@ -58,40 +38,6 @@
 # (e.g. for a deliberate "restore into the newer version" path,
 # accepting upgrade-on-first-start migrations).
 # ===================================================================
-
-# Facts outlive the previous service of the same run.
-- name: "{{ svc._role_name | upper }}: forget the previous service's image manifest"
-  ansible.builtin.set_fact:
-    _image_manifest: []
-
-- name: "{{ svc._role_name | upper }}: find latest image manifest"
-  ansible.builtin.shell: >-
-    ls -t {{ restore_root }}/{{ svc._role_name }}/images/*.json 2>/dev/null | head -1
-  register: _manifest_path
-  changed_when: false
-  failed_when: false
-
-- name: "{{ svc._role_name | upper }}: read image manifest"
-  ansible.builtin.slurp:
-    src: "{{ _manifest_path.stdout }}"
-  register: _manifest_raw
-  when: _manifest_path.stdout | length > 0
-
-- name: "{{ svc._role_name | upper }}: parse image manifest"
-  ansible.builtin.set_fact:
-    _image_manifest: "{{ (_manifest_raw.content | b64decode | from_json).containers }}"
-    _image_manifest_ts: "{{ (_manifest_raw.content | b64decode | from_json).timestamp }}"
-  when: _manifest_path.stdout | length > 0
-
-- name: "{{ svc._role_name | upper }}: warn when no manifest found"
-  ansible.builtin.debug:
-    msg: >-
-      No image manifest found at
-      {{ restore_root }}/{{ svc._role_name }}/images/.
-      Backups predate PR #281 (capture step). Restore proceeds with
-      whatever image is currently running — verify the data is
-      compatible.
-  when: _manifest_path.stdout | length == 0
 
 - name: "{{ svc._role_name | upper }}: query current image digests for comparison"
   ansible.builtin.shell: |
@@ -162,51 +108,16 @@
   changed_when: '"pinning" in _pin_result.stdout'
   failed_when: false
 
-# --- Restore tar volumes ---
-# An import does not set owner and mode of the volume's top directory. They
-# are taken from the volume of the deployed app, or e.g. Nextcloud cannot
-# write to its config directory.
-- name: "{{ svc._role_name | upper }}: restore tar volume {{ item.item.name }}"
-  ansible.builtin.shell: |
-    set -o pipefail
-    cd /tmp
-    as_user() { sudo -u {{ svc.service_user }} "$@"; }
-    mountpoint() { as_user podman volume inspect {{ item.item.name }} --format '{% raw %}{{.Mountpoint}}{% endraw %}'; }
-    top=$(as_user podman unshare stat -c '%u:%g %a' "$(mountpoint)" 2>/dev/null)
-    as_user podman volume rm {{ item.item.name }} || true
-    as_user podman volume create {{ item.item.name }}
-    gunzip -c "{{ item.stdout }}" | as_user podman volume import {{ item.item.name }} - || exit 1
-    if [ -n "$top" ]; then
-        as_user podman unshare chown "${top% *}" "$(mountpoint)" &&
-        as_user podman unshare chmod "${top#* }" "$(mountpoint)"
-    fi
-  args:
-    executable: /bin/bash
-  loop: "{{ _tar_latest.results | default([]) }}"
-  loop_control:
-    label: "{{ item.item.name }}"
+# --- Restore the volumes (skip opt-in ones) ---
+- name: "{{ svc._role_name | upper }}: restore volumes"
+  ansible.builtin.command:
+    argv: [/usr/local/bin/home-server-backup, restore, "{{ _snapshots[svc._role_name].id }}", "{{ svc._role_name }}"]
+  changed_when: true
+  when: _restore_format == 'restic'
 
-# --- Restore rsync volumes (skip opt-in ones) ---
-# The NAS does not keep owners. New files would belong to the container's
-# root, so they get the owner of the volume itself, which the app has set
-# when it was deployed (e.g. www-data for Nextcloud).
-- name: "{{ svc._role_name | upper }}: rsync restore {{ item.name }}"
-  ansible.builtin.shell: |
-    set -e
-    cd /tmp
-    MP=$(sudo -u {{ svc.service_user }} podman volume inspect {{ item.name }} \
-        --format='{% raw %}{{.Mountpoint}}{% endraw %}')
-    sudo -u {{ svc.service_user }} podman unshare rsync -a --delete \
-        --no-owner --no-group --numeric-ids \
-        "{{ restore_root }}/{{ svc._role_name }}/{{ item.name }}/" "$MP/"
-    sudo -u {{ svc.service_user }} podman unshare chown -R --reference="$MP" "$MP"
-  loop: >-
-    {{ svc.volumes
-       | selectattr('method', 'equalto', 'rsync')
-       | rejectattr('restore_opt_in', 'defined')
-       | list }}
-  loop_control:
-    label: "{{ item.name }}"
+- name: Restore the volumes from the old format
+  ansible.builtin.import_tasks: restore_old_format_volumes.yml
+  when: _restore_format == 'old'
 
 # --- Start the service ---
 - name: "{{ svc._role_name | upper }}: start service"
@@ -275,3 +186,4 @@
   ansible.posix.mount:
     path: "{{ restore_root }}"
     state: unmounted
+  when: _restore_format == 'old'

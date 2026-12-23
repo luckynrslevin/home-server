@@ -1,8 +1,9 @@
 # NAS setup (Synology, DSM 7.x)
 
 One-time operator setup so the project's backup script can write to
-the NAS, and the NAS keeps daily point-in-time snapshots of each
-host's backup share. Repeat for every home-server host.
+the NAS, and the NAS keeps daily snapshots of each host's backup share.
+The backups have a history of their own (restic); the snapshots protect them
+from being deleted by an attacker on the server. Repeat for every home-server host.
 
 The home server never connects to the NAS via SSH — snapshots are
 scheduled entirely on the NAS side (step 3).
@@ -21,7 +22,7 @@ DSM → Control Panel → Shared Folder → **Create**:
 | Description | "Home-server backup target — <host>" |
 | Hide this shared folder in 'My Network Places' | yes (preference) |
 | Enable Recycle Bin | **no** — useless for NFS deletes, just wastes space |
-| Encrypt this shared folder | no (operator preference; backups contain secrets either way) |
+| Encrypt this shared folder | no (the backups are encrypted already) |
 
 After create → **Edit** → **NFS Permissions** → Create:
 | Field | Value |
@@ -60,24 +61,8 @@ Save. Snapshot Replication should now show the schedule for the share;
 the first snapshot appears after the next scheduled run.
 
 > If a backup run is still in progress or failed when the snapshot is
-> taken, that snapshot may hold a partial run — restore from the
-> previous day's snapshot instead. The failure mail of the backup
-> script tells you which nights are affected.
-
-## Migrating from the SSH snapshot trigger
-
-Earlier versions triggered a snapshot via SSH after each backup
-(`backup_nas_snapshot_*` vars, removed in #301). After upgrading:
-
-1. Make sure the daily schedule from step 3 is in place.
-2. Delete `backup_nas_snapshot_user`, `backup_nas_snapshot_port` and
-   `backup_nas_snapshot_key_path` from
-   the config file (they are ignored now).
-3. Optional cleanup:
-   - NAS: delete the `homeserver-backup` user, remove
-     `/etc/sudoers.d/snapshot-trigger`, disable SSH if nothing else
-     needs it.
-   - Home server: `sudo rm /root/.ssh/nas-snapshot /root/.ssh/nas-snapshot.pub`
+> taken, that snapshot may hold a partial run. The earlier backups in it are
+> complete all the same.
 
 ## Future hosts
 

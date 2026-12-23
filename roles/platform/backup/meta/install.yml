@@ -1,7 +1,7 @@
 # See roles/pihole/meta/install.yml for schema reference.
 
 display_name: "Backup"
-description: "Nightly rsync/tar/pgdump of every deployed service's data to a LAN NAS via NFS"
+description: "Nightly encrypted backup of every deployed service to a NAS, with restic"
 
 # NAS connection info — no sensible defaults. Operator must supply.
 # `backup_nas_ip` has no default (requires LAN-specific value);
@@ -24,6 +24,11 @@ inventory_vars:
     type: config
     prompt: "Daily backup time (HH:MM:SS)"
     default: "02:00:00"
+  # Without it the backups cannot be read.
+  - name: backup_restic_password
+    type: secret
+    generator: "openssl rand -hex 24"
+    user_facing: true
 
 # No side-effects: no web subdomain (CLI-only), no service user
 # (runs as root via systemd service).

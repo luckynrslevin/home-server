@@ -109,7 +109,7 @@ sudo su - immich -c "podman exec immich-postgres psql -U immich -d immich -c 'UP
 
 | Volume | Mount | Backup |
 |---|---|---|
-| `immich-data` | `/data` (library, upload, profile, backups) | rsync — only differences go to the NAS |
+| `immich-data` | `/data` (library, upload, profile, backups) | yes |
 | `immich-postgres-data` | `/var/lib/postgresql/data` | pgdump (`immich` DB) |
 | `immich-thumbs` | `/data/thumbs` | none — regenerated |
 | `immich-encoded-video` | `/data/encoded-video` | none — regenerated |
@@ -117,7 +117,7 @@ sudo su - immich -c "podman exec immich-postgres psql -U immich -d immich -c 'UP
 
 ### Restore
 
-`playbooks/restore.yml --tags immich` rsyncs `immich-data` back, then
+`playbooks/restore.yml --tags immich` restores `immich-data`, then
 `tasks/restore.yml` stops `immich-server`, drops/recreates the DB, loads
 the dump (with Immich's documented `search_path` fix), re-creates the
 `.immich` mount markers in the empty thumbs/encoded-video volumes (Immich

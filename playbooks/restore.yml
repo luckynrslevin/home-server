@@ -1,35 +1,18 @@
 ---
-# Restore service volumes from NAS backup.
+# Restore the services from the backup on the NAS.
 #
-# Uses backup_manifest declarations from each role's defaults/main.yml
-# as the single source of truth for volume names, methods, and NAS shares.
-# Special post-restore logic (pihole listsCache, database restores) is
-# handled by per-role hooks in roles/<service>/tasks/restore.yml.
+#   ansible-playbook playbooks/restore.yml                     newest backup
+#   ansible-playbook playbooks/restore.yml --tags immich       one service
+#   ansible-playbook playbooks/restore.yml -e restore_date=2026-12-20
+#                                       newest backup up to the end of that day
+#   ... -e restore_from=old             backups from before restic, if the share
+#                                       has both
+#   ... -e restore_pin_images=false     keep the current images; by default the
+#                                       images that wrote the data are used
 #
-# Image-version pinning (PR #281 capture + PR #282 pin):
-#   The backup captures {container, image-tag, image-digest} alongside
-#   the volumes. At restore-time this playbook reads the latest manifest
-#   and re-pulls + re-tags each recorded digest so the restart picks up
-#   the image that wrote the data — avoids the "restore older volumes
-#   into a newer :latest image" trap. Default ON. To skip and use
-#   whatever image is currently tagged:
-#     ansible-playbook playbooks/restore.yml --limit homeserver \
-#       -e restore_pin_images=false
-#
-# Usage:
-#   ansible-playbook playbooks/restore.yml --limit homeserver
-#
-# Restore a single service:
-#   ansible-playbook playbooks/restore.yml --limit homeserver --tags pihole
-#   ansible-playbook playbooks/restore.yml --limit homeserver --tags syncthing
-#   ansible-playbook playbooks/restore.yml --limit homeserver --tags immich
-#
-# Prerequisites:
-#   - Services must be deployed first (playbooks/site.yml) so users,
-#     volumes, and quadlets exist.
-#   - NAS must be reachable (backup_nas_hostname / backup_nas_ip from
-#     host_vars).
-#   - Backup tarballs / rsync mirrors must exist on the NAS.
+# Volumes and databases come from the backup_manifest in each role's
+# defaults/main.yml; special steps (databases) from roles/<service>/tasks/restore.yml.
+# The services must be deployed first (playbooks/site.yml).
 
 - name: Restore service volumes from NAS backup
   hosts: homeservers
@@ -103,12 +86,65 @@
         state: ephemeral
       tags: [always]
 
-    - name: Look for the backups of the selected services
-      vars:
+    - name: Look which kinds of backup are on the share
+      ansible.builtin.shell:
+        cmd: |
+          cd {{ restore_root | quote }}
+          test ! -e restic/config || echo restic
+          ! compgen -G '*/images/*.json' >/dev/null || echo old
+        executable: /bin/bash
+      register: _formats
+      changed_when: false
+      tags: [always]
+
+    # A new server may have backed up its still empty apps with restic while
+    # the backups to restore are in the old format. Never guess.
+    - name: Stop if it is not clear which backup to use
+      ansible.builtin.assert:
+        that:
+          - restore_from is defined or _formats.stdout_lines | length < 2
+          - restore_from | default('restic') in ['restic', 'old']
+          - restore_date is not defined or restore_from | default(_formats.stdout | default('restic', true)) == 'restic'
+        fail_msg: >-
+          Nothing was changed. The share has restic backups and backups in the
+          old format. Choose with `-e restore_from=restic` or
+          `-e restore_from=old`. `restore_date` works only with restic.
+      tags: [always]
+
+    - name: Select the backups
+      ansible.builtin.set_fact:
+        _restore_format: "{{ restore_from | default(_formats.stdout | default('restic', true)) }}"
         _selected: >-
           {{ (_restorable_services if 'all' in ansible_run_tags
               else _restorable_services | intersect(ansible_run_tags))
              | difference(ansible_skip_tags) }}
+      tags: [always]
+
+    - name: Leave the share to the backup program
+      ansible.posix.mount:
+        path: "{{ restore_root }}"
+        state: unmounted
+      when: _restore_format == 'restic'
+      tags: [always]
+
+    - name: Find the snapshots of the selected services
+      ansible.builtin.command:
+        argv: >-
+          {{ ['/usr/local/bin/home-server-backup', 'find']
+             + (['--date', restore_date | string] if restore_date is defined else [])
+             + (_restore_manifests | map(attribute='_role_name') | select('in', _selected) | list) }}
+      register: _found
+      changed_when: false
+      when: _restore_format == 'restic'
+      tags: [always]
+
+    - name: Remember the snapshots
+      ansible.builtin.set_fact:
+        _snapshots: "{{ _found.stdout | from_json if _restore_format == 'restic' else {} }}"
+      tags: [always]
+
+    - name: Look for the backups in the old format
+      vars:
         _wanted: >-
           {%- set out = [] -%}
           {%- for svc in _restore_manifests if svc._role_name in _selected -%}
@@ -130,9 +166,10 @@
         executable: /bin/bash
       register: _missing_backups
       changed_when: false
+      when: _restore_format == 'old'
       tags: [always]
 
-    - name: Stop if a backup is missing
+    - name: Stop if a backup in the old format is missing
       ansible.builtin.assert:
         that: _missing_backups.stdout_lines | length == 0
         fail_msg: >-
@@ -140,6 +177,7 @@
           {{ _missing_backups.stdout_lines | join(', ') }}.
           To restore everything else, run
           `ansible-playbook playbooks/restore.yml --skip-tags <service>`.
+      when: _restore_format == 'old'
       tags: [always]
 
   tasks:

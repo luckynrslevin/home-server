@@ -62,33 +62,9 @@ ansible-playbook playbooks/syncthing.yml --limit homeserver
 
 ## Restoring a previous Syncthing identity
 
-Use the standard volume-restore flow — same as every other role.
-The [backup role](../../platform/backup/README.md) tars
-`systemd-syncthing-config` nightly (≈35 MB); that archive contains
-the full `config.xml`, `cert.pem`, `key.pem` and the sync index
-database, which is everything needed to come back as the same
-Syncthing device.
+The backup of `systemd-syncthing-config` holds the device ID, the keys, the GUI
+password and the sync index. After deploying the role:
 
 ```bash
-# 1. Deploy the role (creates an empty config volume)
-ansible-playbook playbooks/syncthing.yml --limit homeserver
-
-# 2. Stop the container so the volume is safe to overwrite
-sudo -u syncthg XDG_RUNTIME_DIR=/run/user/1003 \
-    systemctl --user stop syncthing
-
-# 3. Overwrite the config volume with the backup tarball
-sudo -u syncthg podman volume rm systemd-syncthing-config
-sudo -u syncthg podman volume create systemd-syncthing-config
-gunzip -c /mnt/backup/tar/systemd-syncthing-config/<snapshot>.tar.gz \
-    | sudo -u syncthg podman volume import systemd-syncthing-config -
-
-# 4. Start the container — same device ID, same GUI password, same API key
-sudo -u syncthg XDG_RUNTIME_DIR=/run/user/1003 \
-    systemctl --user start syncthing
+ansible-playbook playbooks/restore.yml --tags syncthing
 ```
-
-The synced data itself is mirrored nightly via rsync to the NAS
-`backup-syncthing` share — restore it back into
-`systemd-syncthing-data` the same way the backup role documents,
-via `podman unshare rsync`.
