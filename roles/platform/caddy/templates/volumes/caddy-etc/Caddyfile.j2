@@ -77,8 +77,9 @@
 			uri /api/authz/forward-auth
 			copy_headers Remote-Groups
 		}
-		root * /srv/dashboard/user
+		# Inside `route` the first matching root wins.
 		root @admins /srv/dashboard
+		root * /srv/dashboard/user
 		file_server
 	}
 {% else %}
