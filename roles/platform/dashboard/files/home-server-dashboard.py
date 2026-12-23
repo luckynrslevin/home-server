@@ -20,7 +20,9 @@ Auto-discovery contract:
   filtered to volume-type mounts. Bind mounts (timezone files etc.) hidden.
 
 Runs as root (needs to su to each service user for podman queries).
-Output: /var/www/dashboard/index.html
+Output: /var/www/dashboard/index.html       everything, for admins
+        /var/www/dashboard/user/index.html  only what other accounts may open
+Caddy picks the page by account when single sign-on is deployed.
 """
 
 import argparse
@@ -79,7 +81,7 @@ def _safe_yaml_load(path):
 
 def load_host_config(path):
     """Return {platform_services, apps, caddy_domain, nas_host_display,
-    external_services} from the file the dashboard role writes at deploy time. It holds no secrets."""
+    external_services, admin_subdomains} from the file the dashboard role writes at deploy time. It holds no secrets."""
     try:
         with open(path) as f:
             doc = json.load(f)
@@ -91,6 +93,7 @@ def load_host_config(path):
         "caddy_domain": doc.get("caddy_domain") or "",
         "nas_host_display": doc.get("nas_host_display") or "",
         "external_services": doc.get("external_services") or [],
+        "admin_subdomains": set(doc.get("admin_subdomains") or []),
     }
 
 
@@ -229,6 +232,7 @@ def build_service_specs(inventory, roles_dir):
             urls.append({
                 "label": label,
                 "url": f"https://{sub}.{caddy_domain}{path}",
+                "admin_only": sub in inventory["admin_subdomains"],
             })
         specs.append({
             "name": meta.get("display_name") or svc,
@@ -794,7 +798,7 @@ def render_service_table(svc):
     )
 
 
-def external_links(entries, caddy_domain):
+def external_links(entries, caddy_domain, admin_subdomains=()):
     """Links to other devices (external_services in the config file). With a
     subdomain the link goes through Caddy, else straight to the device."""
     links = []
@@ -804,7 +808,10 @@ def external_links(entries, caddy_domain):
             parts = urlsplit(url)
             url = urlunsplit(("https", f"{entry['subdomain']}.{caddy_domain}",
                               parts.path, parts.query, parts.fragment))
-        links.append({"name": entry["name"], "url": url})
+            admin_only = entry["subdomain"] in admin_subdomains
+        else:
+            admin_only = entry.get("admin_only", False)
+        links.append({"name": entry["name"], "url": url, "admin_only": admin_only})
     return links
 
 
@@ -821,8 +828,34 @@ def render_links_table(links):
             '<tbody>%s</tbody></table>' % rows)
 
 
-def render_dashboard(services, generated_at, links=()):
-    tables = "\n".join([*(render_service_table(s) for s in services), render_links_table(links)])
+def render_user_page(services, generated_at, links, logout_url=""):
+    """The page for accounts that are not admins: links they may open, and
+    whether the service runs. No containers, versions or volumes."""
+    rows = "".join(
+        '<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (
+            html_escape(s["name"]),
+            render_status_badge(s.get("running"), next_run=s.get("next_run")),
+            " &nbsp; ".join(
+                '<a href="%s" target="_blank" rel="noopener">%s</a>'
+                % (html_escape(u["url"]), html_escape(u["label"]))
+                for u in s["urls"] if not u["admin_only"]),
+        )
+        for s in services if any(not u["admin_only"] for u in s["urls"])
+    )
+    apps = ('<table class="svc links-table"><caption>Apps</caption>'
+            '<tbody>%s</tbody></table>' % rows) if rows else ""
+    return render_page([apps, render_links_table([l for l in links if not l["admin_only"]])],
+                       generated_at, "user", logout_url)
+
+
+def render_dashboard(services, generated_at, links=(), logout_url=""):
+    return render_page([*(render_service_table(s) for s in services), render_links_table(links)],
+                       generated_at, "admin", logout_url)
+
+
+def render_page(tables, generated_at, view, logout_url=""):
+    tables = "\n".join(tables)
+    logout = '<p><a href="%s">Sign out</a></p>\n' % html_escape(logout_url) if logout_url else ""
     return (
         "<!DOCTYPE html>\n"
         '<html lang="en">\n<head>\n'
@@ -830,11 +863,11 @@ def render_dashboard(services, generated_at, links=()):
         '<meta name="viewport" content="width=device-width, '
         'initial-scale=1.0">\n'
         '<title>Home Server Dashboard</title>\n'
-        '<style>%s</style>\n</head>\n<body>\n'
-        '<h1>Home Server Dashboard</h1>\n%s\n'
+        '<style>%s</style>\n</head>\n<body data-view="%s">\n'
+        '<h1>Home Server Dashboard</h1>\n%s%s\n'
         '<p class="footer">Generated: %s</p>\n'
         '</body>\n</html>\n'
-        % (CSS, tables, html_escape(generated_at))
+        % (CSS, view, logout, tables, html_escape(generated_at))
     )
 
 
@@ -881,13 +914,18 @@ def main(argv=None):
     ]
 
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    links = external_links(inventory["external_services"], inventory["caddy_domain"])
-    html = render_dashboard(services, generated_at, links)
+    links = external_links(inventory["external_services"], inventory["caddy_domain"],
+                           inventory["admin_subdomains"])
 
-    os.makedirs(args.output_dir, exist_ok=True)
+    logout_url = ("https://auth.%s/logout" % inventory["caddy_domain"]
+                  if "authelia" in inventory["platform_services"] else "")
     out = os.path.join(args.output_dir, "index.html")
-    with open(out, "w") as f:
-        f.write(html)
+    user_out = os.path.join(args.output_dir, "user", "index.html")
+    os.makedirs(os.path.dirname(user_out), exist_ok=True)
+    for path, html in ((out, render_dashboard(services, generated_at, links, logout_url)),
+                       (user_out, render_user_page(services, generated_at, links, logout_url))):
+        with open(path, "w") as f:
+            f.write(html)
 
     state["update_status"] = last_known
     save_state(STATE_PATH, state)

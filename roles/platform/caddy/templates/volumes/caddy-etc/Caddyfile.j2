@@ -66,12 +66,26 @@
 # Apex — dashboard landing page.
 {{ caddy_domain }} {
 	import acme_tls
-{% if caddy_sso_enabled | bool and caddy_dashboard_sso | bool %}
-	import sso
-{% endif %}
-	root * /srv/dashboard
 	header Cache-Control "no-store, max-age=0"
+{% if caddy_sso_enabled | bool and caddy_dashboard_sso | bool %}
+	# Admins get the full page, everybody else the one in user/. The group
+	# comes from Authelia; a header sent by the browser is dropped first.
+	@admins header_regexp Remote-Groups (^|,)\s*admins\s*(,|$)
+	route {
+		request_header -Remote-Groups
+		forward_auth {{ caddy_sso_upstream }} {
+			uri /api/authz/forward-auth
+			copy_headers Remote-Groups
+		}
+		# Inside `route` the first matching root wins.
+		root @admins /srv/dashboard
+		root * /srv/dashboard/user
+		file_server
+	}
+{% else %}
+	root * /srv/dashboard
 	file_server
+{% endif %}
 }
 
 {% for svc in caddy_reverse_proxy_services %}

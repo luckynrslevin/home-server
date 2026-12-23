@@ -35,6 +35,8 @@
           'apps': apps | default([]),
           'caddy_domain': caddy_domain,
           'external_services': external_services | default([]),
+          'admin_subdomains': caddy_reverse_proxy_services | selectattr('admin_only', 'defined')
+                              | selectattr('admin_only') | map(attribute='subdomain') | list,
           'nas_host_display': nas_host_display | default('')} | to_nice_json }}
 
 - name: Create dashboard output directory

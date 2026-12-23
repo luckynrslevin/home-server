@@ -1,0 +1,47 @@
+---
+# Sign in as one account and open the dashboard. The made-up group header
+# must not turn an ordinary account into an admin.
+
+- name: Create a cookie jar
+  ansible.builtin.tempfile:
+    suffix: .cookies
+  register: _dashboard_jar
+  changed_when: false
+
+- name: Sign in and open the dashboard
+  vars:
+    _port: "{{ caddy_listen_port_https | default(443) }}"
+    _curl: >-
+      {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10',
+          '--resolve', 'auth.' ~ caddy_domain ~ ':' ~ _port ~ ':127.0.0.1',
+          '--resolve', caddy_domain ~ ':' ~ _port ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else []) }}
+    _view: "{{ 'admin' if 'admins' in _account.groups | default([]) else 'user' }}"
+  block:
+    - name: Sign in
+      ansible.builtin.command:
+        argv: >-
+          {{ _curl + ['--cookie-jar', _dashboard_jar.path,
+              '--header', 'Content-Type: application/json', '--data', '@-',
+              'https://auth.' ~ caddy_domain ~ ':' ~ _port ~ '/api/firstfactor'] }}
+        stdin: "{{ {'username': _account.name, 'password': _account.password} | to_json }}"
+      changed_when: false
+      no_log: true
+
+    - name: Verify the page belongs to the account
+      ansible.builtin.command:
+        argv: >-
+          {{ _curl + ['--cookie', _dashboard_jar.path, '--header', 'Accept: text/html',
+              '--header', 'Remote-Groups: admins',
+              'https://' ~ caddy_domain ~ ':' ~ _port ~ '/'] }}
+      register: _dashboard_page
+      changed_when: false
+      failed_when: >-
+        _dashboard_page.rc != 0
+        or 'data-view="' ~ _view ~ '"' not in _dashboard_page.stdout
+  always:
+    - name: Remove the cookie jar
+      ansible.builtin.file:
+        path: "{{ _dashboard_jar.path }}"
+        state: absent
+      changed_when: false
