@@ -9,8 +9,18 @@
   loop: [is-enabled, is-active]
   changed_when: false
 
-# Behind single sign-on the page cannot be fetched; the authelia role checks
-# the redirect instead.
+# Behind single sign-on every account signs in and must get its own page.
+- name: Verify each account gets its dashboard
+  ansible.builtin.include_tasks: verify_account.yml
+  loop: "{{ sso_users }}"
+  loop_control:
+    loop_var: _account
+    label: "{{ _account.name }}"
+  when:
+    - caddy_sso_enabled | default('authelia' in (deploy_services | default([]))) | bool
+    - caddy_dashboard_sso | default(true) | bool
+    - authelia_policy | default('one_factor') == 'one_factor'
+
 - name: Probe the dashboard through Caddy
   when: >-
     not (caddy_sso_enabled | default('authelia' in (deploy_services | default([]))) | bool

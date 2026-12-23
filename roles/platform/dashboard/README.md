@@ -6,7 +6,7 @@ mounted volumes, last backup timestamp, and a clickable link to each
 service's web UI. Driven by a `systemd` timer that re-renders every 15
 minutes.
 
-The HTML is written to `/var/www/dashboard/index.html` and served by the
+The HTML is written to `/var/www/dashboard/` and served by the
 [caddy](../caddy/README.md) role.
 
 ## Auto-discovery contract
@@ -51,6 +51,18 @@ side_effects:
     - { subdomain: pihole, port: 8443, proto: https, path: /admin, label: "Admin UI" }
 ```
 
+## One page per account
+
+With single sign-on the same address shows two pages:
+
+| Account | Page |
+|---|---|
+| group `admins` | everything: services, containers, updates, volumes, all links |
+| any other | the apps and links it may open, and whether they run |
+
+Routes with `admin_only` (Syncthing, DNS console, devices below) are left out
+of the second page. Without Authelia everybody gets the full page.
+
 ## Links to other devices
 
 `external_services` in the config file adds the web pages of a router, a NAS
@@ -70,7 +82,7 @@ external_services:
 | `name`, `url` | required | Text and target of the link. |
 | `subdomain` | none | Caddy serves the page as `https://<subdomain>.<caddy_domain>`, with a real certificate. Without it, the dashboard links straight to `url`. |
 | `sso` | `true` | Ask Authelia first, if it is deployed. |
-| `admin_only` | `true` | Only accounts in the group `admins`. |
+| `admin_only` | `true` | Only accounts in the group `admins`; others do not see the link. For an entry without `subdomain` the default is `false`, and the setting only hides the link. |
 | `rewrite_host` | `false` | Send the device its own address as host name. For devices that refuse unknown names, such as a Fritz!Box. |
 
 - The device keeps its own login. Without Authelia that is the only one.

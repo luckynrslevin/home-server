@@ -20,7 +20,7 @@ Passwords are changed in the config file only; apply it again.
 
 | App | How it signs in | `admin` | `user` |
 |---|---|---|---|
-| Dashboard | Authelia gate | yes | yes |
+| Dashboard | Authelia gate | full page | page without the admin sites |
 | Technitium, Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
 | Paperless | OIDC through Authelia | administrator | normal account |
 | Nextcloud | OIDC through Authelia | administrator (group `admin`) | normal account |
