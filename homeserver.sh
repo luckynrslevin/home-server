@@ -71,7 +71,9 @@ Verbs:
                   Data volumes are kept unless --purge.
   upgrade         Newest release of the current major version, then apply.
   backup          Run the backup service now.
-  restore         Restore from the latest NAS backup.
+  restore [<date>]
+                  Restore all services from the newest NAS backup, or the
+                  newest one up to that day (2026-12-20).
   uninstall       Remove all containers, service users and the checkout
                   (scripts/clean-host.sh). Asks first unless -y.
 
@@ -130,6 +132,7 @@ RELEASE_FLAG=""
 YES_FLAG=false
 PURGE=false
 APPLY_FILE=""
+RESTORE_DATE=""
 if [[ "$VERB" != "service" ]]; then
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -150,6 +153,9 @@ if [[ "$VERB" != "service" ]]; then
                     remove)
                         [[ -z "$SERVICE" ]] || { err "remove takes one service"; exit 2; }
                         SERVICE="$1" ;;
+                    restore)
+                        [[ -z "$RESTORE_DATE" && "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { err "restore takes one date like 2026-12-20"; exit 2; }
+                        RESTORE_DATE="$1" ;;
                     *) err "$VERB takes no arguments: $1"; exit 2 ;;
                 esac ;;
         esac
@@ -501,8 +507,8 @@ case "$VERB" in
         ;;
     restore)
         require_installed
-        info "Restoring from the latest NAS backup..."
-        exec ansible-playbook playbooks/restore.yml
+        info "Restoring from the NAS backup..."
+        exec ansible-playbook playbooks/restore.yml ${RESTORE_DATE:+-e "restore_date=$RESTORE_DATE"}
         ;;
     upgrade)
         require_installed

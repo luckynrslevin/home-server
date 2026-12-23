@@ -24,6 +24,9 @@ backup_enabled: true
 #
 # The NFS share itself is derived: backup-<inventory_hostname>. Operator
 # creates that shared folder on the NAS per host (see docs/NAS-Setup.md).
+# The backups are in its folder "restic", encrypted with
+# backup_restic_password from the config file.
+#
 # Time of day for the nightly backup (systemd OnCalendar format, HH:MM:SS).
 backup_time: "02:00:00"
 
@@ -33,22 +36,21 @@ backup_nas_volume: /volume1
 
 # --- Failure alert email -----------------------------------------------
 # Reuses the project-level smtp_* vars (smtp_host, smtp_port, smtp_username,
-# smtp_password, smtp_from). Backup script sends a mail with the log tail
-# when ERRORS > 0. If smtp_host isn't defined on this host, the alert step
-# is omitted at render time and backup just exits non-zero on failure.
+# smtp_password, smtp_from). A failed run sends a mail with the end of the
+# log. Without smtp_host there is no mail, only the failed systemd unit.
 # Override to send to a different inbox (default: smtp_from).
 backup_alert_recipient: "{{ smtp_from | default('') }}"
 
-# --- NAS snapshots -----------------------------------------------------
-# Point-in-time history of backup-<host> is provided by a daily
-# schedule in Synology Snapshot Replication (see docs/NAS-Setup.md).
-# The former SSH-based post-backup trigger (backup_nas_snapshot_*)
-# was removed in #301; those vars are ignored if still set.
+# --- Retention ---------------------------------------------------------
+# For each app: the newest backup of so many days, weeks and months.
+backup_keep_daily: 7
+backup_keep_weekly: 4
+backup_keep_monthly: 6
 
 # --- Verification (run at end of deploy) -------------------------------
 # When true, runs tasks/verify.yml at the tail of the role: confirms
-# the timer is enabled+active, the NFS share mounts ro round-trip, and
-# the last completed run logged "0 errors". Hard-fails the play on any
+# the timer is enabled+active, the share mounts, the password opens the
+# existing backups, and the last completed run logged "0 errors". Hard-fails the play on any
 # regression. Skip with --skip-tags verify or set to false on hosts
 # where flaky upstream (NAS, NFS) would make the play unreliable.
 backup_run_verification: true

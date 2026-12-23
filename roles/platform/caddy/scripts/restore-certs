@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore only the Caddy TLS cert tree from the latest nightly tar backup.
+# Restore only the Caddy TLS cert tree from the nightly backup.
 set -euo pipefail
 
 usage() {
@@ -7,19 +7,19 @@ usage() {
 Usage: homeserver.sh caddy restore-certs [HOST] [-- IMPL_ARGS...]
 
 After a clean-host + reinstall, lifts /data/caddy/certificates/ (LE certs
-+ ACME account keys) out of the most recent caddy-data tarball on NAS and
++ ACME account keys) out of the newest backup of caddy-data on the NAS and
 splices it into the freshly-deployed caddy-data volume. The Caddyfile and
 any other runtime state stay as the new install rendered them.
 
 HOST defaults to this server (the "homeservers" group of its config
 file). Anything after a literal "--" is forwarded to the on-target
 implementation. Useful impl flags:
-    --from PATH     Specific tarball to restore from (default: newest).
+    --date DATE     Newest backup up to that day, e.g. 2026-12-20 (default: newest).
     --dry-run       Show what would be restored; don't touch the volume.
 
 Examples:
     homeserver.sh caddy restore-certs
-    homeserver.sh caddy restore-certs -- --from /mnt/backup/tar/homeserver2/caddy-data/caddy-data-20260520-020000.tar.gz
+    homeserver.sh caddy restore-certs -- --date 2026-12-20
 EOF
 }
 

@@ -11,12 +11,32 @@
     state: present
   when: backup_nas_ip is defined and backup_nas_hostname is defined
 
-- name: Deploy backup script
+- name: Install restic
   become: true
-  ansible.builtin.template:
-    src: home-server-backup.sh.j2
-    dest: /usr/local/bin/home-server-backup.sh
+  ansible.builtin.package:
+    name: restic
+    state: present
+
+- name: Deploy backup program
+  become: true
+  ansible.builtin.copy:
+    src: home-server-backup.py
+    dest: /usr/local/bin/home-server-backup
     mode: "0755"
+
+- name: Remove the script of the earlier backup format
+  become: true
+  ansible.builtin.file:
+    path: /usr/local/bin/home-server-backup.sh
+    state: absent
+
+- name: Deploy backup settings
+  become: true
+  ansible.builtin.copy:
+    content: "{{ backup_settings | to_nice_json }}\n"
+    dest: /etc/home-server-backup.json
+    mode: "0600"
+  no_log: true
 
 - name: Deploy backup systemd service unit
   become: true

@@ -1,0 +1,15 @@
+---
+# /etc/home-server-backup.json
+backup_settings:
+  host: "{{ inventory_hostname }}"
+  share: "{{ backup_nas_hostname }}:{{ backup_nas_volume }}/backup-{{ inventory_hostname }}"
+  password: "{{ backup_restic_password }}"
+  keep:
+    daily: "{{ backup_keep_daily }}"
+    weekly: "{{ backup_keep_weekly }}"
+    monthly: "{{ backup_keep_monthly }}"
+  smtp: >-
+    {{ {'host': smtp_host, 'port': smtp_port | default(587), 'username': smtp_username,
+        'password': smtp_password, 'from': smtp_from, 'to': backup_alert_recipient}
+       if smtp_host | default('') | length > 0 else {} }}
+  apps: "{{ _backup_manifests }}"

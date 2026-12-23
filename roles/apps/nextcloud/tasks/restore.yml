@@ -72,7 +72,7 @@
   ansible.builtin.shell: |
     set -o pipefail
     cd /tmp
-    gunzip -c "{{ _pgdump_latest.results[0].stdout }}" \
+    {{ _db_dump_command }} \
       | sudo -u nextcloud podman exec -i nextcloud-postgres \
           psql -q -v ON_ERROR_STOP=1 -U {{ nextcloud_db_user }} -d {{ nextcloud_db_name }}
   args:

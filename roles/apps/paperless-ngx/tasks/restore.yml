@@ -45,7 +45,7 @@
   ansible.builtin.shell: |
     cd /tmp
     set -o pipefail
-    gunzip -c "{{ _pgdump_latest.results[0].stdout }}" | \
+    {{ _db_dump_command }} | \
         sudo -u paperless podman exec -i paperless-db \
         psql -q -v ON_ERROR_STOP=1 -U paperless -d paperless
   args:

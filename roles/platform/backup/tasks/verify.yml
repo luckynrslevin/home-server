@@ -20,44 +20,13 @@
   changed_when: false
   failed_when: _bk_verify_timer_active.stdout | trim != "active"
 
-# The NFS mount is the most common silent breakage point — a stale
-# DHCP-driven NAS IP, a Synology share rename, an NFS perms tweak.
-# Try a read-only mount + unmount round-trip via a dedicated test path
-# so we don't disturb /mnt/backup-tar that the live backup uses.
-- name: Verify NAS NFS share mounts read-only
+# Mounts the share, and opens the backups if there are any: a new password in
+# the config file must not be noticed only when a restore is needed.
+- name: Verify the NAS share and the password of the backups
   become: true
-  block:
-    - name: Create temp mount dir
-      ansible.builtin.file:
-        path: /mnt/_backup-verify
-        state: directory
-        mode: "0755"
-
-    - name: Try ro mount of host's backup share # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: >-
-          mount -t nfs -o ro,noatime,vers=4
-          {{ backup_nas_hostname }}:{{ backup_nas_volume }}/backup-{{ inventory_hostname }}
-          /mnt/_backup-verify
-      changed_when: false
-      register: _bk_verify_mount
-
-    - name: List share contents (smoke — confirms the mount is actually live)
-      ansible.builtin.command: ls /mnt/_backup-verify
-      register: _bk_verify_ls
-      changed_when: false
-      failed_when: _bk_verify_ls.rc != 0
-  always:
-    - name: Unmount host's backup share # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: umount /mnt/_backup-verify
-      changed_when: false
-      failed_when: false
-
-    - name: Remove temp mount dir
-      ansible.builtin.file:
-        path: /mnt/_backup-verify
-        state: absent
+  ansible.builtin.command:
+    cmd: /usr/local/bin/home-server-backup check
+  changed_when: false
 
 # Last-run health: parse the script's own log. Only meaningful AFTER
 # the first scheduled run has happened — on a brand-new install the
@@ -79,7 +48,7 @@
 - name: Assert most recent backup completed with 0 errors
   ansible.builtin.assert:
     that:
-      - _bk_verify_log_tail.stdout is search('=== Backup finished \\(0 errors\\) ===')
+      - (_bk_verify_log_tail.stdout | regex_findall('=== Backup finished .*') | last | default('')) is search('\(0 errors\)')
     fail_msg: >-
       Latest backup did not finish cleanly. Tail of
       /var/log/home-server-backup.log:

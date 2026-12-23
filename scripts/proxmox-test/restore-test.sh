@@ -59,7 +59,7 @@ import sys, yaml
 c = yaml.safe_load(open(sys.argv[1]))
 if "backup" not in c["platform_services"]:
     c["platform_services"].append("backup")
-c.update(backup_nas_hostname="nas", backup_nas_ip="127.0.0.1", backup_nas_volume=sys.argv[3])
+c.update(backup_restic_password="restore-test", backup_nas_hostname="nas", backup_nas_ip="127.0.0.1", backup_nas_volume=sys.argv[3])
 yaml.safe_dump(c, open(sys.argv[2], "w"), sort_keys=False)
 PY
   )
@@ -89,6 +89,25 @@ step_backup() {
   sudo rm -f /var/log/home-server-backup.log
   sudo systemctl start home-server-backup.service || { sudo tail -30 /var/log/home-server-backup.log; return 1; }
   sudo tail -2 /var/log/home-server-backup.log
+  # The newest backup must win, also over an older one.
+  sudo systemctl start home-server-backup.service
+  sudo /usr/local/bin/home-server-backup restic snapshots --compact
+}
+
+# Nextcloud gets another ID range, as can happen on new hardware. Its images
+# belong to the old range and have to go.
+new_id_range() {
+  as nextcloud podman system reset -f >/dev/null 2>&1
+  sudo python3 - <<'PY'
+for path in ("/etc/subuid", "/etc/subgid"):
+    fields = [line.strip().split(":") for line in open(path)]
+    start = max(int(f[1]) + int(f[2]) for f in fields)
+    for f in fields:
+        if f[0] == "nextcloud":
+            print(f"{path}: nextcloud {f[1]} -> {start}")
+            f[1] = str(start)
+    open(path, "w").write("".join(":".join(f) + "\n" for f in fields))
+PY
 }
 
 step_wipe() {
@@ -99,13 +118,16 @@ step_wipe() {
     as "$u" podman volume prune -af >/dev/null
     [[ -z "$(as "$u" podman volume ls -q)" ]] || { echo "volumes of $u are still there" >&2; return 1; }
     # The volumes are created by units that ran already.
+    [[ "$u" != nextcloud ]] || new_id_range
     as "$u" systemctl --user daemon-reload; as "$u" systemctl --user reset-failed
   done
 }
 
 step_deploy() { ansible-playbook playbooks/site.yml --skip-tags verify >"$W/deploy.log" || { grep -A5 '^fatal' "$W/deploy.log"; return 1; }; }
 
-step_restore() { ansible-playbook playbooks/restore.yml >"$W/restore.log" || { grep -A8 '^fatal' "$W/restore.log" | cut -c1-1500; return 1; }; tail -2 "$W/restore.log"; }
+# RESTORE_ARGS: e.g. "-e restore_from=old" to test the format from before restic.
+# shellcheck disable=SC2086
+step_restore() { ansible-playbook playbooks/restore.yml ${RESTORE_ARGS:-} >"$W/restore.log" || { grep -A8 '^fatal' "$W/restore.log" | cut -c1-1500; return 1; }; tail -2 "$W/restore.log"; }
 
 step_check() {
   local rc=0

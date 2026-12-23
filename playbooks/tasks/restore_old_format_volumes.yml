@@ -1,0 +1,49 @@
+---
+# Backups in the format from before restic (tar, rsync and pg_dump files).
+# To be removed when no host needs them any more (#352).
+
+# --- Restore tar volumes ---
+# An import does not set owner and mode of the volume's top directory. They
+# are taken from the volume of the deployed app, or e.g. Nextcloud cannot
+# write to its config directory.
+- name: "{{ svc._role_name | upper }}: restore tar volume {{ item.item.name }}"
+  ansible.builtin.shell: |
+    set -o pipefail
+    cd /tmp
+    as_user() { sudo -u {{ svc.service_user }} "$@"; }
+    mountpoint() { as_user podman volume inspect {{ item.item.name }} --format '{% raw %}{{.Mountpoint}}{% endraw %}'; }
+    top=$(as_user podman unshare stat -c '%u:%g %a' "$(mountpoint)" 2>/dev/null)
+    as_user podman volume rm {{ item.item.name }} || true
+    as_user podman volume create {{ item.item.name }}
+    gunzip -c "{{ item.stdout }}" | as_user podman volume import {{ item.item.name }} - || exit 1
+    if [ -n "$top" ]; then
+        as_user podman unshare chown "${top% *}" "$(mountpoint)" &&
+        as_user podman unshare chmod "${top#* }" "$(mountpoint)"
+    fi
+  args:
+    executable: /bin/bash
+  loop: "{{ _tar_latest.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+# --- Restore rsync volumes (skip opt-in ones) ---
+# The NAS does not keep owners. New files would belong to the container's
+# root, so they get the owner of the volume itself, which the app has set
+# when it was deployed (e.g. www-data for Nextcloud).
+- name: "{{ svc._role_name | upper }}: rsync restore {{ item.name }}"
+  ansible.builtin.shell: |
+    set -e
+    cd /tmp
+    MP=$(sudo -u {{ svc.service_user }} podman volume inspect {{ item.name }} \
+        --format='{% raw %}{{.Mountpoint}}{% endraw %}')
+    sudo -u {{ svc.service_user }} podman unshare rsync -a --delete \
+        --no-owner --no-group --numeric-ids \
+        "{{ restore_root }}/{{ svc._role_name }}/{{ item.name }}/" "$MP/"
+    sudo -u {{ svc.service_user }} podman unshare chown -R --reference="$MP" "$MP"
+  loop: >-
+    {{ svc.volumes
+       | selectattr('method', 'equalto', 'rsync')
+       | rejectattr('restore_opt_in', 'defined')
+       | list }}
+  loop_control:
+    label: "{{ item.name }}"

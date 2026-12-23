@@ -52,7 +52,7 @@
   ansible.builtin.shell: |
     set -o pipefail
     cd /tmp
-    gunzip -c "{{ _pgdump_latest.results[0].stdout }}" \
+    {{ _db_dump_command }} \
       | sed "s/SELECT pg_catalog.set_config('search_path', '', false);/SELECT pg_catalog.set_config('search_path', 'public, pg_catalog', true);/g" \
       | sudo -u immich podman exec -i immich-postgres \
           psql -v ON_ERROR_STOP=0 -U immich -d immich

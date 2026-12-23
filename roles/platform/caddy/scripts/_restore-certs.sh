@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore Caddy's cert tree from the most recent caddy-data tarball.
+# Restore Caddy's cert tree from the backup of caddy-data.
 #
 # Why a narrow helper instead of the generic restore: caddy-data also
 # contains runtime state Caddy regenerates from inventory on every
@@ -9,11 +9,11 @@
 set -euo pipefail
 
 DRY_RUN=false
-FROM=""
+DATE=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run) DRY_RUN=true; shift ;;
-        --from) FROM="$2"; shift 2 ;;
+        --date) DATE="$2"; shift 2 ;;
         *) echo "ERROR: unknown arg: $1" >&2; exit 2 ;;
     esac
 done
@@ -23,44 +23,15 @@ die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "must run as root (invoke via 'homeserver.sh caddy restore-certs')"
 
-# Pull NAS coords from the deployed backup script so we don't duplicate
-# inventory plumbing here.
-BACKUP_SCRIPT=/usr/local/bin/home-server-backup.sh
-[[ -f $BACKUP_SCRIPT ]] || die "no $BACKUP_SCRIPT — has the backup role been deployed?"
+BACKUP=/usr/local/bin/home-server-backup
+[[ -x $BACKUP ]] || die "no $BACKUP — has the backup role been deployed?"
 
-NAS_HOST=$(grep -m1 '^NAS_HOST=' "$BACKUP_SCRIPT" | cut -d'"' -f2)
-NAS_VOLUME=$(grep -m1 '^NAS_VOLUME=' "$BACKUP_SCRIPT" | cut -d'"' -f2)
-HOSTNAME_DIR=$(grep -m1 '^HOSTNAME_DIR=' "$BACKUP_SCRIPT" | cut -d'"' -f2)
-[[ -n $NAS_HOST && -n $NAS_VOLUME && -n $HOSTNAME_DIR ]] \
-    || die "failed to parse NAS coords from $BACKUP_SCRIPT"
-
-# Mount the backup-tar share read-only.
-MOUNT=/mnt/restore-caddy
-mkdir -p "$MOUNT"
-trap 'umount "$MOUNT" 2>/dev/null || true; rmdir "$MOUNT" 2>/dev/null || true' EXIT
-
-info "Mounting $NAS_HOST:$NAS_VOLUME/backup-tar (ro) at $MOUNT"
-mount -t nfs -o "ro,noatime,hard,_netdev,vers=4" \
-    "$NAS_HOST:$NAS_VOLUME/backup-tar" "$MOUNT"
-
-# Pick the tarball.
-TAR_DIR="$MOUNT/$HOSTNAME_DIR/caddy-data"
-[[ -d $TAR_DIR ]] || die "no caddy-data backups for $HOSTNAME_DIR at $TAR_DIR"
-
-if [[ -z $FROM ]]; then
-    FROM=$(ls -1t "$TAR_DIR"/caddy-data-*.tar.gz 2>/dev/null | head -n1)
-    [[ -n $FROM ]] || die "no caddy-data-*.tar.gz found in $TAR_DIR"
-fi
-info "Source tarball: $FROM"
-
-# Extract just the cert tree to a tmp dir.
 SCRATCH=$(mktemp -d)
-trap 'umount "$MOUNT" 2>/dev/null || true; rmdir "$MOUNT" 2>/dev/null || true; rm -rf "$SCRATCH"' EXIT
-
-info "Extracting caddy/certificates/ to $SCRATCH"
-# podman volume export tars the _data/ contents flat — so /caddy/... at root.
-tar -xzf "$FROM" -C "$SCRATCH" caddy/certificates || \
-    die "tar extract failed — does the tar contain caddy/certificates/?"
+trap 'rm -rf "$SCRATCH"' EXIT
+SNAPSHOT=$("$BACKUP" find ${DATE:+--date "$DATE"} caddy \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin)["caddy"]["id"])')
+info "Reading the backup to $SCRATCH"
+"$BACKUP" restore "$SNAPSHOT" caddy --volume caddy-data --to "$SCRATCH"
 
 [[ -d "$SCRATCH/caddy/certificates" ]] || die "extracted tree missing caddy/certificates/"
 

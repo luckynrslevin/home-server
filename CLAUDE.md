@@ -88,11 +88,7 @@ The Galaxy role at `roles/requirements.yml` (currently v1.2.4) does the actual q
 
 ### Backup is generic; roles declare a manifest
 
-`roles/platform/backup/` is a single role that walks every other role's `backup_manifest` (a cross-role shared variable name, intentionally not prefixed — see `.ansible-lint`) and produces backups per declared volume. Three flavours:
-
-- **tar** — small config/state volumes, restored atomically
-- **pgdump** — logical SQL dumps for Postgres (container stays up)
-- **rsync** — large mutable trees (media, object-store buckets) where a full-volume tar would be wasteful
+`roles/platform/backup/` is a single role that walks every other role's `backup_manifest` (a cross-role shared variable name, intentionally not prefixed — see `.ansible-lint`), and makes one restic snapshot per app: its volumes, `pg_dump`s of its databases and its image versions. The `method` of a volume (tar, rsync) only matters for restoring backups from before restic.
 
 Restore is `playbooks/restore.yml` plus `playbooks/tasks/restore_generic.yml` plus each role's `tasks/restore.yml`. When adding a backed-up service, add its `backup_manifest` in `defaults/main.yml` rather than touching the backup role.
 

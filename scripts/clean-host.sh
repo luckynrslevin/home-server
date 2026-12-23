@@ -85,7 +85,8 @@ sudo systemctl daemon-reload 2>/dev/null
 info "Removing scripts and configs..."
 
 sudo rm -f /usr/local/bin/home-server-dashboard.py
-sudo rm -f /usr/local/bin/home-server-backup.sh
+sudo rm -f /usr/local/bin/home-server-backup /usr/local/bin/home-server-backup.sh /etc/home-server-backup.json
+sudo rm -rf /var/cache/home-server-backup /var/lib/home-server-backup
 sudo rm -f /etc/home-server-dashboard.yaml
 sudo rm -rf /var/www/dashboard
 sudo rm -rf /var/lib/home-server-dashboard
