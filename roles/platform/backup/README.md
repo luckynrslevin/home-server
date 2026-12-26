@@ -95,12 +95,13 @@ empty apps.
 ### A single file
 
 ```bash
-sudo home-server-backup restic snapshots
-sudo home-server-backup restic find --tag nextcloud 'holiday*.pdf'
-sudo home-server-backup restic restore <snapshot> --include '<path from find>' --target /var/tmp/restored
+sudo /usr/local/bin/home-server-backup restic snapshots
+sudo /usr/local/bin/home-server-backup restic find --tag nextcloud 'holiday*.pdf'
+sudo /usr/local/bin/home-server-backup restic restore <snapshot> --include '<path from find>' --target /var/tmp/restored
 ```
 
-`home-server-backup restic` takes any restic command.
+`home-server-backup restic` takes any restic command. AlmaLinux's `sudo` does
+not search `/usr/local/bin`, hence the full path.
 
 ### Backups from before restic
 

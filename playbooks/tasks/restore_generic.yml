@@ -32,19 +32,28 @@
 # container running at backup time. Restoring volumes into a newer
 # auto-pulled :latest image risks DB-schema-vs-binary mismatches.
 #
-# Default behaviour: pull the recorded digests and re-tag them as the
-# current image name so the post-restore start picks up the
-# backup-time version. Override with `-e restore_pin_images=false`
+# Default behaviour: pull the recorded digests and tag them with the image
+# name the deployed container uses, so the post-restore start picks up the
+# backup-time version. The name can differ from the one in the backup, e.g.
+# `:latest` then and `:3.6` now. Override with `-e restore_pin_images=false`
 # (e.g. for a deliberate "restore into the newer version" path,
 # accepting upgrade-on-first-start migrations).
+#
+# Not pinned:
+#   - an image from another repository than the one in the backup
+#   - an image the role itself fixes to a digest
+#   - a database whose tag changed: its data comes from a dump, and another
+#     OS release under the new tag could damage the indexes (sort order)
 # ===================================================================
 
 - name: "{{ svc._role_name | upper }}: query current image digests for comparison"
+  # The service user cannot enter the home directory the playbook runs in.
   ansible.builtin.shell: |
+    cd /tmp
     sudo -u {{ svc.service_user }} \
       XDG_RUNTIME_DIR=/run/user/{{ my_linux_users[svc.service_user].uid }} \
       podman inspect {{ item.name }} \
-      --format '{% raw %}{{.ImageDigest}}{% endraw %}' 2>/dev/null
+      --format '{% raw %}{{.ImageDigest}} {{.ImageName}}{% endraw %}' 2>/dev/null
   loop: "{{ _image_manifest | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
@@ -56,8 +65,8 @@
   ansible.builtin.debug:
     msg: >-
       {{ item.0.name }}: backup={{ item.0.image_digest }} ·
-      current={{ item.1.stdout if item.1.stdout else '(missing)' }} ·
-      {{ 'MATCH' if item.1.stdout == item.0.image_digest else 'MISMATCH' }}
+      current={{ item.1.stdout.split() | first | default('(missing)') }} ·
+      {{ 'MATCH' if item.1.stdout.split() | first | default('') == item.0.image_digest else 'MISMATCH' }}
   loop: "{{ _image_manifest | default([]) | zip(_current_digests.results | default([])) | list }}"
   loop_control:
     label: "{{ item.0.name }}"
@@ -74,39 +83,62 @@
   changed_when: false
   failed_when: false
 
-# Pin: pull each recorded digest + retag as the current image name.
-# Iterate every manifest entry — the shell short-circuits when the
-# digest already matches (a no-op match logs "already pinned" and
-# moves on). Pulling an already-cached digest is fast and idempotent.
-#
 # `podman tag` overwrites the existing tag in local storage; the next
 # container start uses the now-tagged digest. Auto-update will re-bump
-# to :latest at its next tick — operator should pause auto-update if
-# they want the pin to persist beyond the immediate restart.
+# to the registry's image at its next tick — operator should pause
+# auto-update if they want the pin to persist beyond that.
+#
+# The containers are gone once the service is stopped, so their images come
+# from the query above. A container that did not run keeps the name of the
+# backup.
 - name: "{{ svc._role_name | upper }}: pin images to backup-time digests"
   ansible.builtin.shell: |
     set -eu
-    REPO='{{ item.image | regex_replace(":[^:/]+$", "") }}'
-    DIGEST='{{ item.image_digest }}'
-    TAGGED='{{ item.image }}'
-    SUDO='sudo -u {{ svc.service_user }} XDG_RUNTIME_DIR=/run/user/{{ my_linux_users[svc.service_user].uid }}'
-    CURRENT=$($SUDO podman inspect {{ item.name }} --format '{% raw %}{{.ImageDigest}}{% endraw %}' 2>/dev/null || echo '')
+    cd /tmp
+    NAME='{{ item.item.name }}'
+    BACKUP='{{ item.item.image }}'
+    DIGEST='{{ item.item.image_digest }}'
+    CURRENT='{{ item.stdout.split() | first | default('') }}'
+    TARGET='{{ item.stdout.split()[1] | default(item.item.image) }}'
+    DATABASE='{{ item.item.name in (svc.databases | default([]) | map(attribute='container')) }}'
+    podman_user() {
+        sudo -u {{ svc.service_user }} XDG_RUNTIME_DIR=/run/user/{{ my_linux_users[svc.service_user].uid }} podman "$@"
+    }
+    # The image name without tag and digest; a port is not a tag.
+    repository() {
+        name="${1%%@*}"
+        case "${name##*/}" in *:*) name="${name%:*}" ;; esac
+        echo "$name"
+    }
+    REPO=$(repository "$BACKUP")
     if [ "$CURRENT" = "$DIGEST" ]; then
-        echo "already pinned ({{ item.name }} @ $DIGEST)"
-        exit 0
+        echo "$NAME: already the version of the backup"
+    elif [ "${TARGET#*@}" != "$TARGET" ]; then
+        echo "$NAME: not pinned, the role fixes the image to a digest"
+    elif [ "$(repository "$TARGET")" != "$REPO" ]; then
+        echo "$NAME: not pinned, the backup used another image ($BACKUP)"
+    elif [ "$DATABASE" = True ] && [ "$TARGET" != "$BACKUP" ]; then
+        echo "$NAME: not pinned, the tag changed ($BACKUP) and the data comes from a dump"
+    elif podman_user pull -q "$REPO@$DIGEST" >/dev/null && podman_user tag "$REPO@$DIGEST" "$TARGET"; then
+        echo "$NAME: pinned $TARGET to $DIGEST"
+    else
+        echo "$NAME: NOT PINNED, could not get $REPO@$DIGEST; it starts with the current version"
     fi
-    echo "pinning {{ item.name }}: $CURRENT -> $DIGEST"
-    $SUDO podman pull "${REPO}@${DIGEST}"
-    $SUDO podman tag  "${REPO}@${DIGEST}" "${TAGGED}"
-  loop: "{{ _image_manifest | default([]) }}"
+  loop: "{{ _current_digests.results }}"
   loop_control:
-    label: "{{ item.name }}"
+    label: "{{ item.item.name }}"
   when:
     - restore_pin_images | default(true)
     - _image_manifest | length > 0
   register: _pin_result
-  changed_when: '"pinning" in _pin_result.stdout'
-  failed_when: false
+  changed_when: "': pinned ' in _pin_result.stdout"
+
+- name: "{{ svc._role_name | upper }}: result of the image pin"
+  ansible.builtin.debug:
+    msg: "{{ _pin_result.results | map(attribute='stdout', default='') | list }}"
+  when:
+    - restore_pin_images | default(true)
+    - _image_manifest | length > 0
 
 # --- Restore the volumes (skip opt-in ones) ---
 - name: "{{ svc._role_name | upper }}: restore volumes"
