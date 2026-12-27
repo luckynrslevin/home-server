@@ -53,7 +53,7 @@ Each app keeps a local admin login, with its password in the config file:
 
 | App | Local login | Password |
 |---|---|---|
-| Paperless | `https://paperless.<domain>/accounts/login/?process=login`, user `admin` | `paperless_admin_password` |
+| Paperless | `https://paperless.<domain>/accounts/login/?loggedout=1`, user `admin` | `paperless_admin_password` |
 | Nextcloud | `https://cloud.<domain>/login?direct=1`, user `ncadmin` | `nextcloud_admin_password` |
 | Immich | `https://photos.<domain>/auth/login?autoLaunch=0`, `admin@<domain>` | `immich_admin_password` |
 | Technitium | `http://127.0.0.1:5380` on the server, e.g. through `ssh -L 5380:127.0.0.1:5380 <server>`, user `admin` | `technitium_admin_password` |

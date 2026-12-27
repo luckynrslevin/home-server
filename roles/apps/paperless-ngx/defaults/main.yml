@@ -53,7 +53,7 @@ paperless_consumer_delete_duplicates: false
 # to their Authelia login: members of the group admins become Paperless
 # administrators, the others join the Paperless group below. No other
 # account can sign up. The local login (paperless_admin_user) stays as a
-# fallback at /accounts/login/?process=login.
+# fallback at /accounts/login/?loggedout=1.
 paperless_sso_users_group: "users"
 # Send the login page straight to Authelia.
 paperless_sso_redirect_login: true

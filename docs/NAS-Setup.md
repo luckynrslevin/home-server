@@ -6,12 +6,18 @@ The backups have a history of their own (restic); the snapshots protect them
 from being deleted by an attacker on the server. Repeat for every home-server host.
 
 The home server never connects to the NAS via SSH — snapshots are
-scheduled entirely on the NAS side (step 3).
+scheduled entirely on the NAS side (step 4).
 
 Prereq: NAS volume must be **Btrfs** (Storage Manager → Storage shows
 the underlying filesystem). Without Btrfs there are no snapshots.
 
-## 1. Create a per-host shared folder
+## 1. Enable NFSv4
+
+DSM → Control Panel → File Services → **NFS**: enable the NFS service and set
+the maximum protocol to **NFSv4** or higher. The backup and the restore mount
+with `vers=4`.
+
+## 2. Create a per-host shared folder
 
 DSM → Control Panel → Shared Folder → **Create**:
 
@@ -37,12 +43,12 @@ After create → **Edit** → **NFS Permissions** → Create:
 Repeat the NFS rule for each home-server host that should write to
 this share (typically only one — the host the share is named after).
 
-## 2. Install Snapshot Replication
+## 3. Install Snapshot Replication
 
 Package Center → install **Snapshot Replication**. No configuration
-yet — we set policy in step 3.
+yet — we set policy in step 4.
 
-## 3. Per-share snapshot schedule
+## 4. Per-share snapshot schedule
 
 Snapshot Replication → **Snapshots** tab → select `backup-<host>` →
 **Settings**:
@@ -66,5 +72,5 @@ the first snapshot appears after the next scheduled run.
 
 ## Future hosts
 
-For each new home-server host: repeat step 1 (create share + NFS
-perms) and step 3 (snapshot schedule).
+For each new home-server host: repeat step 2 (create share + NFS
+perms) and step 4 (snapshot schedule).

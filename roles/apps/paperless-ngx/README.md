@@ -86,7 +86,7 @@ in `sso_users` get a Paperless account each, linked by login name; `admin`
 (group `admins`) is a Paperless administrator and is the same account as the
 local `admin`. The others join the group `users` (`paperless_sso_users_group`),
 which may work with documents but not manage users or settings. Nobody else
-can sign up. Local login: `/accounts/login/?process=login`. See
+can sign up. Local login: `/accounts/login/?loggedout=1`. See
 [docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md).
 
 ## Document ingestion
