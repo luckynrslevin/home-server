@@ -33,6 +33,49 @@
       caddy_acme_credentials (keys as in the caddy-dns/{{ caddy_acme_provider }} docs).{% endif %}
     quiet: true
 
+# Behind a firewall that lets only the DNS service query outside servers,
+# Caddy's own check of the TXT record never succeeds and certificates are
+# not renewed. One answer is enough: a single server may be down.
+- name: Check whether outside DNS servers can be reached
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import select, socket
+        query = bytes.fromhex("123401000001000000000000") + b"\x07example\x03com\x00\x00\x01\x00\x01"
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        for _ in range(2):
+            for server in ("9.9.9.9", "1.1.1.1", "8.8.8.8"):
+                try:
+                    s.sendto(query, (server, 53))
+                except OSError:
+                    pass
+            if select.select([s], [], [], 3)[0]:
+                print("open")
+                break
+        else:
+            print("blocked")
+  register: _caddy_outside_dns
+  changed_when: false
+  check_mode: false
+  when:
+    - caddy_acme_propagation_timeout | string | length == 0
+    - caddy_acme_resolvers | length == 0
+
+- name: Decide on Caddy's own check of the DNS record
+  ansible.builtin.set_fact:
+    _caddy_propagation_timeout: >-
+      {{ '-1' if _caddy_outside_dns.stdout | default('') | trim == 'blocked'
+         else caddy_acme_propagation_timeout | string }}
+
+- name: Report that outside DNS is blocked
+  ansible.builtin.debug:
+    msg: >-
+      This host cannot query outside DNS servers (port 53). Caddy skips its
+      own check of the DNS record; Let's Encrypt still validates it.
+  when: _caddy_outside_dns.stdout | default('') | trim == 'blocked'
+
 - name: Ensure rootless user group exists
   ansible.builtin.group:
     name: webproxy

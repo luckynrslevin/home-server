@@ -6,7 +6,7 @@
 # Backends may not be deployed yet when this runs (site.yml order),
 # so the HTTP status is not checked — only TLS.
 #
-# Retries cover first-time issuance (propagation delay + CA
+# The deadline covers first-time issuance (propagation delay + CA
 # validation) right after the initial deploy.
 
 - name: Build list of Caddy site names
@@ -16,20 +16,35 @@
          + (caddy_reverse_proxy_services | map(attribute='subdomain')
             | map('regex_replace', '$', '.' ~ caddy_domain) | list) }}
 
+# All names at once, with one deadline: Caddy gets the certificates in its
+# own order, a dozen of them can take a quarter of an hour.
 - name: Verify each site serves a certificate for its name
-  ansible.builtin.command:
-    argv: >-
-      {{ ['curl', '--silent', '--show-error', '--output', '/dev/null',
-          '--max-time', '10',
-          '--resolve', item ~ ':' ~ caddy_listen_port_https ~ ':127.0.0.1']
-         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
-         + ['--write-out', '%{http_code}',
-            'https://' ~ item ~ ':' ~ caddy_listen_port_https ~ '/'] }}
-  loop: "{{ _caddy_verify_names }}"
-  register: _caddy_verify
-  retries: "{{ caddy_verify_retries }}"
-  delay: "{{ caddy_verify_delay }}"
-  until: _caddy_verify.rc == 0
+  ansible.builtin.shell:
+    cmd: |
+      set -u
+      tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+      port={{ caddy_listen_port_https }}
+      missing=({{ _caddy_verify_names | map('quote') | join(' ') }})
+      end=$((SECONDS + {{ caddy_verify_timeout | int }}))
+      while :; do
+        for name in "${missing[@]}"; do
+          curl --silent --show-error --output /dev/null --max-time 10 \
+            {{ '--insecure' if (caddy_acme_ca | default('') | length > 0) else '' }} \
+            --resolve "$name:$port:127.0.0.1" "https://$name:$port/" 2> "$tmp/$name" && rm "$tmp/$name" &
+        done
+        wait
+        left=()
+        for name in "${missing[@]}"; do [ -e "$tmp/$name" ] && left+=("$name"); done
+        [ ${#left[@]} -eq 0 ] && exit 0
+        missing=("${left[@]}")
+        [ $SECONDS -ge $end ] && break
+        sleep 10
+      done
+      echo "No valid certificate after {{ caddy_verify_timeout }} seconds:" >&2
+      for name in "${missing[@]}"; do echo "$name: $(cat "$tmp/$name")" >&2; done
+      echo "Caddy keeps trying. Its log: sudo su - webproxy -c 'podman logs --tail 50 caddy'" >&2
+      exit 1
+    executable: /bin/bash
   changed_when: false
 
 - name: Report verified Caddy sites

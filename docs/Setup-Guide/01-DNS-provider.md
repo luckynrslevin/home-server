@@ -110,6 +110,7 @@ check and waits up to five minutes for the records.
 - If the network only lets the DNS service query outside DNS servers, answer "y" to
   the propagation check question (sets `caddy_acme_propagation_timeout: "-1"`;
   Caddy then skips its own nameserver check, Let's Encrypt validates from
-  outside anyway).
+  outside anyway). Without that answer, every deploy checks whether outside DNS
+  is blocked and skips it if so.
 
 ➡️ **[Step 2: SMTP account](02-smtp-account.md)**

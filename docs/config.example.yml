@@ -60,7 +60,8 @@ caddy_acme_token: <API token of the DNS provider>
 # caddy_acme_ca: https://acme-staging-v02.api.letsencrypt.org/directory
 # caddy_acme_ca_roots: |          # filled in by the setup script
 #   <root certificates of that CA>
-# Only if the network lets nobody but the DNS service query outside DNS servers.
+# Only if the network redirects DNS queries to its own server. Blocked ones are
+# detected.
 # caddy_acme_propagation_timeout: '-1'
 # Change a route of a service:
 # caddy_reverse_proxy_services_override:

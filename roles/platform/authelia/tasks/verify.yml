@@ -13,8 +13,8 @@
          + ['https://' ~ _auth ~ ':' ~ caddy_listen_port_https | default(443) ~ '/api/health'] }}
   register: _authelia_health
   changed_when: false
-  retries: "{{ caddy_verify_retries | default(30) }}"
-  delay: "{{ caddy_verify_delay | default(10) }}"
+  retries: 36
+  delay: 10
   until: _authelia_health.rc == 0
 
 - name: Verify the OIDC discovery document
@@ -49,8 +49,8 @@
   loop: "{{ _authelia_protected }}"
   register: _authelia_redirect
   changed_when: false
-  retries: "{{ caddy_verify_retries | default(30) }}"
-  delay: "{{ caddy_verify_delay | default(10) }}"
+  retries: 36
+  delay: 10
   until: >-
     _authelia_redirect.stdout.startswith('302 https://auth.' ~ caddy_domain)
     or _authelia_redirect.stdout.startswith('303 https://auth.' ~ caddy_domain)
