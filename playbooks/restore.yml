@@ -11,6 +11,7 @@
 #                                       images that wrote the data are used
 #   ... -e restore_media=true           also volumes marked restore_opt_in, such
 #                                       as Jellyfin's music and videos
+#                                       (restic backups only)
 #
 # Volumes and databases come from the backup_manifest in each role's
 # defaults/main.yml; special steps (databases) from roles/<service>/tasks/restore.yml.
@@ -150,7 +151,7 @@
         _wanted: >-
           {%- set out = [] -%}
           {%- for svc in _restore_manifests if svc._role_name in _selected -%}
-          {%- for vol in svc.volumes if restore_media | default(false) | bool or not vol.restore_opt_in | default(false) -%}
+          {%- for vol in svc.volumes if not vol.restore_opt_in | default(false) -%}
           {%- set _ = out.append(svc._role_name ~ '/' ~ vol.name ~ ('/*.tar.gz' if vol.method == 'tar' else '')) -%}
           {%- endfor -%}
           {%- for db in svc.databases | default([]) -%}
@@ -293,8 +294,8 @@
     - name: Say which volumes were left out
       ansible.builtin.debug:
         msg: >-
-          NOT restored: {{ _left_out | join(', ') }}. If this server does not
-          have this data yet, e.g. after a move, restore only this service again:
+          NOT restored: {{ _left_out | join(', ') }}. If this data was lost
+          as well, restore only this service again (restic backups only):
           `ansible-playbook playbooks/restore.yml --tags <service> -e restore_media=true`.
       vars:
         _left_out: >-
@@ -306,6 +307,6 @@
           {%- endfor -%}
           {{ out }}
       when:
-        - not restore_media | default(false) | bool
+        - _restore_format == 'old' or not restore_media | default(false) | bool
         - _left_out | length > 0
       tags: [always]

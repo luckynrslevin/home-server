@@ -26,7 +26,7 @@
   loop_control:
     label: "{{ item.item.name }}"
 
-# --- Restore rsync volumes (opt-in ones only with restore_media) ---
+# --- Restore rsync volumes (skip opt-in ones) ---
 # The NAS does not keep owners. New files would belong to the container's
 # root, so they get the owner of the volume itself, which the app has set
 # when it was deployed (e.g. www-data for Nextcloud).
@@ -43,8 +43,7 @@
   loop: >-
     {{ svc.volumes
        | selectattr('method', 'equalto', 'rsync')
-       | rejectattr('name', 'in', [] if restore_media | default(false) | bool else
-                    svc.volumes | selectattr('restore_opt_in', 'defined') | map(attribute='name') | list)
+       | rejectattr('restore_opt_in', 'defined')
        | list }}
   loop_control:
     label: "{{ item.name }}"

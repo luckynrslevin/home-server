@@ -74,7 +74,7 @@ Verbs:
   restore [<date>] [--with-media]
                   Restore all services from the newest NAS backup, or the
                   newest one up to that day (2026-12-20). --with-media:
-                  also Jellyfin's music and videos (needed on a new server).
+                  also Jellyfin's music and videos.
   uninstall       Remove all containers, service users and the checkout
                   (scripts/clean-host.sh). Asks first unless -y.
 

@@ -97,7 +97,7 @@ the backup manifest references) are:
 
 The [backup role](../../platform/backup/README.md) saves the settings and the
 media volume. A restore leaves the media alone unless you ask for it:
-`homeserver.sh restore --with-media`. Needed when you move to a new server.
+`homeserver.sh restore --with-media`. Needed after losing the disk.
 
 ## Deployment
 

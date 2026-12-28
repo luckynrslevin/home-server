@@ -84,8 +84,8 @@ ansible-playbook playbooks/restore.yml --tags immich [-e restore_date=2026-12-20
 ```
 
 Large volumes marked `restore_opt_in` (Jellyfin's media) are left as they are;
-the restore names them at the end. On a new server use `--with-media`, or that
-data is missing.
+the restore names them at the end. After losing the disk, use `--with-media`.
+It works with restic backups only.
 
 The services must be deployed. Nothing is changed unless there is a backup of
 every selected service. For each one: stop, use the images that wrote the data
