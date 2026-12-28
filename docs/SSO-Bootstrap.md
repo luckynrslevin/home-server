@@ -71,11 +71,18 @@ still accepts the old password.
 
 ## Signing out
 
-Signing out of Paperless, Nextcloud or Immich also signs out of Authelia and
-ends at its sign-in page. Signing in there leads back to the same app. Other
-apps that are open keep their own session until it expires or you sign out of
-them too: Authelia cannot end those. The *Sign out* link on the dashboard ends
-the Authelia session only.
+Signing out of Paperless, Nextcloud or Immich, or with *Sign out* on the
+dashboard, signs this browser out of all of them and of Authelia, and ends at
+its sign-in page. After signing in you are on the dashboard. Other browsers and
+the mobile apps stay signed in.
+
+- The sites behind the Authelia gate (Technitium, Syncthing, Music Assistant)
+  are closed at once as well. Their own logins, and Jellyfin's, are not part of
+  the single sign-on and stay in the browser until you sign out there.
+- The *Logout* button on Authelia's own page ends only the Authelia session.
+
+How it works: Caddy serves `https://auth.<domain>/logout`. The page calls the
+sign-out address of every app that declares one (`sign_out`, see below).
 
 ## When Authelia is down
 
@@ -102,6 +109,7 @@ side_effects:
       redirect_paths: ["/accounts/oidc/authelia/login/callback/"]
       token_endpoint_auth_method: client_secret_basic
       secret_var: paperless_oidc_client_secret
+      sign_out: { method: GET, path: "/accounts/logout/" }
 ```
 
 `redirect_paths` are paths on the app's own site. Full addresses, such as the

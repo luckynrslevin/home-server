@@ -45,7 +45,9 @@ that it may differ from the restored data.
 - `my_linux_users`: dict of user → `{uid, gid}`.
 - `oidc_clients`: list of sign-in clients the app registers at Authelia
   (`client_id`, `client_name`, `subdomain`, `redirect_paths`, `secret_var`;
-  optional `redirect_uris`, `token_endpoint_auth_method`). See
+  optional `redirect_uris`, `token_endpoint_auth_method`, and `sign_out`
+  (`method`, `path`): the app's address that ends its session, called when
+  someone signs out anywhere). See
   `docs/SSO-Bootstrap.md`.
 
 The config file can change single entries with

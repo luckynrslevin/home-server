@@ -67,7 +67,7 @@
       settings=$("${c[@]}" "https://$app/api/ui_settings/")
       # Signing out must lead to Authelia, or its session would stay open.
       out=$("${c[@]}" -o /dev/null -w '%{redirect_url}' "https://$app/accounts/logout/")
-      case "$out" in "https://auth.{{ caddy_domain }}/logout?rd="*) ;; *) echo "signing out does not lead to Authelia" >&2; exit 1 ;; esac
+      case "$out" in "https://auth.{{ caddy_domain }}/logout") ;; *) echo "signing out does not lead to Authelia" >&2; exit 1 ;; esac
       echo "$settings"
     executable: /bin/bash
     stdin: "{{ {'username': item.name, 'password': item.password} | to_json }}"

@@ -123,7 +123,7 @@
       me=$("${c[@]}" "https://$app/api/users/me")
       # Signing out must lead to Authelia, or its session would stay open.
       out=$("${c[@]}" -X POST "https://$app/api/auth/logout" | python3 -c 'import json,sys; print(json.load(sys.stdin)["redirectUri"])')
-      case "$out" in "https://auth.{{ caddy_domain }}/logout?rd="*) ;; *) echo "signing out does not lead to Authelia" >&2; exit 1 ;; esac
+      case "$out" in "https://auth.{{ caddy_domain }}/logout"|"https://auth.{{ caddy_domain }}/logout?"*) ;; *) echo "signing out does not lead to Authelia" >&2; exit 1 ;; esac
       echo "$me"
     executable: /bin/bash
     stdin: "{{ {'username': item.name, 'password': item.password} | to_json }}"

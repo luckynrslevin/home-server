@@ -93,7 +93,7 @@ offers the same sign-in. `tasks/sso.yml` creates an account for everyone in
 `sso_users`, group `admins` as administrator. Immich links the Authelia login
 to the account with the same e-mail address at the first sign-in. With the
 default addresses, `admin` is the same account as the local admin. Nobody else
-can sign up. Signing out ends the Authelia session as well. Local login:
+can sign up. Signing out signs you out of all apps. Local login:
 `/auth/login?autoLaunch=0`. See
 [docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md).
 
