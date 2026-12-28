@@ -26,6 +26,13 @@ sso_issuer: "https://auth.{{ caddy_domain }}"
 oidc_clients: >-
   {{ lookup('service_defaults', 'oidc_clients', deploy_services) if sso_enabled | bool else [] }}
 
+# Form for new accounts on the dashboard: only where Authelia tells admins
+# from other accounts. Caddy shows this token to the form's service; it is
+# derived, so that there is no further secret to keep.
+accounts_form_enabled: "{{ sso_enabled | bool and caddy_dashboard_sso | default(true) | bool }}"
+accounts_form_port: 9092
+accounts_form_token: "{{ ('home-server-accounts:' ~ authelia_session_secret) | hash('sha256') }}"
+
 # Root certificates of Let's Encrypt's staging CA. Test hosts that use it
 # (caddy_acme_ca) must trust them, or apps cannot talk to the issuer.
 acme_staging_root_urls: >-

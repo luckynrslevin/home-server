@@ -1,0 +1,25 @@
+[Unit]
+Description=Form for new accounts on the dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=home-server-accounts
+Group=home-server-accounts
+Environment=ACCOUNTS_PORT={{ accounts_form_port }}
+Environment=ACCOUNTS_ORIGIN=https://{{ caddy_domain }}
+LoadCredential=token:/etc/home-server-accounts.token
+ExecStart=/usr/bin/python3 -I /usr/local/bin/home-server-accounts.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/run/home-server-accounts
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

@@ -7,19 +7,19 @@ passes a request on. Portal: `https://auth.<caddy_domain>`.
 
 Add `authelia` to `platform_services` (re-run
 `scripts/alma10-iso/homeserver-config.sh`, which creates the secrets and asks
-for the passwords of the accounts `admin` and `user`, generating those left
-empty) and apply the file.
+for `admin` and any further accounts, generating passwords left empty) and apply the file.
 
 ```yaml
 sso_users:
   - { name: admin, password: "...", email: admin@example.com, groups: [admins] }
-  - { name: user, password: "...", email: user@example.com, groups: [users] }
+  - { name: anna, password: "...", email: anna@example.com, groups: [users] }
 ```
 
 At least one account must be in the group `admins`, and each needs its own
 e-mail address.
 
-Accounts and passwords are changed in the config file only; apply it again.
+Accounts and passwords are changed in the config file; apply it again. Admins
+can also [add a user on the dashboard](../../../docs/SSO-Bootstrap.md#add-a-user-on-the-dashboard).
 
 ## What is protected
 

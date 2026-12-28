@@ -71,12 +71,28 @@
 	# Admins get the full page, everybody else the one in user/. The group
 	# comes from Authelia; a header sent by the browser is dropped first.
 	@admins header_regexp Remote-Groups (^|,)\s*admins\s*(,|$)
+{% if accounts_form_enabled | bool %}
+	# The form for new accounts, for admins only (roles/platform/dashboard).
+	@accounts path /api/accounts
+	@accounts_admins {
+		path /api/accounts
+		header_regexp Remote-Groups (^|,)\s*admins\s*(,|$)
+	}
+	header Content-Security-Policy "frame-ancestors 'none'"
+{% endif %}
 	route {
 		request_header -Remote-Groups
 		forward_auth {{ caddy_sso_upstream }} {
 			uri /api/authz/forward-auth
 			copy_headers Remote-Groups
 		}
+{% if accounts_form_enabled | bool %}
+		reverse_proxy @accounts_admins host.containers.internal:{{ accounts_form_port }} {
+			header_up X-Accounts-Token {$CADDY_ACCOUNTS_TOKEN}
+			import hide_sso_cookie
+		}
+		respond @accounts 403
+{% endif %}
 		# Inside `route` the first matching root wins.
 		root @admins /srv/dashboard
 		root * /srv/dashboard/user

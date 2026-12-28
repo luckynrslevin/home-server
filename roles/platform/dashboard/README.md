@@ -63,6 +63,21 @@ With single sign-on the same address shows two pages:
 Routes with `admin_only` (Syncthing, DNS console, devices below) are left out
 of the second page. Without Authelia everybody gets the full page.
 
+## Form for new accounts
+
+With Authelia, admins can add a user at the end of their page, see
+[docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md#add-a-user-on-the-dashboard).
+
+| Part | Runs as | Does |
+|---|---|---|
+| Caddy, `/api/accounts` | `webproxy` | admits admins, adds a token |
+| `home-server-accounts.service`, port 9092 | `home-server-accounts`, no rights | stores the request in `/run/home-server-accounts` |
+| `home-server-accounts-worker.path` and `.service` | admin user | checks it, edits the config file, runs `playbooks/accounts.yml` |
+
+The port is not open in the firewall. Local processes can reach it, but not
+without the token (`/etc/home-server-accounts.token`, derived from
+`authelia_session_secret`).
+
 ## Links to other devices
 
 `external_services` in the config file adds the web pages of a router, a NAS
@@ -100,12 +115,12 @@ None. Pure host-level Python script + systemd unit + timer.
 
 ## Service user
 
-None. The generator runs as root via systemd so it can `su` into each
+`home-server-accounts` for the form. The generator runs as root via systemd so it can `su` into each
 service user and call `podman ps`.
 
 ## Secrets
 
-None.
+Only the derived token of the form, see above.
 
 ## Firewall ports
 

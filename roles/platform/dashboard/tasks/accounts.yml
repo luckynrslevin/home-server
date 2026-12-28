@@ -1,0 +1,69 @@
+---
+# The form for new accounts on the admins' page. Two services: one without
+# rights takes the request, one running as the admin user checks it, adds the
+# account to the config file and sets it up (playbooks/accounts.yml).
+
+- name: Create the user of the form
+  ansible.builtin.user:
+    name: home-server-accounts
+    system: true
+    create_home: false
+    home: /
+    shell: /usr/sbin/nologin
+
+- name: Store the token Caddy identifies itself with
+  ansible.builtin.copy:
+    dest: /etc/home-server-accounts.token
+    content: "{{ accounts_form_token }}"
+    owner: root
+    group: root
+    mode: "0600"
+  register: _accounts_token
+  no_log: true
+
+- name: Declare the directory for requests
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/home-server-accounts.conf
+    content: "d /run/home-server-accounts 2770 home-server-accounts home-server-accounts -\n"
+    mode: "0644"
+
+- name: Create the directory for requests
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create /etc/tmpfiles.d/home-server-accounts.conf
+  changed_when: false
+
+- name: Install the form's service
+  ansible.builtin.copy:
+    src: home-server-accounts.py
+    dest: /usr/local/bin/home-server-accounts.py
+    mode: "0755"
+  register: _accounts_script
+
+- name: Install the service units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - home-server-accounts.service
+    - home-server-accounts-worker.service
+  register: _accounts_units
+
+- name: Install the path unit
+  ansible.builtin.copy:
+    src: home-server-accounts-worker.path
+    dest: /etc/systemd/system/home-server-accounts-worker.path
+    mode: "0644"
+
+- name: Start the form's service
+  ansible.builtin.systemd_service:
+    name: home-server-accounts.service
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if _accounts_token is changed or _accounts_script is changed or _accounts_units is changed else 'started' }}"
+
+- name: Wait for requests
+  ansible.builtin.systemd_service:
+    name: home-server-accounts-worker.path
+    enabled: true
+    state: started

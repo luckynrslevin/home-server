@@ -1,0 +1,41 @@
+---
+# Bring the accounts of sso_users into Authelia and the apps, without
+# deploying the apps again. Used by the form on the dashboard; a normal
+# apply does the same and more.
+- name: Set up the single sign-on accounts
+  hosts: homeservers
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Update Authelia
+      ansible.builtin.include_role:
+        name: authelia
+
+    - name: Update Paperless
+      ansible.builtin.include_role:
+        name: paperless-ngx
+        tasks_from: sso.yml
+      when: "'paperless-ngx' in deploy_services"
+
+    - name: Update Nextcloud
+      ansible.builtin.include_role:
+        name: nextcloud
+        tasks_from: sso.yml
+      when: "'nextcloud' in deploy_services"
+
+    - name: Update Immich
+      ansible.builtin.include_role:
+        name: immich
+        tasks_from: sso.yml
+      when: "'immich' in deploy_services"
+
+    # postinstall.yml signs in as the local administrator.
+    - name: Update Jellyfin
+      ansible.builtin.include_role:
+        name: jellyfin
+        tasks_from: "{{ item }}"
+      loop: [postinstall.yml, accounts.yml]
+      when:
+        - "'jellyfin' in deploy_services"
+        - jellyfin_admin_password | default('') | length > 0

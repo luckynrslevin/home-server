@@ -19,6 +19,10 @@ Volume=/var/www/dashboard:/srv/dashboard:ro
 Secret=caddy_acme_{{ key }},type=env,target=CADDY_ACME_{{ key | upper }}
 {% endfor %}
 
+{% if accounts_form_enabled | bool %}
+Secret=caddy_accounts_token,type=env,target=CADDY_ACCOUNTS_TOKEN
+{% endif %}
+
 PublishPort={{ caddy_listen_port }}:80/tcp
 {% if caddy_domain %}
 PublishPort={{ caddy_listen_port_https }}:443/tcp

@@ -92,6 +92,7 @@ def load_host_config(path):
         "apps": doc.get("apps") or [],
         "caddy_domain": doc.get("caddy_domain") or "",
         "nas_host_display": doc.get("nas_host_display") or "",
+        "accounts_form": bool(doc.get("accounts_form")),
         "external_services": doc.get("external_services") or [],
         "admin_subdomains": set(doc.get("admin_subdomains") or []),
     }
@@ -656,6 +657,15 @@ CSS = """
   .vol-size { color: #6c757d; font-size: 0.82em; }
   .empty { color: #888; font-style: italic; }
   .warn-row td { background: #fff8e1; color: #856404; }
+  .form { max-width: 1172px; background: white; padding: 0 14px 14px;
+          border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .form h2 { background: #2c3e50; color: white; margin: 0 -14px 14px;
+             padding: 10px 14px; font-weight: 500; font-size: 1.05em;
+             border-radius: 8px 8px 0 0; }
+  .form label { display: block; margin: 10px 0; font-size: 0.9em; }
+  .form input { display: block; width: 100%; max-width: 360px; margin-top: 3px;
+                box-sizing: border-box; padding: 7px; font: inherit; }
+  .form button { padding: 7px 14px; font: inherit; margin-right: 6px; }
 
   /* Mobile: stack each row as label/value pairs */
   @media (max-width: 640px) {
@@ -676,6 +686,87 @@ CSS = """
     .svc td.ct-name { font-weight: 600; font-size: 1em; padding-top: 8px; }
   }
 """
+
+
+# Sent to home-server-accounts.py through Caddy, which admits admins only.
+# Texts from the server are inserted as text, never as HTML.
+ACCOUNTS_FORM = """<form class="form" id="account">
+<h2>Add a user</h2>
+<p>Creates a normal account for single sign-on and in Paperless, Nextcloud,
+Immich and Jellyfin, as far as they are installed. This takes a few minutes and
+signs everybody out of the dashboard once. Note the password first. If Paperless or Nextcloud has an
+account of the same name already, or Immich one with the same e-mail address,
+the new user gets that one.</p>
+<label>Login name <input name="name" required maxlength="31"
+ pattern="[a-z0-9][a-z0-9._\\-]*" autocomplete="off" autocapitalize="none"
+ title="Lower case letters, digits, dot, hyphen, underscore"></label>
+<label>E-mail <input name="email" type="email" required maxlength="254" autocomplete="off"></label>
+<label>Password <input name="password" type="password" required minlength="8" maxlength="128"
+ autocomplete="new-password"></label>
+<button type="button" id="generate">Generate password</button>
+<button type="submit">Add user</button>
+<p id="account-status" role="status"></p>
+</form>
+<script>
+(() => {
+  const form = document.getElementById("account");
+  const line = document.getElementById("account-status");
+  const button = form.querySelector("button[type=submit]");
+  const call = (options = {}) => fetch("/api/accounts", {
+    ...options, redirect: "manual",
+    headers: {Accept: "application/json", "Content-Type": "application/json"}});
+  let waiting = false;
+  const show = (s) => {
+    waiting = s.state === "running";
+    button.disabled = waiting;
+    if (waiting) line.textContent = `Setting up ${s.name || "the account"} …`;
+    if (s.state === "failed") line.textContent = `${s.name ? s.name + ": " : ""}${s.message}`;
+    if (s.state === "done") line.textContent = `${s.name} is set up and can sign in. ` +
+      "Copy the entry in sso_users of ~/.config/homeserver/config.yml on the server " +
+      "to your copy of the file, or the account is lost the next time you apply that copy.";
+    if (waiting) setTimeout(poll, 5000);
+  };
+  // Authelia has restarted. No automatic reload: it would drop a generated
+  // password before anybody has noted it.
+  const signedOut = (answer) => {
+    if (answer.type !== "opaqueredirect" && answer.status !== 401) return false;
+    const link = document.createElement("a");
+    link.href = "/";
+    link.textContent = "sign in again";
+    line.replaceChildren("You have been signed out. Note the password, then ", link, " to see the result.");
+    return true;
+  };
+  const poll = async () => {
+    try {
+      const answer = await call();
+      if (waiting && signedOut(answer)) return;
+      if (answer.ok) return show(await answer.json());
+    } catch (error) { /* the portal is restarting */ }
+    if (waiting) setTimeout(poll, 5000);
+  };
+  document.getElementById("generate").onclick = () => {
+    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_+=.!:";
+    const bytes = crypto.getRandomValues(new Uint8Array(20));
+    form.password.type = "text";
+    form.password.value = Array.from(bytes, (b) => letters[b % 64]).join("");
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    try {
+      const answer = await call({method: "POST", body: JSON.stringify({
+        name: form.elements.name.value, email: form.elements.email.value,
+        password: form.elements.password.value})});
+      if (signedOut(answer)) return;
+      const data = await answer.json();
+      if (answer.ok) return show({state: "running", name: form.elements.name.value});
+      line.textContent = data.message;
+    } catch (error) { line.textContent = "The server did not answer. Try again."; }
+    button.disabled = false;
+  };
+  poll();
+})();
+</script>"""
 
 
 def render_status_badge(running, next_run=None):
@@ -848,8 +939,9 @@ def render_user_page(services, generated_at, links, logout_url=""):
                        generated_at, "user", logout_url)
 
 
-def render_dashboard(services, generated_at, links=(), logout_url=""):
-    return render_page([*(render_service_table(s) for s in services), render_links_table(links)],
+def render_dashboard(services, generated_at, links=(), logout_url="", accounts_form=False):
+    return render_page([*(render_service_table(s) for s in services), render_links_table(links),
+                        ACCOUNTS_FORM if accounts_form else ""],
                        generated_at, "admin", logout_url)
 
 
@@ -922,7 +1014,8 @@ def main(argv=None):
     out = os.path.join(args.output_dir, "index.html")
     user_out = os.path.join(args.output_dir, "user", "index.html")
     os.makedirs(os.path.dirname(user_out), exist_ok=True)
-    for path, html in ((out, render_dashboard(services, generated_at, links, logout_url)),
+    for path, html in ((out, render_dashboard(services, generated_at, links, logout_url,
+                                             inventory["accounts_form"])),
                        (user_out, render_user_page(services, generated_at, links, logout_url))):
         with open(path, "w") as f:
             f.write(html)

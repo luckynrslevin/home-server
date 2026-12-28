@@ -35,6 +35,7 @@ ansible-galaxy install -r roles/requirements.yml -p .ansible/roles/
 # Checks
 bash -n homeserver.sh
 python3 scripts/test_service_defaults.py
+python3 scripts/test_accounts.py
 scripts/check-role-boundaries.sh
 ansible-lint
 ```

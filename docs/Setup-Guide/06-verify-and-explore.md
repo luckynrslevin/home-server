@@ -43,7 +43,7 @@ If you see a padlock — congratulations, you're done. 🎉
 Click any tile on the dashboard to open that service's UI. A few
 good first stops:
 
-With single sign-on (`authelia`) you log in once, as `admin` or `user`, with
+With single sign-on (`authelia`) you log in once, as `admin` or one of your other accounts, with
 the passwords from your config file. See
 [SSO-Bootstrap.md](../SSO-Bootstrap.md).
 

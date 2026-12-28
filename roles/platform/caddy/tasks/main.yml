@@ -76,19 +76,27 @@
 # written to the Caddyfile, the unit file or `podman inspect` output.
 # A sha256 label lets us skip unchanged secrets (idempotence) and
 # restart Caddy only when a value actually changed.
-- name: Read existing ACME credential secrets
+- name: Collect the secrets
+  ansible.builtin.set_fact:
+    _caddy_secrets: >-
+      {{ dict(_caddy_acme_credentials.keys() | map('regex_replace', '^', 'caddy_acme_')
+              | zip(_caddy_acme_credentials.values() | map('string')))
+         | combine({'caddy_accounts_token': accounts_form_token} if accounts_form_enabled | bool else {}) }}
+  no_log: true
+
+- name: Read existing secrets
   become: true
   become_user: webproxy
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ my_linux_users.webproxy.uid }}"
   ansible.builtin.command:
-    cmd: "podman secret inspect caddy_acme_{{ item }}"
-  loop: "{{ _caddy_acme_credentials.keys() | list }}"
-  register: _caddy_acme_secret_inspect
+    cmd: "podman secret inspect {{ item }}"
+  loop: "{{ _caddy_secrets.keys() | list }}"
+  register: _caddy_secret_inspect
   changed_when: false
   failed_when: false
 
-- name: Create or update ACME credential secrets
+- name: Create or update the secrets
   become: true
   become_user: webproxy
   environment:
@@ -96,18 +104,18 @@
   ansible.builtin.command:
     cmd: >-
       podman secret create --replace
-      --label sha256={{ _caddy_acme_credentials[item.item] | string | hash('sha256') }}
-      caddy_acme_{{ item.item }} -
-    stdin: "{{ _caddy_acme_credentials[item.item] | string }}"
+      --label sha256={{ _caddy_secrets[item.item] | hash('sha256') }}
+      {{ item.item }} -
+    stdin: "{{ _caddy_secrets[item.item] }}"
     stdin_add_newline: false
-  loop: "{{ _caddy_acme_secret_inspect.results }}"
+  loop: "{{ _caddy_secret_inspect.results }}"
   loop_control:
-    label: "caddy_acme_{{ item.item }}"
+    label: "{{ item.item }}"
   when: >-
     item.rc != 0 or
     ((item.stdout | from_json)[0].Spec.Labels.sha256 | default(''))
-      != (_caddy_acme_credentials[item.item] | string | hash('sha256'))
-  register: _caddy_acme_secret_create
+      != (_caddy_secrets[item.item] | hash('sha256'))
+  register: _caddy_secret_create
   no_log: true
 
 # A unit that crash-looped earlier (e.g. image without the provider
@@ -153,14 +161,14 @@
       - "{{ caddy_listen_port }}/tcp"
       - "{{ caddy_listen_port_https }}/tcp"
 
-- name: Restart Caddy after ACME credential change # noqa: no-handler
+- name: Restart Caddy after a secret changed # noqa: no-handler
   become: true
   ansible.builtin.command:
     cmd: >
       sudo -u webproxy XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.webproxy.uid }}
       DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ my_linux_users.webproxy.uid }}/bus
       systemctl --user restart caddy.service
-  when: _caddy_acme_secret_create is changed
+  when: _caddy_secret_create is changed
   changed_when: true
 
 - name: Check that Caddy is running

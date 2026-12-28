@@ -87,8 +87,9 @@ sso_users:
   password: <typed or generated>
   groups:
   - admins
-- name: user
-  email: user@example.com
+# One entry per person; the setup script asks for them.
+- name: anna
+  email: anna@example.com
   password: <typed or generated>
   groups:
   - users

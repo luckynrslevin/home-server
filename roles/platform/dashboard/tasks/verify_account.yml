@@ -39,6 +39,19 @@
       failed_when: >-
         _dashboard_page.rc != 0
         or 'data-view="' ~ _view ~ '"' not in _dashboard_page.stdout
+
+    # Only admins reach the form, whatever groups the browser claims.
+    - name: Verify who may use the form for new accounts
+      ansible.builtin.command:
+        argv: >-
+          {{ (_curl | reject('equalto', '--fail') | list)
+             + ['--cookie', _dashboard_jar.path, '--header', 'Accept: application/json',
+                '--header', 'Remote-Groups: admins', '--output', '/dev/null', '--write-out', '%{http_code}',
+                'https://' ~ caddy_domain ~ ':' ~ _port ~ '/api/accounts'] }}
+      register: _accounts_access
+      changed_when: false
+      failed_when: _accounts_access.stdout != ('200' if _view == 'admin' else '403')
+      when: accounts_form_enabled | bool
   always:
     - name: Remove the cookie jar
       ansible.builtin.file:
