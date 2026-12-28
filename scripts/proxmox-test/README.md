@@ -82,14 +82,15 @@ An AlmaLinux 10 `x86_64_v2` minimal ISO in `~/Downloads` (or `-i <file>`), and
 
 | File | Content |
 |---|---|
-| `pve.env` | `PVE_URL=https://<proxmox-host>:8006` and `PVE_NODE=<node>`; optional `PVE_POOL`, `PVE_ISO_STORE`, `PVE_DISK_STORE` |
+| `pve.env` | `PVE_URL=https://<proxmox-host>:8006` and `PVE_NODE=<node>`; optional `PVE_POOL`, `PVE_ISO_STORE`, `PVE_DISK_STORE`, `PVE_DISK_GB` (default 64) |
 | `auth.header` | `Authorization: PVEAPIToken=claude@pve!e2e=<secret>` |
 | `ca.pem` | `/etc/pve/pve-root-ca.pem` from the node |
 | `id_ed25519`, `.pub` | SSH key only for the test VM (`ssh-keygen -t ed25519`) |
 | `testvm.yml` | host config from [`homeserver-config.sh`](../alma10-iso/README.md) |
 
-In `testvm.yml` use `install_network: static` with a free address, the public
-key from above as `install_ssh_pubkey`, a domain of its own and the staging CA.
+In `testvm.yml` use `install_network: static` with a free address, your own
+public key as `install_ssh_pubkey`, a domain of its own and the staging CA.
+`run.sh` puts both keys on the VM: `id_ed25519` for the test and yours.
 
 Point DNS records for that domain and its subdomains to the test VM's address.
 The router must allow private addresses for this domain (DNS-rebind

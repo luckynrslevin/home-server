@@ -23,6 +23,7 @@ NODE="${PVE_NODE:-}"
 POOL="${PVE_POOL:-claude-test}"
 ISO_STORE="${PVE_ISO_STORE:-claude-iso}"
 DISK_STORE="${PVE_DISK_STORE:-local-lvm}"
+DISK_GB="${PVE_DISK_GB:-64}"
 TIMEOUT_MIN="${TIMEOUT_MIN:-90}"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -31,6 +32,7 @@ BUILD="$HERE/../alma10-iso/build-iso.sh"
 die() { echo "ERROR: $*" >&2; exit 1; }
 log() { echo "==> $(date +%H:%M:%S) $*"; }
 [[ -n "${PVE_URL:-}" && -n "$NODE" ]] || die "set PVE_URL and PVE_NODE in $CONF_DIR/pve.env"
+[[ "$DISK_GB" =~ ^[1-9][0-9]+$ ]] || die "PVE_DISK_GB must be a number of GiB"
 
 REF="" SRC_ISO=""
 while getopts "r:i:h" opt; do
@@ -47,7 +49,7 @@ fi
 for f in auth.header ca.pem testvm.yml id_ed25519; do
   [[ -r "$CONF_DIR/$f" ]] || die "missing $CONF_DIR/$f"
 done
-for c in curl jq python3 ssh xorriso openssl getent; do command -v "$c" >/dev/null || die "missing: $c"; done
+for c in curl jq python3 ssh ssh-keygen xorriso openssl getent; do command -v "$c" >/dev/null || die "missing: $c"; done
 
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/claude-proxmox-test"
 RESULTS="$CACHE/$(date +%Y%m%d-%H%M%S)"
@@ -141,6 +143,13 @@ if [[ -n "$REF" ]]; then
   [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ ]] || die "invalid release: $REF"
   sed -i "s|^home_server_release:.*|home_server_release: $REF|" "$WORK/testvm.yml"
 fi
+# The test logs in with its own key, so the VM is installed with that one. The
+# key from testvm.yml is added as soon as SSH is up.
+USER_KEY="$(cfg install_ssh_pubkey)"
+ssh-keygen -lf - <<<"$USER_KEY" >/dev/null 2>&1 || die "install_ssh_pubkey in testvm.yml is not a valid public key"
+TEST_KEY="$(ssh-keygen -y -P '' -f "$CONF_DIR/id_ed25519")" || die "cannot read $CONF_DIR/id_ed25519"
+sed -i "s|^install_ssh_pubkey:.*|install_ssh_pubkey: $TEST_KEY|" "$WORK/testvm.yml"
+[[ "$(cfg install_ssh_pubkey)" == "$TEST_KEY" ]] || die "could not set install_ssh_pubkey for the test"
 HOST="$(cfg install_hostname)"
 ADMIN="$(cfg install_user)"
 IP="$(cfg install_ip)"
@@ -188,7 +197,7 @@ task POST "/nodes/$NODE/qemu" \
   --data-urlencode "vmid=$id" --data-urlencode "name=$HOST" --data-urlencode "pool=$POOL" \
   --data-urlencode "ostype=l26" --data-urlencode "machine=q35" --data-urlencode "bios=ovmf" \
   --data-urlencode "efidisk0=$DISK_STORE:1,efitype=4m,pre-enrolled-keys=0" \
-  --data-urlencode "scsihw=virtio-scsi-pci" --data-urlencode "scsi0=$DISK_STORE:64,discard=on" \
+  --data-urlencode "scsihw=virtio-scsi-pci" --data-urlencode "scsi0=$DISK_STORE:$DISK_GB,discard=on" \
   --data-urlencode "cpu=host" --data-urlencode "cores=2" --data-urlencode "memory=8192" \
   --data-urlencode "net0=virtio,bridge=vmbr0" \
   --data-urlencode "audio0=device=AC97,driver=none" \
@@ -214,6 +223,10 @@ Host claude-e2e
 EOF
 vssh() { ssh -F "$WORK/ssh_config" claude-e2e "$@"; }
 
+add_user_key() {
+  vssh 'read -r key; grep -qF "$(cut -d" " -f1,2 <<<"$key")" ~/.ssh/authorized_keys || printf "%s\n" "$key" >>~/.ssh/authorized_keys' <<<"$USER_KEY"
+}
+
 fetch_log() {
   vssh 'cat ~/homeserver-firstboot.log' 2>/dev/null | redact >"$RESULTS/homeserver-firstboot.log"
 }
@@ -233,7 +246,10 @@ deadline=$((SECONDS + TIMEOUT_MIN * 60)) inactive=0 last=""
 while :; do
   if state="$(vssh 'if [ -e /var/lib/homeserver/firstboot.done ]; then echo done
                     else systemctl is-active homeserver-firstboot; true; fi' 2>/dev/null)"; then
-    [[ $SSH_REACHED -eq 1 ]] || log "SSH is up"
+    if [[ $SSH_REACHED -eq 0 ]]; then
+      log "SSH is up"
+      add_user_key || die "could not add the key from testvm.yml"
+    fi
     SSH_REACHED=1
     case "$state" in
       done) break ;;
