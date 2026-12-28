@@ -62,7 +62,8 @@ for a single-CPU host:
 
 - `machineLearning.enabled` follows `immich_ml_enabled`
 - software transcoding only (`transcode: required`, `preset: ultrafast`, 720p)
-- low job concurrency (thumbnails / transcode: 1)
+- low job concurrency: one video at a time, thumbnails by the number of CPU
+  cores (`immich_thumbnail_concurrency`: cores - 1, from 1 to 4)
 - Immich's own DB dumps off (the backup role does `pg_dump`)
 - new-version check off (versions are pinned in this role)
 

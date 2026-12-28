@@ -86,9 +86,9 @@ immich_config_base:
     preset: "ultrafast"
     targetResolution: "720"
     threads: 0
+  # thumbnailGeneration.concurrency is set from immich_thumbnail_concurrency
+  # in tasks/main.yml (as a real number).
   job:
-    thumbnailGeneration:
-      concurrency: 1
     metadataExtraction:
       concurrency: 2
     videoConversion:
@@ -110,6 +110,11 @@ immich_config_sso:
     # Signing out also ends the Authelia session; `rd` leads back to Immich,
     # which goes on to the sign-in page.
     endSessionEndpoint: "{{ sso_issuer }}/logout?rd=https://{{ immich_subdomain }}.{{ caddy_domain }}/"
+
+# Thumbnails made at the same time: one CPU core stays free, and more than
+# four would need too much memory. After importing 44,000 photos, three on
+# four cores took a third of the time of one on two cores.
+immich_thumbnail_concurrency: "{{ [[ansible_facts['processor_vcpus'] | int - 1, 1] | max, 4] | min }}"
 
 # Deep-merged on top of immich_config_base (and immich_config_sso).
 immich_config_overrides: {}

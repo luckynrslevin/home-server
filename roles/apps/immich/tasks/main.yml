@@ -73,6 +73,8 @@
     _immich_config: >-
       {{ immich_config_base
          | combine({'machineLearning': {'enabled': immich_ml_enabled | bool}}, recursive=True)
+         | combine({'job': {'thumbnailGeneration':
+                            {'concurrency': immich_thumbnail_concurrency | int}}}, recursive=True)
          | combine(_immich_config_sso, recursive=True)
          | combine(immich_config_overrides, recursive=True) }}
   no_log: true
