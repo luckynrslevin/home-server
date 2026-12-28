@@ -34,10 +34,30 @@
       {{ {'platform_services': platform_services | default([]),
           'apps': apps | default([]),
           'caddy_domain': caddy_domain,
+          'accounts_form': accounts_form_enabled | bool,
           'external_services': external_services | default([]),
           'admin_subdomains': caddy_reverse_proxy_services | selectattr('admin_only', 'defined')
                               | selectattr('admin_only') | map(attribute='subdomain') | list,
           'nas_host_display': nas_host_display | default('')} | to_nice_json }}
+
+- name: Set up the form for new accounts
+  ansible.builtin.include_tasks: accounts.yml
+  when: accounts_form_enabled | bool
+
+- name: Find the form of an earlier deploy
+  ansible.builtin.stat:
+    path: /etc/systemd/system/home-server-accounts.service
+  register: _accounts_unit
+
+- name: Stop the form for new accounts
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: [home-server-accounts.service, home-server-accounts-worker.path]
+  when:
+    - not accounts_form_enabled | bool
+    - _accounts_unit.stat.exists
 
 - name: Create dashboard output directory
   become: true

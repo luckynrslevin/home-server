@@ -23,7 +23,7 @@ Have these ready:
 | DNS provider, domain, API token | your provider, e.g. `home.example.com` | 1 |
 | SMTP host, user, password | your mail provider and app password | 2 |
 | Which services? | y/N per service | — |
-| Single sign-on accounts | passwords for `admin` and `user`, or Enter to generate them | — |
+| Single sign-on accounts | e-mail and password of `admin` and of each account you add, or Enter to generate a password | — |
 
 The questions about disk, keyboard and network are only for the
 [unattended install](../../scripts/alma10-iso/README.md). Accept the defaults,

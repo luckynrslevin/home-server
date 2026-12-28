@@ -1,0 +1,8 @@
+[Unit]
+Description=Wait for an account requested on the dashboard
+
+[Path]
+PathExists=/run/home-server-accounts/request.json
+
+[Install]
+WantedBy=multi-user.target

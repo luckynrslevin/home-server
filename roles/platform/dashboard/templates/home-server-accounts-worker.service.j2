@@ -1,0 +1,10 @@
+[Unit]
+Description=Add the account requested on the dashboard
+
+[Service]
+Type=oneshot
+User={{ ansible_user }}
+SupplementaryGroups=home-server-accounts
+ExecStart=/usr/bin/python3 {{ playbook_dir | dirname }}/scripts/accounts_worker.py
+ExecStopPost=/usr/bin/python3 {{ playbook_dir | dirname }}/scripts/accounts_worker.py finish
+TimeoutStartSec=30min

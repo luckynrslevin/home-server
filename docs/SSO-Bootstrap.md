@@ -6,19 +6,41 @@ it.
 
 ## Accounts
 
-The config file holds two accounts in `sso_users`, created by
-`scripts/alma10-iso/homeserver-config.sh`:
+The config file holds the accounts in `sso_users`. The setup script
+`scripts/alma10-iso/homeserver-config.sh` asks for them: `admin` always exists,
+add one more for each person.
 
-| Account | Group | Meant for |
-|---|---|---|
-| `admin` | `admins` | Setting up and running the server |
-| `user` | `users` | Everyday use |
+| Group | Meant for |
+|---|---|
+| `admins` | Setting up and running the server (`admin`) |
+| `users` | Everyday use |
 
 Passwords are changed in the config file only; apply it again.
 
+### Add a user on the dashboard
+
+Admins find the form *Add a user* at the end of the dashboard. It adds a normal
+account to the config file **on the server** and sets it up in Authelia,
+Paperless, Nextcloud, Immich and Jellyfin. Authelia restarts for this, so
+everybody signs in again.
+
+- Copy the new entry to your own copy of the config file. Otherwise the account
+  is missing the next time you apply that copy.
+- Administrators are added in the config file only.
+- An account that exists in Paperless or Nextcloud under the same name, or in
+  Immich with the same e-mail address, is linked to the new one.
+- Music Assistant has its own accounts; add one there.
+
+If it fails: `journalctl -u home-server-accounts-worker` on the server.
+
+How it works: a service without rights takes the request, from Caddy and for
+admins only. A second one, running as the admin user, checks it, writes the
+config file and runs `playbooks/accounts.yml`. There is no form without
+Authelia or with `caddy_dashboard_sso: false`.
+
 ## Per app
 
-| App | How it signs in | `admin` | `user` |
+| App | How it signs in | `admins` | `users` |
 |---|---|---|---|
 | Dashboard | Authelia gate | full page | page without the admin sites |
 | Technitium | Authelia gate (`admins` only), then OIDC through Authelia (button *Single Sign-On*) | administrator | no |

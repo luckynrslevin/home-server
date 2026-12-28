@@ -35,6 +35,8 @@ import getpass, glob, ipaddress, os, re, socket, struct, subprocess, sys, tempfi
 import yaml
 
 repo, path = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.join(repo, "scripts"))
+from accounts import email_problem, name_problem, password_problem
 old = {}
 if os.path.exists(path):
     with open(path) as f:
@@ -278,31 +280,56 @@ def ask_account_password(name, current):
                 return str(current)
             print(f"  password generated; it is in the file under sso_users")
             return generate("openssl rand -base64 18")
-        if len(v) < 8:
-            print("  at least 8 characters — try again"); continue
+        wrong = password_problem(v)
+        if wrong:
+            print(f"  {wrong}"); continue
         if getpass.getpass("  repeat: ") != v:
             print("  values differ — try again"); continue
         return v
 
 if "authelia" in platform:
     section("Single sign-on accounts")
-    print("  'admin' manages the server, 'user' is for everyday use.")
-    others = {u.get("name"): u for u in old.get("sso_users") or []}
+    print("  'admin' manages the server and always exists. Add one account per person")
+    print("  for everyday use.")
+    existing = [dict(u) for u in old.get("sso_users") or []]
     accounts = []
-    for name, group in (("admin", "admins"), ("user", "users")):
-        account = dict(others.pop(name, {}))
+
+    def ask_account(account, group):
+        """E-mail and password of an account; other fields stay as they are."""
+        name = account["name"]
         while True:
-            email = ask(f"sso_{name}_email", f"E-mail of '{name}'",
-                        account.get("email") or f"{name}@{new['caddy_domain']}", r".+@.+", store=False)
-            if email.lower() not in [a["email"].lower() for a in accounts]:
+            email = ask("", f"  E-mail of '{name}'", account.get("email") or f"{name}@{new['caddy_domain']}",
+                        store=False)
+            # The local administrator of Immich is meant to be the same person as admin.
+            known = {**old, "caddy_domain": new["caddy_domain"], "sso_users": accounts}
+            if name == "admin":
+                known["immich_admin_email"] = "-"
+            wrong = email_problem(email, known)
+            if not wrong:
                 break
-            print("  each account needs its own address — apps match accounts by it")
+            print(f"  {wrong}")
         groups = list(account.get("groups") or [])
-        account.update(name=name, email=email,
-                       password=ask_account_password(name, account.get("password")),
-                       groups=groups if group in groups else groups + [group])
+        account.update(email=email, password=ask_account_password(name, account.get("password")),
+                       groups=groups if group is None or group in groups else groups + [group])
         accounts.append(account)
-    new["sso_users"] = accounts + list(others.values())
+
+    ask_account(next((u for u in existing if u.get("name") == "admin"), {"name": "admin"}), "admins")
+    others = [u for u in existing if u.get("name") and u["name"] != "admin"]
+    for account in others:
+        role = "administrator" if "admins" in (account.get("groups") or []) else "normal account"
+        if yes(f"Keep '{account['name']}'? ({role})", True):
+            ask_account(account, None)
+        else:
+            print("  its accounts inside the apps stay; delete them there, Jellyfin's in particular")
+    while yes("Add an account?", len(accounts) == 1 and not others):
+        while True:
+            name = ask("", "  Login name", "", store=False).lower()
+            wrong = name_problem(name, {**old, "sso_users": accounts})
+            if not wrong:
+                break
+            print(f"  {wrong}")
+        ask_account({"name": name}, "admins" if yes("  Administrator?", False) else "users")
+    new["sso_users"] = accounts
 
 # ------------------------------------------------------------------ renamed keys
 # Older files use the previous names; carry the values over.

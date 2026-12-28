@@ -77,17 +77,19 @@ done
 # ---- Remove systemd units ----
 info "Removing systemd units..."
 
-sudo rm -f /etc/systemd/system/home-server-dashboard.*
+sudo systemctl disable --now home-server-accounts.service home-server-accounts-worker.path 2>/dev/null || true
+sudo rm -f /etc/systemd/system/home-server-dashboard.* /etc/systemd/system/home-server-accounts*
 sudo rm -f /etc/systemd/system/home-server-backup.*
 sudo systemctl daemon-reload 2>/dev/null
 
 # ---- Remove deployed scripts and configs ----
 info "Removing scripts and configs..."
 
-sudo rm -f /usr/local/bin/home-server-dashboard.py
+sudo rm -f /usr/local/bin/home-server-dashboard.py /usr/local/bin/home-server-accounts.py
 sudo rm -f /usr/local/bin/home-server-backup /usr/local/bin/home-server-backup.sh /etc/home-server-backup.json
 sudo rm -rf /var/cache/home-server-backup /var/lib/home-server-backup
-sudo rm -f /etc/home-server-dashboard.yaml
+sudo rm -f /etc/home-server-dashboard.yaml /etc/home-server-accounts.token /etc/tmpfiles.d/home-server-accounts.conf
+sudo userdel home-server-accounts 2>/dev/null || true
 sudo rm -rf /var/www/dashboard
 sudo rm -rf /var/lib/home-server-dashboard
 sudo rm -f /var/log/home-server-backup.log

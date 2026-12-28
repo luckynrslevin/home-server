@@ -21,6 +21,12 @@
     - caddy_dashboard_sso | default(true) | bool
     - authelia_policy | default('one_factor') == 'one_factor'
 
+- name: Verify the form for new accounts refuses requests that bypass Caddy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ accounts_form_port }}/api/accounts"
+    status_code: 403
+  when: accounts_form_enabled | bool
+
 - name: Probe the dashboard through Caddy
   when: >-
     not (caddy_sso_enabled | default('authelia' in (deploy_services | default([]))) | bool
