@@ -37,7 +37,7 @@
 (acme_tls) {
 	tls {
 		propagation_delay {{ caddy_acme_propagation_delay }}
-{% if _caddy_propagation_timeout | length > 0 %}
+{% if _caddy_propagation_timeout | string | length > 0 %}
 		propagation_timeout {{ _caddy_propagation_timeout }}
 {% endif %}
 {% if caddy_acme_resolvers | length > 0 %}

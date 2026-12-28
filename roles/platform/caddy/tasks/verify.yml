@@ -35,7 +35,7 @@
         wait
         left=()
         for name in "${missing[@]}"; do [ -e "$tmp/$name" ] && left+=("$name"); done
-        [ ${#left[@]} -eq 0 ] && exit 0
+        [ -z "${left[*]}" ] && exit 0
         missing=("${left[@]}")
         [ $SECONDS -ge $end ] && break
         sleep 10
