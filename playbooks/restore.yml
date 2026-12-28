@@ -294,8 +294,8 @@
       ansible.builtin.debug:
         msg: >-
           NOT restored: {{ _left_out | join(', ') }}. If this server does not
-          have this data yet, e.g. after a move, run the restore again with
-          `--with-media` (homeserver.sh) or `-e restore_media=true`.
+          have this data yet, e.g. after a move, restore only this service again:
+          `ansible-playbook playbooks/restore.yml --tags <service> -e restore_media=true`.
       vars:
         _left_out: >-
           {%- set out = [] -%}
