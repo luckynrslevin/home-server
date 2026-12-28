@@ -7,7 +7,7 @@
 Used by the playbooks:
   home-server-backup check                   is the share there, is the password right?
   home-server-backup find [--date D] <app>.. newest snapshot (up to that day) as JSON
-  home-server-backup restore <snapshot> <app> [--volume V] [--to DIR]
+  home-server-backup restore <snapshot> <app> [--with-media] [--volume V] [--to DIR]
   home-server-backup dump-db <snapshot> <container>
 
 Every app has its own snapshots, tagged with its name. One snapshot holds the
@@ -253,11 +253,11 @@ class Backup:
             raise BackupError(f"no backup{f' up to {date}' if date else ''} of: {', '.join(missing)}")
         return found
 
-    def restore(self, snapshot, name, volume, target):
+    def restore(self, snapshot, name, volume, target, media=False):
         app = self.apps[name]
         info = json.loads(self.restic("snapshots", "--json", "--no-lock", snapshot, stdout=subprocess.PIPE).stdout)[0]
         old, new = self.meta(snapshot, name), id_ranges(app["service_user"])
-        volumes = [volume] if volume else [v["name"] for v in app["volumes"] if not v.get("restore_opt_in")]
+        volumes = [volume] if volume else [v["name"] for v in app["volumes"] if media or not v.get("restore_opt_in")]
         for vol in volumes:
             source = next((p for p in info["paths"] if p.endswith(f"/volumes/{vol}/_data")), None)
             if not source:
@@ -312,6 +312,8 @@ def main():
     sub.add_argument("snapshot")
     sub.add_argument("app")
     sub.add_argument("--volume")
+    sub.add_argument("--with-media", action="store_true",
+                     help="also the volumes marked restore_opt_in")
     sub.add_argument("--to")
     sub = commands.add_parser("dump-db")
     sub.add_argument("snapshot")
@@ -339,7 +341,7 @@ def main():
             elif args.command == "find":
                 print(json.dumps(backup.find(args.apps, args.date)))
             elif args.command == "restore":
-                backup.restore(args.snapshot, args.app, args.volume, args.to)
+                backup.restore(args.snapshot, args.app, args.volume, args.to, args.with_media)
             elif args.command == "dump-db":
                 app = next(name for name, a in backup.apps.items()
                            if args.container in [db["container"] for db in a.get("databases", [])])

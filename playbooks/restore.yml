@@ -9,6 +9,8 @@
 #                                       has both
 #   ... -e restore_pin_images=false     keep the current images; by default the
 #                                       images that wrote the data are used
+#   ... -e restore_media=true           also volumes marked restore_opt_in, such
+#                                       as Jellyfin's music and videos
 #
 # Volumes and databases come from the backup_manifest in each role's
 # defaults/main.yml; special steps (databases) from roles/<service>/tasks/restore.yml.
@@ -148,7 +150,7 @@
         _wanted: >-
           {%- set out = [] -%}
           {%- for svc in _restore_manifests if svc._role_name in _selected -%}
-          {%- for vol in svc.volumes if not vol.restore_opt_in | default(false) -%}
+          {%- for vol in svc.volumes if restore_media | default(false) | bool or not vol.restore_opt_in | default(false) -%}
           {%- set _ = out.append(svc._role_name ~ '/' ~ vol.name ~ ('/*.tar.gz' if vol.method == 'tar' else '')) -%}
           {%- endfor -%}
           {%- for db in svc.databases | default([]) -%}
@@ -287,3 +289,23 @@
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'immich') | list | length > 0
       tags: [immich]
 
+  post_tasks:
+    - name: Say which volumes were left out
+      ansible.builtin.debug:
+        msg: >-
+          NOT restored: {{ _left_out | join(', ') }}. If this server does not
+          have this data yet, e.g. after a move, run the restore again with
+          `--with-media` (homeserver.sh) or `-e restore_media=true`.
+      vars:
+        _left_out: >-
+          {%- set out = [] -%}
+          {%- for svc in _restore_manifests if svc._role_name in _selected -%}
+          {%- for vol in svc.volumes if vol.restore_opt_in | default(false) -%}
+          {%- set _ = out.append(svc._role_name ~ ' (' ~ vol.name ~ ')') -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {{ out }}
+      when:
+        - not restore_media | default(false) | bool
+        - _left_out | length > 0
+      tags: [always]

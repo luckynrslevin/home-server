@@ -163,5 +163,8 @@ run while `inventory/host_vars` is still in the checkout. Paperless now tags
 documents by the subfolder they were dropped in
 (`paperless_consumer_subdirs_as_tags`).
 
+Restore with `homeserver.sh restore --with-media`, or Jellyfin's music and videos
+are missing.
+
 Afterwards, delete the old repository only once everything runs, and revoke the
 keys it contained (Tailscale, DNS provider).
