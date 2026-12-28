@@ -74,6 +74,9 @@ Environment=PAPERLESS_APPS=allauth.socialaccount.providers.openid_connect
 Environment=PAPERLESS_SOCIALACCOUNT_PROVIDERS={\"openid_connect\":{\"SCOPE\":[\"openid\",\"profile\",\"email\",\"groups\"],\"OAUTH_PKCE_ENABLED\":true,\"APPS\":[{\"provider_id\":\"authelia\",\"name\":\"Authelia\",\"client_id\":\"paperless\",\"secret\":\"{{ paperless_oidc_client_secret }}\",\"settings\":{\"server_url\":\"{{ sso_issuer }}\",\"token_auth_method\":\"client_secret_basic\",\"uid_field\":\"preferred_username\"}}]}}
 Environment=PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS=false
 Environment=PAPERLESS_SOCIAL_AUTO_SIGNUP=false
+# Signing out also ends the Authelia session; `rd` leads back to Paperless,
+# which goes on to the sign-in page.
+Environment=PAPERLESS_LOGOUT_REDIRECT_URL={{ sso_issuer }}/logout?rd={{ paperless_url }}/
 Environment=PAPERLESS_REDIRECT_LOGIN_TO_SSO={{ paperless_sso_redirect_login | bool | string | lower }}
 {% if acme_staging_root_urls | default([]) | length > 0 %}
 # Test host: trust the staging CA that signed the portal's certificate.

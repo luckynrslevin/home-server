@@ -107,6 +107,9 @@ immich_config_sso:
     tokenEndpointAuthMethod: "client_secret_post"
     scope: "openid email profile"
     buttonText: "Sign in with Authelia"
+    # Signing out also ends the Authelia session; `rd` leads back to Immich,
+    # which goes on to the sign-in page.
+    endSessionEndpoint: "{{ sso_issuer }}/logout?rd=https://{{ immich_subdomain }}.{{ caddy_domain }}/"
 
 # Deep-merged on top of immich_config_base (and immich_config_sso).
 immich_config_overrides: {}
@@ -121,6 +124,7 @@ immich_run_verification: true
 #                         (only differences go to the NAS)
 #   immich-thumbs         regenerable (thumbnail job) → not backed up
 #   immich-encoded-video  regenerable (transcode job) → not backed up
+#   immich-valkey-data    waiting jobs → not backed up
 #   immich-ml-cache       downloaded models → not backed up
 backup_manifest:
   service_user: immich

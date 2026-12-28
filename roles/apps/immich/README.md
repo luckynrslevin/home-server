@@ -92,7 +92,8 @@ offers the same sign-in. `tasks/sso.yml` creates an account for everyone in
 `sso_users`, group `admins` as administrator. Immich links the Authelia login
 to the account with the same e-mail address at the first sign-in. With the
 default addresses, `admin` is the same account as the local admin. Nobody else
-can sign up. Local login: `/auth/login?autoLaunch=0`. See
+can sign up. Signing out ends the Authelia session as well. Local login:
+`/auth/login?autoLaunch=0`. See
 [docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md).
 
 The link stays when an e-mail address changes, so change it in Immich as well
@@ -113,13 +114,15 @@ sudo su - immich -c "podman exec immich-postgres psql -U immich -d immich -c 'UP
 | `immich-postgres-data` | `/var/lib/postgresql/data` | as a dump |
 | `immich-thumbs` | `/data/thumbs` | none — regenerated |
 | `immich-encoded-video` | `/data/encoded-video` | none — regenerated |
+| `immich-valkey-data` | `/data` of Valkey (waiting jobs) | none |
 | `immich-ml-cache` | `/cache` (ML only) | none — models re-downloaded |
 
 ### Restore
 
 `playbooks/restore.yml --tags immich` restores `immich-data`, then
 `tasks/restore.yml` stops `immich-server`, drops/recreates the DB, loads
-the dump (with Immich's documented `search_path` fix), re-creates the
+the dump (with Immich's documented `search_path` fix), empties the job
+queue, re-creates the
 `.immich` mount markers in the empty thumbs/encoded-video volumes (Immich
 refuses to boot without them), starts the server and queues the
 "missing" thumbnail and transcode jobs. On a single CPU those can take
@@ -135,7 +138,8 @@ hours; the library is usable meanwhile.
 - the running version differs from `immich_version`
 - the admin login with the inventory password fails
 - with `authelia`: an account in `sso_users` can't sign in through it, or
-  ends up in the wrong Immich account or role
+  ends up in the wrong Immich account or role, or signing out doesn't lead to
+  Authelia
 - the live config doesn't reflect `immich.json` (ML flag, external domain)
 
 ## Disabling ML after it was enabled

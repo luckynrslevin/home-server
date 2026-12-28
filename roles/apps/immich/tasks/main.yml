@@ -115,6 +115,7 @@
            'immich-data.volume',
            'immich-thumbs.volume',
            'immich-encoded-video.volume',
+           'immich-valkey-data.volume',
          ]
          + (['immich-machine-learning.container.j2', 'immich-ml-cache.volume']
             if immich_ml_enabled | bool else []) }}

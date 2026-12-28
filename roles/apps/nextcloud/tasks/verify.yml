@@ -103,7 +103,11 @@
          {{ '--insecure' if (caddy_acme_ca | default('') | length > 0) else '' }})
       "${c[@]}" -o /dev/null -H 'Content-Type: application/json' -d @- https://auth.{{ caddy_domain }}/api/firstfactor
       "${c[@]}" -L -o /dev/null "https://$app/apps/user_oidc/login/$id"
-      "${c[@]}" -H 'OCS-APIRequest: true' "https://$app/ocs/v2.php/cloud/user?format=json"
+      user=$("${c[@]}" -H 'OCS-APIRequest: true' "https://$app/ocs/v2.php/cloud/user?format=json")
+      # Signing out must lead to Authelia, or its session would stay open.
+      out=$("${c[@]}" -o /dev/null -w '%{redirect_url}' "https://$app/apps/user_oidc/sls")
+      case "$out" in "https://auth.{{ caddy_domain }}/logout?rd=https://$app/&"*) ;; *) echo "signing out does not lead to Authelia" >&2; exit 1 ;; esac
+      echo "$user"
     executable: /bin/bash
     stdin: "{{ {'username': item.name, 'password': item.password} | to_json }}"
   loop: "{{ sso_users if sso_enabled | default(false) | bool else [] }}"

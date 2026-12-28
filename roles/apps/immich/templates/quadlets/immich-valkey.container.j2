@@ -9,8 +9,11 @@ Image={{ immich_valkey_image }}
 
 Pod=immich.pod
 
-# No volume, same as upstream compose: the queue is rebuilt by Immich
-# on restart, losing it is harmless.
+# The job queue. Upstream's compose has no volume for it, but Immich does not
+# rebuild the queue after a restart: thumbnails, metadata and transcoding of
+# a large import would stop at the next deploy or nightly backup. Valkey
+# writes it to disk when it is stopped.
+Volume=immich-valkey-data.volume:/data
 
 HealthCmd=redis-cli ping
 HealthInterval=10s

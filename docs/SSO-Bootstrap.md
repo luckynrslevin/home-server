@@ -69,6 +69,14 @@ Removing an account from `sso_users` ends its sign-in through Authelia, but the
 accounts inside the apps stay. Delete them there, Jellyfin's in particular: it
 still accepts the old password.
 
+## Signing out
+
+Signing out of Paperless, Nextcloud or Immich also signs out of Authelia and
+ends at its sign-in page. Signing in there leads back to the same app. Other
+apps that are open keep their own session until it expires or you sign out of
+them too: Authelia cannot end those. The *Sign out* link on the dashboard ends
+the Authelia session only.
+
 ## When Authelia is down
 
 Each app keeps a local admin login, with its password in the config file:
