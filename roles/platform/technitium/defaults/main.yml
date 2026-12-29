@@ -13,12 +13,11 @@ technitium_web_port: 5380
 # no third party sees the queries. Only for networks that block outside DNS.
 technitium_forwarders: []
 
-# Block lists: the same as Pi-hole uses (StevenBlack is its built-in one).
+# Block lists: two of the "Quick Add" lists of the web console. HaGeZi PRO++ is
+# aggressive; if it blocks too much, use wildcard/pro-onlydomains.txt instead.
 technitium_block_lists:
   - "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
-  - "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt"
-  - "https://raw.githubusercontent.com/Turtlecute33/Toolz/master/src/d3host.txt"
-  - "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.plus.txt"
+  - "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.plus-onlydomains.txt"
 
 # Hagezi changes several times a day; its CDN caches for up to 12 hours, so
 # a shorter interval gains nothing.
