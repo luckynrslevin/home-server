@@ -13,8 +13,8 @@
          + ['https://' ~ _auth ~ ':' ~ caddy_listen_port_https | default(443) ~ '/api/health'] }}
   register: _authelia_health
   changed_when: false
-  retries: "{{ caddy_verify_retries | default(30) }}"
-  delay: "{{ caddy_verify_delay | default(10) }}"
+  retries: 36
+  delay: 10
   until: _authelia_health.rc == 0
 
 - name: Verify the OIDC discovery document
@@ -49,11 +49,28 @@
   loop: "{{ _authelia_protected }}"
   register: _authelia_redirect
   changed_when: false
-  retries: "{{ caddy_verify_retries | default(30) }}"
-  delay: "{{ caddy_verify_delay | default(10) }}"
+  retries: 36
+  delay: 10
   until: >-
     _authelia_redirect.stdout.startswith('302 https://auth.' ~ caddy_domain)
     or _authelia_redirect.stdout.startswith('303 https://auth.' ~ caddy_domain)
+
+- name: Verify the sign-out page covers every app with single sign-on
+  vars:
+    _auth: "auth.{{ caddy_domain }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10',
+          '--resolve', _auth ~ ':' ~ caddy_listen_port_https | default(443) ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
+         + ['https://' ~ _auth ~ ':' ~ caddy_listen_port_https | default(443) ~ '/logout'] }}
+  register: _authelia_signout
+  changed_when: false
+  failed_when: >-
+    _authelia_signout.rc != 0
+    or 'signOut("POST", "/api/logout")' not in _authelia_signout.stdout
+    or oidc_clients | selectattr('sign_out', 'defined')
+       | rejectattr('sign_out.path', 'in', _authelia_signout.stdout) | list | length > 0
 
 - name: Verify every account can sign in, and admin-only sites admit admins only
   ansible.builtin.include_tasks: verify_account.yml

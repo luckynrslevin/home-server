@@ -38,6 +38,7 @@ side_effects:
       redirect_paths: ["/accounts/oidc/authelia/login/callback/"]
       token_endpoint_auth_method: client_secret_basic
       secret_var: paperless_oidc_client_secret
+      sign_out: { method: GET, path: "/accounts/logout/" }
   my_linux_users:
     paperless:
       uid: 1007

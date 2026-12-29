@@ -34,6 +34,7 @@ side_effects:
       redirect_uris: ["app.immich:///oauth-callback"]
       token_endpoint_auth_method: client_secret_post
       secret_var: immich_oidc_client_secret
+      sign_out: { method: POST, path: "/api/auth/logout" }
   my_linux_users:
     immich:
       uid: 1016
@@ -60,4 +61,5 @@ on_remove:
     - immich-postgres-data
     - immich-thumbs
     - immich-encoded-video
+    - immich-valkey-data
     - immich-ml-cache

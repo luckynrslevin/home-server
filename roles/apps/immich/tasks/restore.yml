@@ -9,11 +9,12 @@
 #   1. Stop immich-server (it holds DB connections and must not run
 #      migrations against a half-restored DB)
 #   2. DROP + CREATE the database and load the pg_dump
-#   3. Re-create the .immich mount markers in the regenerable volumes
+#   3. Empty the job queue, whose jobs belong to the old database
+#   4. Re-create the .immich mount markers in the regenerable volumes
 #      (thumbs, encoded-video). They are not backed up, and Immich's
 #      startup integrity check refuses to boot when a folder it has seen
 #      before lacks its marker.
-#   4. Start immich-server and queue thumbnail + transcode jobs so the
+#   5. Start immich-server and queue thumbnail + transcode jobs so the
 #      derivatives are regenerated in the background.
 
 - name: "IMMICH: wait for postgres to be ready"
@@ -58,6 +59,13 @@
           psql -v ON_ERROR_STOP=0 -U immich -d immich
   args:
     executable: /bin/bash
+  changed_when: true
+
+# The waiting jobs belong to the database from before.
+- name: "IMMICH: empty the job queue"
+  ansible.builtin.command:
+    cmd: sudo -u immich podman exec immich-valkey valkey-cli FLUSHALL
+    chdir: /tmp
   changed_when: true
 
 - name: "IMMICH: re-create mount markers in regenerable volumes"

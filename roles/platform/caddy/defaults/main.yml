@@ -89,14 +89,17 @@ caddy_acme_token: ""
 caddy_acme_credentials: {}
 
 # DNS-01 propagation handling.
-#   delay   — wait before asking the CA to validate.
+#   delay   — wait before asking the CA to validate. deSEC publishes
+#             slowly when many records change at once.
 #   timeout — how long Caddy itself polls the authoritative
 #             nameservers for the TXT record. "-1" disables that
 #             check (required when the host can't reach outside DNS
 #             servers on port 53, e.g. "only Pi-hole may query
-#             upstream" firewall rules). Empty = Caddy default.
+#             upstream" firewall rules). Empty = tasks/main.yml asks
+#             outside DNS servers and switches the check off when none
+#             answers; otherwise Caddy's default.
 #   resolvers — optional DNS resolvers Caddy uses for that check.
-caddy_acme_propagation_delay: "2m"
+caddy_acme_propagation_delay: "{{ '5m' if caddy_acme_provider == 'desec' else '2m' }}"
 caddy_acme_propagation_timeout: ""
 caddy_acme_resolvers: []
 
@@ -119,8 +122,7 @@ caddy_acme_ca_roots: ""
 # End-of-role smoke test: every Caddy site name serves a certificate
 # (trusted unless caddy_acme_ca is set) on this host. Tag: verify.
 caddy_run_verification: true
-caddy_verify_retries: 36      # x caddy_verify_delay seconds
-caddy_verify_delay: 10
+caddy_verify_timeout: 1200    # seconds, for all names together
 
 # Backup manifest — consumed by the backup role and restore playbook.
 # Only caddy-data is backed up: it holds the LE-issued certs (one per

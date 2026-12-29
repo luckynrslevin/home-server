@@ -86,9 +86,9 @@ immich_config_base:
     preset: "ultrafast"
     targetResolution: "720"
     threads: 0
+  # thumbnailGeneration.concurrency is set from immich_thumbnail_concurrency
+  # in tasks/main.yml (as a real number).
   job:
-    thumbnailGeneration:
-      concurrency: 1
     metadataExtraction:
       concurrency: 2
     videoConversion:
@@ -107,6 +107,13 @@ immich_config_sso:
     tokenEndpointAuthMethod: "client_secret_post"
     scope: "openid email profile"
     buttonText: "Sign in with Authelia"
+    # Signs out of Authelia and all apps (page in the Caddyfile).
+    endSessionEndpoint: "{{ sso_issuer }}/logout"
+
+# Thumbnails made at the same time: one CPU core stays free, and more than
+# four would need too much memory. After importing 44,000 photos, three on
+# four cores took a third of the time of one on two cores.
+immich_thumbnail_concurrency: "{{ [[ansible_facts['processor_vcpus'] | int - 1, 1] | max, 4] | min }}"
 
 # Deep-merged on top of immich_config_base (and immich_config_sso).
 immich_config_overrides: {}
@@ -121,6 +128,7 @@ immich_run_verification: true
 #                         (only differences go to the NAS)
 #   immich-thumbs         regenerable (thumbnail job) → not backed up
 #   immich-encoded-video  regenerable (transcode job) → not backed up
+#   immich-valkey-data    waiting jobs → not backed up
 #   immich-ml-cache       downloaded models → not backed up
 backup_manifest:
   service_user: immich

@@ -140,10 +140,12 @@
     - restore_pin_images | default(true)
     - _image_manifest | length > 0
 
-# --- Restore the volumes (skip opt-in ones) ---
+# --- Restore the volumes (opt-in ones only with restore_media) ---
 - name: "{{ svc._role_name | upper }}: restore volumes"
   ansible.builtin.command:
-    argv: [/usr/local/bin/home-server-backup, restore, "{{ _snapshots[svc._role_name].id }}", "{{ svc._role_name }}"]
+    argv: >-
+      {{ ['/usr/local/bin/home-server-backup', 'restore', _snapshots[svc._role_name].id, svc._role_name]
+         + (['--with-media'] if restore_media | default(false) | bool else []) }}
   changed_when: true
   when: _restore_format == 'restic'
 

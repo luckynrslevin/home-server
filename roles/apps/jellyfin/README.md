@@ -93,14 +93,11 @@ the backup manifest references) are:
   (regenerable, not backed up).
 - `systemd-jellyfin-media` — your media library (movies, TV, music).
 
-## Backup prerequisites
+## Backup
 
-The Jellyfin media volume is mirrored to NFS share
-`backup-jellyfin-media` on the project NAS via the `backup` role.
-Before the first nightly run will succeed, **create the share on the
-NAS** (e.g. Synology DSM → File Services → NFS → New Folder named
-`backup-jellyfin-media`, allow the home-server's IP, squash to
-`admin`). Same shape as the existing `backup-paperless-media` share.
+The [backup role](../../platform/backup/README.md) saves the settings and the
+media volume. A restore leaves the media alone unless you ask for it:
+`homeserver.sh restore --with-media`. Needed after losing the disk.
 
 ## Deployment
 

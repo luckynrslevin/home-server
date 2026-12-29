@@ -37,8 +37,8 @@ a branch build (`caddy_image: …:test-<branch>`).
 | `caddy_acme_zone`               | `""`    | Informational only (BYO apex zone). |
 | `caddy_acme_ca`                 | `""`    | ACME directory; set to the LE staging URL on test hosts. |
 | `caddy_acme_ca_roots`           | `""`    | Root certificates (PEM) of that CA, for Technitium's sign-in through Authelia. Filled in by the setup script. |
-| `caddy_acme_propagation_delay`  | `2m`    | Wait before the CA validates the TXT record. |
-| `caddy_acme_propagation_timeout`| `""`    | `-1` disables Caddy's own nameserver check — needed when the host can't reach outside DNS on port 53. |
+| `caddy_acme_propagation_delay`  | `2m`, deSEC `5m` | Wait before the CA validates the TXT record. |
+| `caddy_acme_propagation_timeout`| `""`    | `-1` disables Caddy's own nameserver check. Empty: disabled only if the host can't reach outside DNS on port 53. |
 | `caddy_acme_resolvers`          | `[]`    | Optional resolvers for Caddy's propagation check. |
 | `caddy_run_verification`        | `true`  | TLS smoke test for every site name at the end of the role (tag `verify`). |
 
@@ -189,16 +189,31 @@ The role:
 6. Restarts Caddy if a credential changed, otherwise runs
    `caddy reload` so config changes apply without a restart.
 7. Verifies (tag `verify`) that every site name serves a certificate
-   on this host — retried for up to ~6 min on first issuance.
+   on this host, waiting up to 20 min for all of them together
+   (`caddy_verify_timeout`). It names the sites still without one.
 
 On first deploy Caddy contacts Let's Encrypt once per site name
 (apex + each reverse-proxied subdomain), writes a temporary TXT
 record at `_acme-challenge.<name>` per challenge, waits for DNS
-propagation (`caddy_acme_propagation_delay`, default 2 min, to give
+propagation (`caddy_acme_propagation_delay`, 2 min, with deSEC 5, to give
 recursive resolvers time to clear any negative cache), then issues
 the cert. HTTPS for every site is live
 within a few minutes after the play finishes; subdomains may go
 live one-by-one as their orders complete.
+
+### Behind a DNS firewall
+
+If only the DNS service may query outside servers, Caddy's own check of the
+TXT record fails and certificates silently stop renewing. The role tests this
+at every deploy and switches the check off when no outside server answers. A
+firewall that redirects DNS queries instead of dropping them is not detected:
+set `caddy_acme_propagation_timeout: "-1"` there.
+
+Expiry date of a certificate:
+
+```bash
+curl -sv https://photos.home.example.com/ 2>&1 | grep 'expire date'
+```
 
 ## Cross-role dependencies
 

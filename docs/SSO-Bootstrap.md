@@ -69,6 +69,21 @@ Removing an account from `sso_users` ends its sign-in through Authelia, but the
 accounts inside the apps stay. Delete them there, Jellyfin's in particular: it
 still accepts the old password.
 
+## Signing out
+
+Signing out of Paperless, Nextcloud or Immich, or with *Sign out* on the
+dashboard, signs this browser out of all of them and of Authelia, and ends at
+its sign-in page. After signing in you are on the dashboard. Other browsers and
+the mobile apps stay signed in.
+
+- The sites behind the Authelia gate (Technitium, Syncthing, Music Assistant)
+  are closed at once as well. Their own logins, and Jellyfin's, are not part of
+  the single sign-on and stay in the browser until you sign out there.
+- The *Logout* button on Authelia's own page ends only the Authelia session.
+
+How it works: Caddy serves `https://auth.<domain>/logout`. The page calls the
+sign-out address of every app that declares one (`sign_out`, see below).
+
 ## When Authelia is down
 
 Each app keeps a local admin login, with its password in the config file:
@@ -94,6 +109,7 @@ side_effects:
       redirect_paths: ["/accounts/oidc/authelia/login/callback/"]
       token_endpoint_auth_method: client_secret_basic
       secret_var: paperless_oidc_client_secret
+      sign_out: { method: GET, path: "/accounts/logout/" }
 ```
 
 `redirect_paths` are paths on the app's own site. Full addresses, such as the

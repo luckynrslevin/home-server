@@ -37,8 +37,8 @@
 (acme_tls) {
 	tls {
 		propagation_delay {{ caddy_acme_propagation_delay }}
-{% if caddy_acme_propagation_timeout | string | length > 0 %}
-		propagation_timeout {{ caddy_acme_propagation_timeout }}
+{% if _caddy_propagation_timeout | string | length > 0 %}
+		propagation_timeout {{ _caddy_propagation_timeout }}
 {% endif %}
 {% if caddy_acme_resolvers | length > 0 %}
 		resolvers {{ caddy_acme_resolvers | join(' ') }}
@@ -112,6 +112,37 @@
 	import acme_tls
 {% if caddy_sso_enabled | bool and svc.sso | default(false) %}
 	import sso
+{% endif %}
+{% if caddy_sso_enabled | bool and svc.subdomain == 'auth' %}
+	# Signing out anywhere leads here. Authelia cannot end the sessions of the
+	# apps, so this page replaces its own: it calls the sign-out address of
+	# every app (`sign_out` in meta/install.yml) and Authelia's, with the
+	# cookies of this browser, and goes on to the sign-in page.
+	@signout path /logout
+	header @signout {
+		Content-Type "text/html; charset=utf-8"
+		Cache-Control "no-store"
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+	respond @signout <<HTML
+		<!DOCTYPE html>
+		<html lang="en"><meta charset="utf-8"><title>Signing out</title>
+		<body style="font-family: sans-serif; text-align: center; margin-top: 20vh">
+		<p>Signing out &hellip;</p>
+		<noscript>Signing out needs JavaScript.</noscript>
+		<script>
+		const signOut = (method, url) => fetch(url, {
+		  method, mode: "no-cors", credentials: "include", signal: AbortSignal.timeout(10000)
+		});
+		Promise.allSettled([
+{% for client in oidc_clients | default([]) if client.sign_out is defined %}
+		  signOut("{{ client.sign_out.method }}", "https://{{ client.subdomain }}.{{ caddy_domain }}{{ client.sign_out.path }}"),
+{% endfor %}
+		  signOut("POST", "/api/logout")
+		]).then(() => location.replace("/"));
+		</script>
+		</body></html>
+		HTML 200
 {% endif %}
 	reverse_proxy {{ upstream }} {
 {% if svc.rewrite_host | default(false) %}

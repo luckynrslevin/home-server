@@ -71,9 +71,10 @@ Verbs:
                   Data volumes are kept unless --purge.
   upgrade         Newest release of the current major version, then apply.
   backup          Run the backup service now.
-  restore [<date>]
+  restore [<date>] [--with-media]
                   Restore all services from the newest NAS backup, or the
-                  newest one up to that day (2026-12-20).
+                  newest one up to that day (2026-12-20). --with-media:
+                  also Jellyfin's music and videos.
   uninstall       Remove all containers, service users and the checkout
                   (scripts/clean-host.sh). Asks first unless -y.
 
@@ -133,6 +134,7 @@ YES_FLAG=false
 PURGE=false
 APPLY_FILE=""
 RESTORE_DATE=""
+WITH_MEDIA=""
 if [[ "$VERB" != "service" ]]; then
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -143,6 +145,9 @@ if [[ "$VERB" != "service" ]]; then
             --purge)
                 [[ "$VERB" == "remove" ]] || { err "--purge belongs to remove"; exit 2; }
                 PURGE=true ;;
+            --with-media)
+                [[ "$VERB" == "restore" ]] || { err "--with-media belongs to restore"; exit 2; }
+                WITH_MEDIA=true ;;
             --help|-\?) usage; exit 0 ;;
             -*) err "Unknown flag: $1"; exit 2 ;;
             *)
@@ -508,7 +513,8 @@ case "$VERB" in
     restore)
         require_installed
         info "Restoring from the NAS backup..."
-        exec ansible-playbook playbooks/restore.yml ${RESTORE_DATE:+-e "restore_date=$RESTORE_DATE"}
+        exec ansible-playbook playbooks/restore.yml ${RESTORE_DATE:+-e "restore_date=$RESTORE_DATE"} \
+            ${WITH_MEDIA:+-e restore_media=true}
         ;;
     upgrade)
         require_installed
