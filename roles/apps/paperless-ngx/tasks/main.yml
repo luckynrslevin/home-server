@@ -39,6 +39,14 @@
     - sso_enabled | default(false) | bool
     - acme_staging_root_urls | default([]) | length > 0
 
+- name: Go back from a newer PostgreSQL
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/set_aside_newer_postgres.yml"
+  vars:
+    pg_user: paperless
+    pg_volume: paperless-db-data
+    pg_image: "{{ paperless_postgres_image }}"
+    pg_unit: paperless-ngx-pod
+
 - name: Deploy paperless-ngx pod using podman_quadlet
   ansible.builtin.include_role:
     name: luckynrslevin.podman_quadlet

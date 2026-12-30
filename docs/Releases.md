@@ -61,6 +61,10 @@ homeserver.sh apply -r v3.4.0     # the release before
 homeserver.sh restore             # the newest backup made by v3.x
 ```
 
+Do both right after each other: in between, an app whose database was converted
+runs with an empty one. The converted database is moved to
+`/home/<app>/postgres-<version>-<date>`; delete it when everything works.
+
 Every backup notes the release that made it. `restore` only takes backups of the
 installed major version; `ansible-playbook playbooks/restore.yml -e
 restore_any_release=true` takes any. What was added after the upgrade is lost.

@@ -96,6 +96,14 @@
     mode: "0640"
   no_log: true
 
+- name: Go back from a newer PostgreSQL
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/set_aside_newer_postgres.yml"
+  vars:
+    pg_user: immich
+    pg_volume: immich-postgres-data
+    pg_image: "{{ immich_postgres_image }}"
+    pg_unit: immich-pod
+
 # Deploy Immich as a rootless Podman pod (server + postgres + valkey,
 # plus machine-learning when enabled). All containers share the pod's
 # network namespace and talk to each other on localhost.
