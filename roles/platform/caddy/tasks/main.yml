@@ -198,7 +198,7 @@
     # 80/443 directly (see os-base: ip_unprivileged_port_start=80),
     # so no firewall NAT is needed — just ACCEPT rules for the
     # listening ports themselves. This also means pod-to-host
-    # traffic (e.g. paperless to Authelia's OIDC endpoint) reaches
+    # traffic (e.g. paperless to Nextcloud's OIDC endpoint) reaches
     # Caddy on the canonical port without any `:9443` workaround.
     podman_quadlet_firewall_ports:
       - "{{ caddy_listen_port }}/tcp"

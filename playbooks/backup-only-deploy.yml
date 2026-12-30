@@ -21,6 +21,7 @@
       - technitium
       - syncthing
       - paperless-ngx
+      - nextcloud
       - immich
 
   pre_tasks:

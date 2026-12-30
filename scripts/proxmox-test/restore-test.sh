@@ -34,6 +34,7 @@ as() { local u=$1; shift; sudo -u "$u" XDG_RUNTIME_DIR="/run/user/$(id -u "$u")"
 web() { local h=$1; shift; curl -sS --fail --insecure --max-time 60 --resolve "$h.$DOMAIN:443:127.0.0.1" "$@"; }
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 
+occ() { as nextcloud podman exec -u www-data nextcloud-server php occ "$@"; }
 paperless() { as paperless podman exec -i -u paperless paperless-ngx python3 manage.py shell; }
 immich_token() {
   python3 -c 'import json,sys; print(json.dumps({"email": "admin@" + sys.argv[1], "password": sys.stdin.read().rstrip("\n")}))' "$DOMAIN" \
@@ -64,6 +65,10 @@ PY
   )
   ansible-playbook playbooks/backup-only-deploy.yml >"$W/backup-deploy.log"
 
+  occ user:setting admin restoretest marker "$MARK"
+  volume_file nextcloud nextcloud-data put
+  echo "$MARK" | as nextcloud podman exec -i -u www-data nextcloud-server sh -c 'mkdir -p data/admin/files && cat > data/admin/files/'"$MARK.txt"
+  occ files:scan admin >/dev/null
   echo "from documents.models import Tag; Tag.objects.get_or_create(name='$MARK')" | paperless
   volume_file paperless paperless-media put
   python3 -c 'import struct,sys,zlib
@@ -87,17 +92,17 @@ step_backup() {
   sudo /usr/local/bin/home-server-backup restic snapshots --compact
 }
 
-# Paperless gets another ID range, as can happen on new hardware. Its images
+# Nextcloud gets another ID range, as can happen on new hardware. Its images
 # belong to the old range and have to go.
 new_id_range() {
-  as paperless podman system reset -f >/dev/null 2>&1
+  as nextcloud podman system reset -f >/dev/null 2>&1
   sudo python3 - <<'PY'
 for path in ("/etc/subuid", "/etc/subgid"):
     fields = [line.strip().split(":") for line in open(path)]
     start = max(int(f[1]) + int(f[2]) for f in fields)
     for f in fields:
-        if f[0] == "paperless":
-            print(f"{path}: paperless {f[1]} -> {start}")
+        if f[0] == "nextcloud":
+            print(f"{path}: nextcloud {f[1]} -> {start}")
             f[1] = str(start)
     open(path, "w").write("".join(":".join(f) + "\n" for f in fields))
 PY
@@ -105,13 +110,13 @@ PY
 
 step_wipe() {
   local u
-  for u in paperless immich syncthg "$DNS" authelia; do
+  for u in nextcloud paperless immich syncthg "$DNS" authelia; do
     as "$u" systemctl --user stop '*.service' 2>/dev/null || true
     as "$u" podman pod rm -fa >/dev/null; as "$u" podman rm -fa >/dev/null
     as "$u" podman volume prune -af >/dev/null
     [[ -z "$(as "$u" podman volume ls -q)" ]] || { echo "volumes of $u are still there" >&2; return 1; }
     # The volumes are created by units that ran already.
-    [[ "$u" != paperless ]] || new_id_range
+    [[ "$u" != nextcloud ]] || new_id_range
     as "$u" systemctl --user daemon-reload; as "$u" systemctl --user reset-failed
   done
 }
@@ -127,11 +132,13 @@ step_check() {
   check() { # <what> <expected> <actual>
     if [[ "$3" == "$2" ]]; then log "ok: $1"; else log "FAILED: $1: expected '$2', got '$3'"; rc=1; fi
   }
+  check "nextcloud database" "$MARK" "$(occ user:setting admin restoretest marker 2>&1)"
+  check "nextcloud file index" 1 "$(as nextcloud podman exec nextcloud-postgres psql -U ncuser -d nextcloud -Atc "select count(*) from oc_filecache where path='files/$MARK.txt'" 2>&1)"
+  check "nextcloud writes its data" yes "$(as nextcloud podman exec -u www-data nextcloud-server sh -c "cat data/admin/files/$MARK.txt >/dev/null && touch data/admin/files/w && rm data/admin/files/w && echo yes" 2>&1)"
   check "paperless database" True "$(echo "from documents.models import Tag; print(Tag.objects.filter(name='$MARK').exists())" | paperless 2>&1 | tail -1)"
-  check "paperless writes its data" yes "$(as paperless podman exec -u paperless paperless-ngx sh -c "cd /usr/src/paperless/media && cat $MARK.txt >/dev/null && touch documents/w && rm documents/w && echo yes" 2>&1)"
   check "immich photo" 1 "$(immich_assets 2>&1)"
   local x
-  for x in paperless:paperless-media syncthg:systemd-syncthing-data syncthg:systemd-syncthing-config \
+  for x in nextcloud:nextcloud-data paperless:paperless-media syncthg:systemd-syncthing-data syncthg:systemd-syncthing-config \
            "$DNS:$DNS_VOLUME" authelia:authelia-data; do
     check "file and owner in ${x#*:}" "$MARK" "$(volume_file "${x%%:*}" "${x#*:}" show 2>&1)"
   done

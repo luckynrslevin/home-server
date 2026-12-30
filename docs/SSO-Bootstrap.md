@@ -21,13 +21,13 @@ Passwords are changed in the config file only; apply it again.
 
 Admins find the form *Add a user* at the end of the dashboard. It adds a normal
 account to the config file **on the server** and sets it up in Authelia,
-Paperless and Immich. Authelia restarts for this, so
+Paperless, Nextcloud and Immich. Authelia restarts for this, so
 everybody signs in again.
 
 - Copy the new entry to your own copy of the config file. Otherwise the account
   is missing the next time you apply that copy.
 - Administrators are added in the config file only.
-- An account that exists in Paperless under the same name, or in
+- An account that exists in Paperless or Nextcloud under the same name, or in
   Immich with the same e-mail address, is linked to the new one.
 
 If it fails: `journalctl -u home-server-accounts-worker` on the server.
@@ -45,10 +45,11 @@ Authelia or with `caddy_dashboard_sso: false`.
 | Technitium | Authelia gate (`admins` only), then OIDC through Authelia (button *Single Sign-On*) | administrator | no |
 | Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
 | Paperless | OIDC through Authelia | administrator | normal account |
+| Nextcloud | OIDC through Authelia | administrator (group `admin`) | normal account |
 | Immich | OIDC through Authelia, web and mobile app | administrator | normal account |
 
-Paperless and Immich create the accounts of `sso_users` on every
-deploy and link them to the Authelia login: Paperless by name,
+Paperless, Nextcloud and Immich create the accounts of `sso_users` on every
+deploy and link them to the Authelia login: Paperless and Nextcloud by name,
 Immich by e-mail address. An existing account that matches, such as
 Paperless's `admin`, is linked rather than duplicated. Nobody else can create
 an account through the sign-in.
@@ -61,7 +62,7 @@ accounts inside the apps stay. Delete them there.
 
 ## Signing out
 
-Signing out of Paperless or Immich, or with *Sign out* on the
+Signing out of Paperless, Nextcloud or Immich, or with *Sign out* on the
 dashboard, signs this browser out of all of them and of Authelia, and ends at
 its sign-in page. After signing in you are on the dashboard. Other browsers and
 the mobile apps stay signed in.
@@ -81,6 +82,7 @@ Each app keeps a local admin login, with its password in the config file:
 | App | Local login | Password |
 |---|---|---|
 | Paperless | `https://paperless.<domain>/accounts/login/?loggedout=1`, user `admin` | `paperless_admin_password` |
+| Nextcloud | `https://cloud.<domain>/login?direct=1`, user `ncadmin` | `nextcloud_admin_password` |
 | Immich | `https://photos.<domain>/auth/login?autoLaunch=0`, `admin@<domain>` | `immich_admin_password` |
 | Technitium | `http://127.0.0.1:5380` on the server, e.g. through `ssh -L 5380:127.0.0.1:5380 <server>`, user `admin` | `technitium_admin_password` |
 
@@ -108,3 +110,6 @@ registers the client with a hash of that secret; the app gets the secret
 itself. Inside a rootless pod the server's LAN address points back at the
 pod, so the pod resolves `auth.<domain>` to the host gateway
 (`--add-host=auth.<domain>:host-gateway`).
+
+Nextcloud was the identity provider for Paperless before; its `oidc` app is
+switched off when Authelia is deployed.

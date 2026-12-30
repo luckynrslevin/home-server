@@ -101,7 +101,7 @@ empty apps.
 
 ```bash
 sudo /usr/local/bin/home-server-backup restic snapshots
-sudo /usr/local/bin/home-server-backup restic find --tag paperless-ngx 'holiday*.pdf'
+sudo /usr/local/bin/home-server-backup restic find --tag nextcloud 'holiday*.pdf'
 sudo /usr/local/bin/home-server-backup restic restore <snapshot> --include '<path from find>' --target /var/tmp/restored
 ```
 

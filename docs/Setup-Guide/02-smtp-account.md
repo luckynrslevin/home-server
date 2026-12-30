@@ -3,8 +3,9 @@
 > **Setup Guide** · Step 2 of 6 · ▰▰▱▱▱▱ 33% · ~5 min spent · ~50 min to go
 > [← Step 1: deSEC account](01-deSEC-account.md) · **Step 2: SMTP account** · [Step 3: Install OS →](03-install-os.md)
 
-The homeserver sends email for things like Paperless
-password resets and backup-failure alerts. It does that through a real mail
+The homeserver sends email for things like Nextcloud invitations,
+Paperless password resets, Nextcloud share notifications, and (in the
+future) backup-failure alerts. It does that through a real mail
 provider — no Postfix on the box, no fighting residential-IP
 blocklists.
 

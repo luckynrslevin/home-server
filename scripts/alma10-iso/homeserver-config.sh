@@ -191,13 +191,13 @@ for svc, label in (("backup", "Nightly backup to a NAS"),
     if yes(f"Deploy {svc}? ({label})", svc in (prev or [])):
         platform.append(svc)
 new["platform_services"] = platform
-installable = ["immich", "paperless-ngx", "syncthing", "shairportsync"]
+installable = ["immich", "nextcloud", "paperless-ngx", "syncthing", "shairportsync"]
 old_apps = old.get("apps")
 apps = []
 for svc in installable:
     if svc not in meta:
         continue
-    default = (svc in old_apps) if old_apps is not None else svc in ("immich", "paperless-ngx")
+    default = (svc in old_apps) if old_apps is not None else svc in ("nextcloud", "paperless-ngx")
     if yes(f"Deploy {svc}? ({meta[svc].get('display_name', svc)})", default):
         apps.append(svc)
 new["apps"] = apps
