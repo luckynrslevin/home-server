@@ -19,7 +19,9 @@ machine-learning). Successor to Ente Photos, see
 
 Server and machine-learning follow the minor releases of the major version in
 `immich_version` (`AutoUpdate=registry`). Postgres and Valkey are pinned,
-because Immich supports only certain extension versions. To move to a new
+because Immich supports only certain extension versions. A weekly check on
+GitHub (`scripts/check_images.py`) compares them with the newest release of our
+major version and reports a difference in an issue. To move to a new
 major version:
 
 1. Read its release notes and migration guide.
