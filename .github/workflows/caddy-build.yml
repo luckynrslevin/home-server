@@ -10,7 +10,8 @@ name: Build custom Caddy image
 #
 # Tags:
 #   main (push / weekly cron / manual run on main)
-#       -> :latest + :<run-number>          (what the caddy role pulls)
+#       -> :<major version of Caddy>, e.g. :2   (what the caddy role pulls)
+#          + :latest + :<run-number>
 #   manual run on any other branch ("Run workflow" -> pick branch)
 #       -> :test-<branch> + :test-<branch>-<run-number>
 #          never touches :latest, so production hosts with
@@ -107,6 +108,9 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
       - name: Download digests
         uses: actions/download-artifact@v7
         with:
@@ -131,8 +135,11 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
-            primary="latest"
+            # Hosts stay on their major version until the role names another.
+            primary=$(sed -n 's/^FROM caddy:\([0-9]\+\)$/\1/p' caddy-image/Dockerfile)
+            [[ "$primary" =~ ^[0-9]+$ ]] || { echo "No major version in the Dockerfile"; exit 1; }
             secondary="$RUN_NUMBER"
+            echo "extra=--tag ${IMAGE_NAME}:latest" >> "$GITHUB_OUTPUT"
           else
             # Docker tags: [A-Za-z0-9_.-], max 128 chars.
             branch=$(printf '%s' "$REF_NAME" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_.-' '-' | cut -c1-100)
@@ -149,6 +156,7 @@ jobs:
           docker buildx imagetools create \
             --tag "${IMAGE_NAME}:${{ steps.tags.outputs.primary }}" \
             --tag "${IMAGE_NAME}:${{ steps.tags.outputs.secondary }}" \
+            ${{ steps.tags.outputs.extra }} \
             $(printf "${IMAGE_NAME}@sha256:%s " *)
 
       - name: Inspect resulting image

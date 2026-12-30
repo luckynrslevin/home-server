@@ -51,7 +51,8 @@ OURS = {
     "paperless_postgres_image": "example.org/postgres:18-trixie",
     "paperless_redis_image": "example.org/redis:7-alpine",
     "paperless_gotenberg_image": "docker.io/gotenberg/gotenberg:8",
-    "caddy_image": "example.org/caddy:latest",
+    "caddy_image": "example.org/caddy:2",
+    "sftp_image": "example.org/sftp:latest",
 }
 REGISTRY = {"ghcr.io/immich-app/immich-server": ["v3", "v3.4.3", "v4", "v4.0.1"],
             "ghcr.io/paperless-ngx/paperless-ngx": ["3.6", "3.6.3"]}
@@ -70,7 +71,7 @@ assert {f[0]: f[2] for f in findings} == {
     "immich_valkey_image": "docker.io/valkey/valkey:9@sha256:aaa",
     "paperless_redis_image": "docker.io/valkey/valkey:9-alpine"}, findings
 assert len(asked) == 2 and any("/v3.4.3/" in url for url in asked), "compose file of our major version, read once"
-assert any("caddy" in line for line in notes)
+assert len(notes) == 2 and "run numbers" in notes[0] + notes[1], notes
 
 
 def down(_):
