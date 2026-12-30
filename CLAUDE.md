@@ -99,7 +99,7 @@ Most app roles ship a `tasks/verify.yml` that asserts the service actually works
 
 ## Conventions worth knowing
 
-- Role names with hyphens (`paperless-ngx`, `music-assistant`) match upstream project names; `role-name` is in `.ansible-lint` `skip_list` for that reason. The `deploy_services` tokens and playbook filenames use the same hyphenated names — don't rename.
+- Role names with hyphens (`paperless-ngx`) match upstream project names; `role-name` is in `.ansible-lint` `skip_list` for that reason. The `deploy_services` tokens and playbook filenames use the same hyphenated names — don't rename.
 - `var_naming_pattern` is loosened to `^[a-z_][a-z0-9_]*$` so `backup_manifest` (and other intentionally-shared cross-role vars) lint cleanly.
 - Image tags name the major version (`:12`) and the quadlet sets `AutoUpdate=registry`: fixes arrive on their own, a new major version is a reviewed change. Where a project has no such tag, use the closest one it publishes (`:3.6`). Databases also name the OS release (`postgres:16-trixie`).
 - Container images default to GHCR mirrors where available to dodge anonymous Docker Hub rate limits.

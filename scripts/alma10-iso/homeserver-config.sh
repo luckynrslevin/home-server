@@ -191,7 +191,7 @@ for svc, label in (("backup", "Nightly backup to a NAS"),
     if yes(f"Deploy {svc}? ({label})", svc in (prev or [])):
         platform.append(svc)
 new["platform_services"] = platform
-installable = ["immich", "nextcloud", "paperless-ngx", "syncthing", "shairportsync", "music-assistant"]
+installable = ["immich", "nextcloud", "paperless-ngx", "syncthing", "shairportsync"]
 old_apps = old.get("apps")
 apps = []
 for svc in installable:

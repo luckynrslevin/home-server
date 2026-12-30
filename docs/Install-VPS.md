@@ -31,8 +31,8 @@ Pick on price + region + your existing accounts.
 
 ## Sizing
 
-For the full default stack (Technitium + Caddy + Syncthing + Music
-Assistant + Immich + Paperless):
+For the full default stack (Technitium + Caddy + Syncthing +
+Immich + Paperless):
 
 - **Minimum**: 4 GB RAM, 2 vCPU, 80 GB disk. Tight; works for one
   user.
