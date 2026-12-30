@@ -171,6 +171,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert rel.load()["run"]["state"] == "failed" and rel.load()["failed"] == ["v3.2.0"] and len(mails) == 1
     rel.finish()
     assert len(mails) == 1, "reported once"
+    rel.check()
+    assert rel.load()["run"]["state"] == "failed", "stays until it is repaired"
+    configure("v3.2.0")
+    rel.check()
+    assert rel.load()["run"] is None and rel.load()["failed"] == []
 
 # --- The pages ---
 dash = module(os.path.join(ROLES, "dashboard/files/home-server-dashboard.py"), "dash")

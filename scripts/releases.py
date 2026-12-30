@@ -125,6 +125,9 @@ def check():
     changes = {"current": current, "minor": None, "major": None, "error": ""}
     if state.get("current") != current:
         changes["failed"] = []
+        # The note on the dashboard about an upgrade that has been repaired.
+        if (state.get("run") or {}).get("state") == "failed":
+            changes["run"] = None
     if number(current):
         try:
             changes["minor"], changes["major"] = offers(
