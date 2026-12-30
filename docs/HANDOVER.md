@@ -84,7 +84,7 @@ scripts/alma10-iso/homeserver-config.sh <host>.yml
 homeserver.sh apply <host>.yml          # install or update from the file
 homeserver.sh apply -r <tag|branch>     # use another release, stored in the file afterwards
 homeserver.sh remove <service> --purge  # tear down, edit the stored config
-homeserver.sh upgrade                   # newest release of the current major, then apply
+homeserver.sh upgrade [--major]         # back up, then the newest release (docs/Releases.md)
 homeserver.sh backup | restore
 
 # Checks

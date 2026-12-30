@@ -3,3 +3,8 @@
 
 # Post-install smoke tests (tasks/verify.yml).
 dashboard_run_verification: true
+
+# New minor releases of this project are installed at night, after a backup.
+# Only on hosts whose home_server_release is a release, not a branch.
+home_server_auto_upgrade: true
+home_server_upgrade_time: "04:00:00"

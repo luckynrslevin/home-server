@@ -113,7 +113,8 @@ On the server, in `~/home-server`:
 ./homeserver.sh apply [<file>]         # apply a changed config (without a file: the stored one)
 ./homeserver.sh remove <service>       # remove a service, keep its data
 ./homeserver.sh remove <service> --purge   # remove it with its data and secrets
-./homeserver.sh upgrade                # newest release of the current major version
+./homeserver.sh upgrade                # newest release of the current major version (also done every night)
+./homeserver.sh upgrade --major        # next major version, see Releases.md
 ./homeserver.sh backup                 # run the backup now
 ./homeserver.sh restore                # restore everything from the latest NAS backup
 ./homeserver.sh uninstall              # remove all containers, service users and the checkout

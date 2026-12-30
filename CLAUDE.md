@@ -22,7 +22,8 @@ The old private overlay repo, `host_vars` and Ansible Vault are gone. A checkout
 # On the server: install or update from the config file (stored afterwards)
 homeserver.sh apply [<file>] [-r <release>]
 homeserver.sh remove <service> [--purge]
-homeserver.sh upgrade | backup | restore | uninstall
+homeserver.sh upgrade [--major]           # docs/Releases.md; minor ones also at night
+homeserver.sh backup | restore | uninstall
 homeserver.sh caddy restore-certs        # per-service helper
 
 # Plain Ansible against the config inventory (one host)
@@ -37,6 +38,7 @@ bash -n homeserver.sh
 python3 scripts/test_service_defaults.py
 python3 scripts/test_accounts.py
 python3 scripts/test_check_images.py
+python3 scripts/test_releases.py
 scripts/check-role-boundaries.sh
 ansible-lint
 ```
@@ -90,7 +92,7 @@ The Galaxy role at `roles/requirements.yml` (currently v1.2.4) does the actual q
 
 ### Backup is generic; roles declare a manifest
 
-`roles/platform/backup/` is a single role that walks every other role's `backup_manifest` (a cross-role shared variable name, intentionally not prefixed — see `.ansible-lint`), and makes one restic snapshot per app: its volumes, `pg_dump`s of its databases and its image versions. The `method` of a volume (tar, rsync) only matters for restoring backups from before restic.
+`roles/platform/backup/` is a single role that walks every other role's `backup_manifest` (a cross-role shared variable name, intentionally not prefixed — see `.ansible-lint`), and makes one restic snapshot per app: its volumes, `pg_dump`s of its databases, its image versions and the release of this project. The `method` of a volume (tar, rsync) only matters for restoring backups from before restic.
 
 Restore is `playbooks/restore.yml` plus `playbooks/tasks/restore_generic.yml` plus each role's `tasks/restore.yml`. When adding a backed-up service, add its `backup_manifest` in `defaults/main.yml` rather than touching the backup role.
 
@@ -102,7 +104,8 @@ Most app roles ship a `tasks/verify.yml` that asserts the service actually works
 
 - Role names with hyphens (`paperless-ngx`) match upstream project names; `role-name` is in `.ansible-lint` `skip_list` for that reason. The `deploy_services` tokens and playbook filenames use the same hyphenated names — don't rename.
 - `var_naming_pattern` is loosened to `^[a-z_][a-z0-9_]*$` so `backup_manifest` (and other intentionally-shared cross-role vars) lint cleanly.
-- Image tags name the major version (`:12`) and the quadlet sets `AutoUpdate=registry`: fixes arrive on their own, a new major version is a reviewed change. Where a project has no such tag, use the closest one it publishes (`:3.6`). Databases also name the OS release (`postgres:16-trixie`). A daily workflow (`scripts/check_images.py`) reports newer versions in an issue labelled `container-updates`; containers that belong to an app are compared with that app's own compose file.
+- Image tags name the major version (`:12`) and the quadlet sets `AutoUpdate=registry`: fixes arrive on their own, a new major version is a reviewed change. Where a project has no such tag, use the closest one it publishes that still gets fixes (`:3.6`; `:latest` for shairport-sync, which keeps no data). Databases also name the OS release (`postgres:16-trixie`). A daily workflow (`scripts/check_images.py`) reports newer versions in an issue labelled `container-updates`; containers that belong to an app are compared with that app's own compose file.
+- Releases reach the hosts on their own: minor ones at night, major ones through a button on the dashboard (`scripts/releases.py`, `docs/Releases.md`). Anything that converts data or has no simple way back is a major release.
 - Container images default to GHCR mirrors where available to dodge anonymous Docker Hub rate limits.
 - LAN IPs that other roles depend on (the home server itself, the NAS) must be set as DHCP reservations on the router. See README "Network prerequisites".
 - Dev workflow: GitHub issue → branch → implement → document → PR → user review → merge. Don't push to `main` directly.

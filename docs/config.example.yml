@@ -26,6 +26,8 @@ install_dns: 192.0.2.1
 
 # --- Release and services ---
 home_server_release: main           # release tag or branch
+# With a release tag, newer minor releases are installed at night:
+# home_server_auto_upgrade: false
 platform_services:
 - caddy                             # caddy and dashboard are required
 - dashboard

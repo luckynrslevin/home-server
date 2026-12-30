@@ -69,7 +69,10 @@ Verbs:
   remove <svc> [--purge]
                   Remove a service and take it out of the stored config.
                   Data volumes are kept unless --purge.
-  upgrade         Newest release of the current major version, then apply.
+  upgrade [--major] [--without-backup]
+                  Back up, then install the newest release of the current
+                  major version; --major: of the next one. The former also
+                  happens every night (docs/Releases.md).
   backup          Run the backup service now.
   restore [<date>] [--with-media]
                   Restore all services from the newest NAS backup, or the
@@ -132,6 +135,7 @@ esac
 RELEASE_FLAG=""
 YES_FLAG=false
 PURGE=false
+UPGRADE_FLAGS=()
 APPLY_FILE=""
 RESTORE_DATE=""
 WITH_MEDIA=""
@@ -145,6 +149,9 @@ if [[ "$VERB" != "service" ]]; then
             --purge)
                 [[ "$VERB" == "remove" ]] || { err "--purge belongs to remove"; exit 2; }
                 PURGE=true ;;
+            --major|--without-backup)
+                [[ "$VERB" == "upgrade" ]] || { err "$1 belongs to upgrade"; exit 2; }
+                UPGRADE_FLAGS+=("$1") ;;
             --with-media)
                 [[ "$VERB" == "restore" ]] || { err "--with-media belongs to restore"; exit 2; }
                 WITH_MEDIA=true ;;
@@ -339,12 +346,21 @@ cfg() {
         "$1" "$2"
 }
 
+# One change of the host at a time: by hand, at night or from the dashboard
+# (scripts/accounts_worker.py takes the same lock). Held until the script ends.
+lock_host() {
+    mkdir -p "$HOME/.cache/home-server"
+    exec 9>"$HOME/.cache/home-server/lock"
+    flock -n 9 || { info "Another change of this host is running, waiting for it..."; flock 9; }
+}
+
 # apply_config [<file>]: install or update this host from its config file;
 # without a file the stored copy is applied again. Callers must exit right
 # after it: the checkout may replace this very script, and bash would go on
 # reading the new file at the old offset.
 apply_config() {
     local source="${1:-$STORED}" ref target_obj
+    lock_host
     [[ -r "$source" ]] || { err "Config file not readable: $source"; exit 1; }
     source=$(readlink -f "$source")
     if [[ -e "$INSTALL_DIR/inventory/host_vars" || -L "$INSTALL_DIR/inventory/host_vars" ]]; then
@@ -393,15 +409,18 @@ apply_config() {
     SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
     setup_dns
     info "Deploying..."
-    ansible-playbook playbooks/site.yml
+    # The config file names the new release only after it was installed.
+    ansible-playbook playbooks/site.yml -e "home_server_release=$ref"
     # Containers of a fresh install are still starting when the dashboard
     # was generated during the run.
     sleep 30
-    sudo systemctl start home-server-dashboard.service 2>/dev/null || true
     # -r is stored, so that later applies and upgrades stay on that release.
     if [[ -n "$RELEASE_FLAG" ]]; then
         python3 scripts/edit_config.py "$STORED" set home_server_release "$RELEASE_FLAG"
     fi
+    # What the dashboard says about newer releases.
+    [[ ! -f scripts/releases.py ]] || python3 scripts/releases.py check || true
+    sudo systemctl start home-server-dashboard.service 2>/dev/null || true
     ok "Applied. https://$CADDY_DOMAIN"
 }
 
@@ -512,29 +531,19 @@ case "$VERB" in
         ;;
     restore)
         require_installed
+        lock_host
         info "Restoring from the NAS backup..."
         exec ansible-playbook playbooks/restore.yml ${RESTORE_DATE:+-e "restore_date=$RESTORE_DATE"} \
             ${WITH_MEDIA:+-e restore_media=true}
         ;;
     upgrade)
         require_installed
-        # Newest release of the current major, then apply it. The release is
-        # written to the stored config once the deployment succeeded.
         current_tag=$(cfg "$STORED" home_server_release)
-        if [[ "$current_tag" =~ ^v([0-9]+)\..* ]]; then
-            git fetch --tags --quiet || true
-            latest=$(git tag --list "v${BASH_REMATCH[1]}.*" --sort=-v:refname | head -1)
-            if [[ -n "$latest" && "$latest" != "$current_tag" ]]; then
-                info "Bumping release: $current_tag → $latest"
-                RELEASE_FLAG="$latest"
-            else
-                ok "Already on the latest ${current_tag%%.*}.x release ($current_tag)."
-            fi
-        else
-            info "No release tag pinned (home_server_release: ${current_tag:-unset}); applying the current state of it."
+        if [[ "$current_tag" =~ ^v[0-9]+\. ]]; then
+            exec python3 scripts/releases.py upgrade "${UPGRADE_FLAGS[@]}"
         fi
+        info "No release tag pinned (home_server_release: ${current_tag:-unset}); applying the current state of it."
         apply_config
-        [[ -z "$RELEASE_FLAG" ]] || warn "home_server_release is now $RELEASE_FLAG in $STORED — update your master copy of the config file."
         exit 0
         ;;
     uninstall)
@@ -560,6 +569,7 @@ case "$VERB" in
             exit 2
         fi
         require_installed
+        lock_host
         if ! META=$(resolve_meta_install "$INSTALL_DIR" "$SERVICE"); then
             err "Unknown service '$SERVICE' (no roles/{platform,apps}/$SERVICE/meta/install.yml)."
             exit 1

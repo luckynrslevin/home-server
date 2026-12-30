@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Take requests for new accounts from the dashboard's form.
+"""Take requests from the admins' dashboard: new accounts and upgrades.
 
 Runs without any rights of its own: it only stores the request, and
-home-server-accounts-worker.service checks and carries it out. Caddy passes
+home-server-accounts-worker.service or home-server-upgrade.service checks and
+carries it out. Caddy passes
 on requests of admins only and adds the token; other local processes can
 reach the port too, but do not know it.
 """
@@ -14,6 +15,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 SPOOL = os.environ.get("ACCOUNTS_SPOOL", "/run/home-server-accounts")
 REQUEST = os.path.join(SPOOL, "request.json")
 STATUS = os.path.join(SPOOL, "status.json")
+UPGRADE = os.path.join(SPOOL, "upgrade.json")
+RELEASES = os.environ.get("RELEASES_STATE", "/var/lib/home-server-releases/state.json")
 ORIGIN = os.environ["ACCOUNTS_ORIGIN"]
 with open(os.path.join(os.environ["CREDENTIALS_DIRECTORY"], "token")) as _handle:
     TOKEN = _handle.read().strip()
@@ -25,6 +28,20 @@ def status():
             return json.load(handle)
     except (OSError, ValueError):
         return {"state": "idle"}
+
+
+def releases():
+    try:
+        with open(RELEASES) as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def upgrade_status():
+    if os.path.exists(UPGRADE):
+        return {"state": "running", "step": "prepare"}
+    return releases().get("run") or {"state": "idle"}
 
 
 def write(path, data):
@@ -52,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.allowed():
-            self.answer(200, status())
+            self.answer(200, upgrade_status() if self.path == "/api/upgrade" else status())
 
     def do_POST(self):
         if not self.allowed():
@@ -67,6 +84,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 4096:
                 raise ValueError
             data = json.loads(self.rfile.read(length))
+            if self.path == "/api/upgrade":
+                return self.upgrade(data["release"])
             account = {key: data[key] for key in ("name", "email", "password")}
             if not all(isinstance(value, str) for value in account.values()):
                 raise ValueError
@@ -80,6 +99,16 @@ class Handler(BaseHTTPRequestHandler):
         write(REQUEST + ".web", account)
         os.replace(REQUEST + ".web", REQUEST)
         return self.answer(202, {"state": "running"})
+
+    def upgrade(self, release):
+        """Only the release on offer; the worker checks that again."""
+        if not release or release != (releases().get("major") or {}).get("tag"):
+            return self.answer(409, {"message": "This release is not on offer (any more). Reload the page."})
+        if upgrade_status().get("state") == "running" or status().get("state") == "running":
+            return self.answer(409, {"message": "Another change is running. Try again in a few minutes."})
+        write(UPGRADE + ".web", {"release": release})
+        os.replace(UPGRADE + ".web", UPGRADE)
+        return self.answer(202, {"state": "running", "step": "prepare", "release": release})
 
     def log_message(self, format, *args):
         print("%s %s" % (self.command, args[1] if len(args) > 1 else ""), flush=True)

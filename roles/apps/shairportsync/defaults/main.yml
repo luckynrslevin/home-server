@@ -1,6 +1,7 @@
 # Container image
-# There is no tag for the major version alone.
-shairportsync_image: "docker.io/mikebrady/shairport-sync:5.9"
+# There is no tag for the major version, and fixes do not reach the tag of the
+# minor one (5.8 stayed as it was, they came as 5.8.1). It keeps no data.
+shairportsync_image: "docker.io/mikebrady/shairport-sync:latest"
 
 # AirPlay device name (visible on iPhones, Macs, etc.)
 shairportsync_airplay_name: "{{ ansible_facts['hostname'] }}"

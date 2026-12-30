@@ -9,6 +9,8 @@
 #                                       has both
 #   ... -e restore_pin_images=false     keep the current images; by default the
 #                                       images that wrote the data are used
+#   ... -e restore_any_release=true     also backups made by another major release
+#                                       of this project (docs/Releases.md)
 #   ... -e restore_media=true           also volumes marked restore_opt_in
 #                                       (restic backups only)
 #
@@ -131,6 +133,8 @@
         argv: >-
           {{ ['/usr/local/bin/home-server-backup', 'find']
              + (['--date', restore_date | string] if restore_date is defined else [])
+             + (['--release', home_server_release | string]
+                if home_server_release is defined and not restore_any_release | default(false) | bool else [])
              + (_restore_manifests | map(attribute='_role_name') | select('in', _selected) | list) }}
       register: _found
       changed_when: false

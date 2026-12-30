@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for new releases of the home server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ ansible_user }}
+ExecStart=/usr/bin/python3 {{ playbook_dir | dirname }}/scripts/releases.py check
