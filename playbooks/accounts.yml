@@ -18,12 +18,6 @@
         tasks_from: sso.yml
       when: "'paperless-ngx' in deploy_services"
 
-    - name: Update Nextcloud
-      ansible.builtin.include_role:
-        name: nextcloud
-        tasks_from: sso.yml
-      when: "'nextcloud' in deploy_services"
-
     - name: Update Immich
       ansible.builtin.include_role:
         name: immich

@@ -34,13 +34,12 @@ platform_services:
 - authelia
 apps:
 - immich
-- nextcloud
 - paperless-ngx
 - syncthing
 - shairportsync
 
 # From here on: one section per service. A key belongs to the service it is
-# named after, e.g. nextcloud_db_password.
+# named after, e.g. paperless_db_password.
 
 # --- SMTP relay ---
 smtp_host: smtp.example.com
@@ -105,11 +104,6 @@ immich_oidc_client_secret: <generated>
 # Any variable from a role's defaults/main.yml can be added; the setup script
 # keeps it and sorts it into the section of its service. Example:
 # immich_ml_enabled: true
-
-# --- Nextcloud ---
-nextcloud_admin_password: <generated>
-nextcloud_db_password: <generated>
-nextcloud_oidc_client_secret: <generated>
 
 # --- Paperless-NGX ---
 paperless_time_zone: Europe/Berlin

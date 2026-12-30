@@ -32,7 +32,7 @@ Logs, with secrets masked, are kept in
 `~/.cache/claude-proxmox-test/<timestamp>/`.
 
 Services without a `tasks/verify.yml` make step 5 fail. Today `caddy`,
-`dashboard`, `paperless-ngx`, `nextcloud`, `pihole` and `backup` have one.
+`dashboard`, `paperless-ngx`, `pihole` and `backup` have one.
 
 With `caddy_acme_ca` set to Let's Encrypt staging (recommended: no production
 rate limits) the certificate chain is not validated, only the name.

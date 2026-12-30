@@ -48,7 +48,7 @@ Provides `{uid, gid, home, …}` per service user. Apps look up their own entry.
 
 ### 5. `smtp_*` variables
 
-Optional. Apps that send mail (paperless-ngx, nextcloud, backup alerts) consume the standard names (`smtp_host`, `smtp_port`, `smtp_username`, `smtp_password`, `smtp_from`) and must gracefully no-op if undefined.
+Optional. Apps that send mail (paperless-ngx, backup alerts) consume the standard names (`smtp_host`, `smtp_port`, `smtp_username`, `smtp_password`, `smtp_from`) and must gracefully no-op if undefined.
 
 ### 6. `luckynrslevin.podman_quadlet` Galaxy role
 

@@ -38,7 +38,6 @@
       - technitium
       - syncthing
       - paperless-ngx
-      - nextcloud
       - immich
     _restorable_services: >-
       {{ _all_restorable_services
@@ -246,16 +245,6 @@
         svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'paperless-ngx') | first }}"
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'paperless-ngx') | list | length > 0
       tags: [paperless-ngx]
-
-    - name: Restore nextcloud
-      ansible.builtin.include_tasks:
-        file: tasks/restore_generic.yml
-        apply:
-          tags: [nextcloud]
-      vars:
-        svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'nextcloud') | first }}"
-      when: _restore_manifests | selectattr('_role_name', 'equalto', 'nextcloud') | list | length > 0
-      tags: [nextcloud]
 
     - name: Restore immich
       ansible.builtin.include_tasks:

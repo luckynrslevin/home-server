@@ -152,6 +152,11 @@ file with `homeserver-config.sh`, then carry these over from the old inventory:
 - **Drop:** Ente keys, `backup_nas_snapshot_*`, `backup_verify_snapshot_*`,
   `ansible_*`, `deploy_services`.
 - **Release:** `home_server_release` must contain `inventory/config.py`.
+- **Apps:** Jellyfin, Music Assistant and Nextcloud are not part of this release.
+  Leave them out of `apps`, or `apply` stops with "unknown service". Their
+  backups on the NAS stay as they are; keep them until the app is back. A
+  host already on the config file runs `homeserver.sh remove <service>` for each
+  of them **before** it moves to this release; the data stays on the host.
 - **Sign-in:** Nextcloud is no longer the identity provider for Paperless; see
   [SSO-Bootstrap.md](../../docs/SSO-Bootstrap.md).
 
