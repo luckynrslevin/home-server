@@ -64,5 +64,6 @@ on_remove:
     - immich-postgres-data
     - immich-thumbs
     - immich-encoded-video
+    - immich-cache
     - immich-valkey-data
     - immich-ml-cache

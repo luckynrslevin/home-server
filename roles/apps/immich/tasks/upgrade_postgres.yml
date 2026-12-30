@@ -1,0 +1,84 @@
+---
+# A new major version of PostgreSQL cannot open the database of an older one.
+# Immich's -upgrade image converts it: into the folder 19 of the volume, and
+# moves the old one to 14.bak. An interrupted run can be repeated. Not used on
+# a new host, nor once the database is converted.
+
+- name: Look for the database of an older PostgreSQL
+  become: true
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      cd /
+      as() { sudo -u immich XDG_RUNTIME_DIR="/run/user/$(id -u immich)" "$@"; }
+      as podman volume exists immich-postgres-data || exit 0
+      data=$(as podman volume inspect immich-postgres-data --format '{% raw %}{{.Mountpoint}}{% endraw %}')
+      [ -s "$data/PG_VERSION" ] || exit 0
+      # MiB: size of the database, free space
+      size=$(du -sm "$data" | cut -f1)
+      echo "$(cat "$data/PG_VERSION") $size $(df -m --output=avail "$data" | tail -1)"
+    executable: /bin/bash
+  register: _immich_old_pg
+  changed_when: false
+
+- name: Convert it
+  when: _immich_old_pg.stdout | length > 0
+  vars:
+    _old: "{{ _immich_old_pg.stdout.split() }}"
+  block:
+    - name: Check that there is room for a second copy
+      ansible.builtin.assert:
+        that: _old[2] | int > 2 * _old[1] | int + 1024
+        fail_msg: >-
+          Converting the database of Immich ({{ _old[1] }} MiB) needs more free
+          space than {{ _old[2] }} MiB. Nothing was changed in it.
+
+    # Before the pod is stopped.
+    - name: Download the image that converts the database
+      become: true
+      ansible.builtin.command:
+        cmd: >-
+          sudo -u immich XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.immich.uid }}
+          podman pull --quiet {{ immich_postgres_upgrade_image }}
+        chdir: /
+      changed_when: true
+      retries: 3
+      delay: 20
+
+    - name: Stop Immich
+      become: true
+      ansible.builtin.command:
+        cmd: >-
+          sudo -u immich XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.immich.uid }}
+          systemctl --user stop immich-pod
+        chdir: /
+      changed_when: true
+
+    # With --version the server itself does not start: the container converts
+    # the database and ends.
+    - name: Convert the database
+      become: true
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - immich
+          - "XDG_RUNTIME_DIR=/run/user/{{ my_linux_users.immich.uid }}"
+          - podman
+          - run
+          - --rm
+          - --name=immich-postgres-upgrade
+          - --replace
+          - --volume=immich-postgres-data:/var/lib/postgresql/data
+          - "--env=POSTGRES_USER={{ immich_db_user }}"
+          - "--env=POSTGRES_DB={{ immich_db_name }}"
+          - "{{ immich_postgres_upgrade_image }}"
+          - postgres
+          - --version
+        chdir: /
+      register: _immich_pg_upgrade
+      changed_when: true
+
+    - name: Show the log of the conversion
+      ansible.builtin.debug:
+        msg: "{{ _immich_pg_upgrade.stdout_lines + _immich_pg_upgrade.stderr_lines }}"
