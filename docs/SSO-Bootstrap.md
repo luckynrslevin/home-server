@@ -29,6 +29,7 @@ everybody signs in again.
 - Administrators are added in the config file only.
 - An account that exists in Paperless under the same name, or in
   Immich with the same e-mail address, is linked to the new one.
+- Music Assistant has its own accounts; add one there.
 
 If it fails: `journalctl -u home-server-accounts-worker` on the server.
 
@@ -45,6 +46,7 @@ Authelia or with `caddy_dashboard_sso: false`.
 | Technitium | Authelia gate (`admins` only), then OIDC through Authelia (button *Single Sign-On*) | administrator | no |
 | Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
 | Paperless | OIDC through Authelia | administrator | normal account |
+| Music Assistant | Authelia gate, then its own login | yes | yes |
 | Immich | OIDC through Authelia, web and mobile app | administrator | normal account |
 
 Paperless and Immich create the accounts of `sso_users` on every
@@ -66,7 +68,7 @@ dashboard, signs this browser out of all of them and of Authelia, and ends at
 its sign-in page. After signing in you are on the dashboard. Other browsers and
 the mobile apps stay signed in.
 
-- The sites behind the Authelia gate (Technitium, Syncthing)
+- The sites behind the Authelia gate (Technitium, Syncthing, Music Assistant)
   are closed at once as well. Their own logins are not part of the single
   sign-on and stay in the browser until you sign out there.
 - The *Logout* button on Authelia's own page ends only the Authelia session.

@@ -1,7 +1,8 @@
 # os-audio
 
 Host-level audio prerequisite for any role that talks to ALSA. Not
-deployed standalone — imported by [shairportsync](../../apps/shairportsync/README.md).
+deployed standalone — imported by [shairportsync](../../apps/shairportsync/README.md)
+and [music-assistant](../../apps/music-assistant/README.md).
 
 ## What it does
 
@@ -55,5 +56,6 @@ ansible-playbook playbooks/shairportsync.yml --limit homeserver
 
 ## Cross-role dependencies
 
-Required by [shairportsync](../../apps/shairportsync/README.md), which uses `import_role`
-for it as its first real task.
+Required by [shairportsync](../../apps/shairportsync/README.md) and
+[music-assistant](../../apps/music-assistant/README.md). Both `import_role` it as their first
+real task.

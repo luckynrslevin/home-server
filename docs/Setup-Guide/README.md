@@ -7,7 +7,7 @@ homeserver reachable from your laptop at
 `https://<your-domain>/` — green padlock, no warnings, no
 per-device cert install. The dashboard shows every service that's
 running and lets you click straight into Technitium, Syncthing,
-Paperless, Immich.
+Paperless, Immich, Music Assistant.
 
 > [!TIP]
 > Installing a dedicated machine from scratch? After steps 1 and 2, the

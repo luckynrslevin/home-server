@@ -22,6 +22,7 @@
       - syncthing
       - paperless-ngx
       - immich
+      - music-assistant
 
   pre_tasks:
     - name: Load defaults from each backup-having role

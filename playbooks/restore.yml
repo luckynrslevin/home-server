@@ -38,6 +38,7 @@
       - technitium
       - syncthing
       - paperless-ngx
+      - music-assistant
       - immich
     _restorable_services: >-
       {{ _all_restorable_services
@@ -245,6 +246,16 @@
         svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'paperless-ngx') | first }}"
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'paperless-ngx') | list | length > 0
       tags: [paperless-ngx]
+
+    - name: Restore music-assistant
+      ansible.builtin.include_tasks:
+        file: tasks/restore_generic.yml
+        apply:
+          tags: [music-assistant]
+      vars:
+        svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'music-assistant') | first }}"
+      when: _restore_manifests | selectattr('_role_name', 'equalto', 'music-assistant') | list | length > 0
+      tags: [music-assistant]
 
     - name: Restore immich
       ansible.builtin.include_tasks:

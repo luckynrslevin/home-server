@@ -1,0 +1,64 @@
+---
+# Post-install smoke tests. Re-runnable with `--tags verify`. Skip with
+# `--skip-tags verify` or set `music_assistant_run_verification: false`.
+# The first-run setup in the web UI is manual (#66) and not checked here.
+
+- name: Verify music-assistant containers are running
+  become: true
+  ansible.builtin.command:
+    cmd: >-
+      su - music-assistant -c "podman inspect {{ item }}
+      --format '{{ '{{' }}.State.Status{{ '}}' }}'"
+  register: _ma_verify_running
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: _ma_verify_running.stdout | trim == "running"
+  loop: >-
+    {{ ['music-assistant-server']
+       + (['music-assistant-player'] if music_assistant_player_enabled | bool else []) }}
+
+# Exercises reverse proxy + TLS + the server in one go.
+- name: Probe /info through Caddy
+  ansible.builtin.uri:
+    url: "https://music.{{ caddy_domain }}/info"
+    return_content: true
+    timeout: 10
+    # The certificate may still be on its way on a fresh deploy (or come
+    # from a staging CA); the app is what is tested here.
+    validate_certs: false
+  register: _ma_verify_info
+  retries: 30
+  delay: 10
+  until: >-
+    _ma_verify_info.status == 200 and
+    (_ma_verify_info.json.server_version | default('')) | length > 0
+
+# A player that cannot open the sound device exits and is restarted over
+# and over, and looks "running" in between.
+- name: Verify the player is not crash-looping
+  when: music_assistant_player_enabled | bool
+  block:
+    - name: Give the player time to fail
+      ansible.builtin.pause:
+        seconds: 30
+
+    - name: Read the player's restart count
+      become: true
+      ansible.builtin.command:
+        cmd: >-
+          sudo -u music-assistant
+          XDG_RUNTIME_DIR=/run/user/{{ my_linux_users['music-assistant'].uid }}
+          systemctl --user show music-assistant-player -p NRestarts -p ActiveState
+      register: _ma_verify_player
+      changed_when: false
+
+    - name: Assert the player runs without restarts
+      ansible.builtin.assert:
+        that:
+          - "'ActiveState=active' in _ma_verify_player.stdout_lines"
+          - "'NRestarts=0' in _ma_verify_player.stdout_lines"
+        fail_msg: >-
+          The squeezelite player is not stable
+          ({{ _ma_verify_player.stdout_lines | join(', ') }}). Check the audio
+          device, or set music_assistant_player_enabled: false.
