@@ -3,6 +3,7 @@
 | Test | Where it runs | What it covers |
 |---|---|---|
 | `python3 scripts/test_service_defaults.py` | anywhere with Ansible | users, routes and OIDC clients of all roles; the example config is complete |
+| `python3 scripts/test_check_images.py` | anywhere | the daily check for newer container images, without network |
 | `scripts/check-role-boundaries.sh`, `ansible-lint`, `bash -n homeserver.sh` | anywhere | role boundaries, style, syntax |
 | `ansible-playbook playbooks/site.yml --tags verify` | installed host | every service answers and works; changes nothing |
 | [`scripts/proxmox-test/run.sh`](../scripts/proxmox-test/README.md) | workstation + Proxmox | unattended install of a fresh VM, second apply, all checks, web UIs from outside |
