@@ -159,6 +159,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # --- Interrupted; and only one at a time ---
     configure("v3.1.1")
+    rel.check()
     rel.update(run={"state": "running", "release": "v3.2.0"}, failed=[])
     with rel.only_one() as free:
         assert free
