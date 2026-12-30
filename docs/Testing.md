@@ -8,6 +8,7 @@
 | `scripts/check-role-boundaries.sh`, `ansible-lint`, `bash -n homeserver.sh` | anywhere | role boundaries, style, syntax |
 | `ansible-playbook playbooks/site.yml --tags verify` | installed host | every service answers and works; changes nothing |
 | [`scripts/proxmox-test/run.sh`](../scripts/proxmox-test/README.md) | workstation + Proxmox | unattended install of a fresh VM, second apply, all checks, web UIs from outside |
+| `scripts/proxmox-test/upgrade-test.sh` | that VM, with data | made-up releases: at night, failing, cut off, by the dashboard's button, and back |
 
 The `verify` tasks (`roles/*/*/tasks/verify.yml`) also run at the end of every
 deploy and stop it when a service does not work. A new role should bring one;
