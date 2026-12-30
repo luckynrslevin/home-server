@@ -21,6 +21,7 @@
       - technitium
       - syncthing
       - paperless-ngx
+      - jellyfin
       - immich
 
   pre_tasks:

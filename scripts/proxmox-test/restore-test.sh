@@ -107,7 +107,7 @@ PY
 
 step_wipe() {
   local u
-  for u in paperless immich syncthg "$DNS" authelia; do
+  for u in paperless immich jellyfin syncthg "$DNS" authelia; do
     as "$u" systemctl --user stop '*.service' 2>/dev/null || true
     as "$u" podman pod rm -fa >/dev/null; as "$u" podman rm -fa >/dev/null
     as "$u" podman volume prune -af >/dev/null
@@ -134,7 +134,7 @@ step_check() {
   check "immich photo" 1 "$(immich_assets 2>&1)"
   local x
   for x in paperless:paperless-media syncthg:systemd-syncthing-data syncthg:systemd-syncthing-config \
-           "$DNS:$DNS_VOLUME" authelia:authelia-data; do
+           jellyfin:systemd-jellyfin-config "$DNS:$DNS_VOLUME" authelia:authelia-data; do
     check "file and owner in ${x#*:}" "$MARK" "$(volume_file "${x%%:*}" "${x#*:}" show 2>&1)"
   done
   # Single sign-on needs Authelia's and the apps' databases to match.

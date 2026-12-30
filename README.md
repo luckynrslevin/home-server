@@ -121,6 +121,7 @@ security updates). The services below build on it.
 | **Syncthing** | Peer-to-peer file synchronization between household devices. | `ghcr.io/syncthing/syncthing:2` | <ul><li>`syncthing-config` — backed up</li><li>`syncthing-data` — backed up</li></ul> |
 | **Immich** | Photo & video backup with iOS/Android auto-upload, timeline, albums and sharing at `https://photos.<caddy_domain>`. Machine learning (smart search, faces) is off by default (`immich_ml_enabled`). Minor versions install themselves; major versions, Postgres and Valkey change with a release of this project. | <ul><li>`ghcr.io/immich-app/immich-server:v4`</li><li>`ghcr.io/immich-app/postgres:19-vectorchord1.5.0`</li><li>`docker.io/valkey/valkey:9`</li><li>`ghcr.io/immich-app/immich-machine-learning:v4` (optional)</li></ul> | <ul><li>`immich-data` — backed up</li><li>`immich` (Postgres) — backed up</li><li>`immich-thumbs`, `immich-encoded-video`, `immich-ml-cache`, `immich-cache` — regenerable, not backed up</li></ul> |
 | **Paperless-NGX** | Document management with OCR + full-text search. Optional SFTP sidecar for scanner auto-ingest (`paperless_sftp_ingest_enabled`). | <ul><li>`ghcr.io/paperless-ngx/paperless-ngx:3.6`</li><li>`public.ecr.aws/docker/library/postgres:16-trixie`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li><li>`docker.io/gotenberg/gotenberg:8`</li><li>`docker.io/atmoz/sftp:latest`</li></ul> | <ul><li>`paperless-data` — backed up</li><li>`paperless-export` — backed up</li><li>`paperless-redis-data` — backed up</li><li>`paperless-media` — backed up</li><li>`paperless` (Postgres) — backed up</li><li>`paperless-consume`, `paperless-sftp-*` — runtime, not backed up</li></ul> |
+| **Jellyfin** | Media server for movies, TV and music with native iOS/tvOS clients. Videos can stay on the NAS, mounted read-only. | `ghcr.io/jellyfin/jellyfin:12` | <ul><li>`jellyfin-config` — backed up</li><li>`jellyfin-media` — backed up (restored only on request)</li></ul> |
 | **Backup** | Host-side service. Encrypted nightly backup of every service to the NAS with restic (default 02:00), driven by the per-role `backup_manifest`. | — (no container — runs as a systemd timer) | — |
 
 ### Planned applications / features
@@ -128,7 +129,6 @@ security updates). The services below build on it.
 In the order in which they are planned. The list comes from the [open `planned-app` issues](https://github.com/luckynrslevin/home-server/issues?q=is%3Aissue+is%3Aopen+label%3Aplanned-app); to propose something new, open an issue with that label.
 
 <!-- planned-app-start -->
-- [Add Jellyfin back](https://github.com/luckynrslevin/home-server/issues/389) (#389)
 - [Add Music Assistant back](https://github.com/luckynrslevin/home-server/issues/390) (#390)
 - [Add Home Assistant role](https://github.com/luckynrslevin/home-server/issues/204) (#204)
 - [Add Nextcloud back](https://github.com/luckynrslevin/home-server/issues/391) (#391)
@@ -196,8 +196,8 @@ AlmaLinux 10 is the operating system, installed by the USB stick and used by the
   **quadlet** unit support and rootless containers, shipped in stock
   `appstream` (no third-party COPR required)
 - **nfs-utils** in stock `baseos` — every host gets the
-  `mount.nfs` helper needed for the backup and restore
-  flows
+  `mount.nfs` helper needed for the NAS-backed media (jellyfin) and
+  backup/restore flows
 - Free and community-governed, with no commercial subscription
   required
 

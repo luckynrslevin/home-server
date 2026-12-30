@@ -11,7 +11,8 @@
 #                                       images that wrote the data are used
 #   ... -e restore_any_release=true     also backups made by another major release
 #                                       of this project (docs/Releases.md)
-#   ... -e restore_media=true           also volumes marked restore_opt_in
+#   ... -e restore_media=true           also volumes marked restore_opt_in, such
+#                                       as Jellyfin's music and videos
 #                                       (restic backups only)
 #
 # Volumes and databases come from the backup_manifest in each role's
@@ -40,6 +41,7 @@
       - technitium
       - syncthing
       - paperless-ngx
+      - jellyfin
       - immich
     _restorable_services: >-
       {{ _all_restorable_services
@@ -249,6 +251,16 @@
         svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'paperless-ngx') | first }}"
       when: _restore_manifests | selectattr('_role_name', 'equalto', 'paperless-ngx') | list | length > 0
       tags: [paperless-ngx]
+
+    - name: Restore jellyfin
+      ansible.builtin.include_tasks:
+        file: tasks/restore_generic.yml
+        apply:
+          tags: [jellyfin]
+      vars:
+        svc: "{{ _restore_manifests | selectattr('_role_name', 'equalto', 'jellyfin') | first }}"
+      when: _restore_manifests | selectattr('_role_name', 'equalto', 'jellyfin') | list | length > 0
+      tags: [jellyfin]
 
     - name: Restore immich
       ansible.builtin.include_tasks:

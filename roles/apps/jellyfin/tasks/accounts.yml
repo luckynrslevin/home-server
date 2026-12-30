@@ -1,0 +1,112 @@
+---
+# Jellyfin's TV and mobile apps cannot sign in through Authelia, so the
+# accounts in sso_users are created inside Jellyfin with the same password.
+# Group admins -> Jellyfin administrator. The config file is the source:
+# password and admin rights are set again on every deploy when they differ.
+# The local admin (jellyfin_admin_user) is left alone.
+#
+# Uses the admin token from postinstall.yml.
+
+- name: Select the accounts to manage
+  ansible.builtin.set_fact:
+    _jellyfin_accounts: >-
+      {{ sso_users | rejectattr('name', 'equalto', jellyfin_admin_user) | list }}
+  no_log: true
+
+- name: List the Jellyfin accounts
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users"
+    headers:
+      Authorization: 'MediaBrowser Token="{{ _jellyfin_token }}"'
+    return_content: true
+  register: _jellyfin_users_before
+  no_log: true
+
+- name: Create missing accounts
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users/New"
+    method: POST
+    headers:
+      Authorization: 'MediaBrowser Token="{{ _jellyfin_token }}"'
+    body_format: json
+    body:
+      Name: "{{ item.name }}"
+      Password: "{{ item.password }}"
+    status_code: [200]
+  loop: "{{ _jellyfin_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name | lower not in _jellyfin_users_before.json | map(attribute='Name') | map('lower') | list
+  changed_when: true
+  no_log: true
+
+- name: List the Jellyfin accounts again
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users"
+    headers:
+      Authorization: 'MediaBrowser Token="{{ _jellyfin_token }}"'
+    return_content: true
+  register: _jellyfin_users
+  no_log: true
+
+- name: Try the passwords of the config file
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users/AuthenticateByName"
+    method: POST
+    body_format: json
+    body:
+      Username: "{{ item.name }}"
+      Pw: "{{ item.password }}"
+    headers:
+      # One device per account: signing in ends the device's other session.
+      Authorization: >-
+        MediaBrowser Client="ansible-postinstall", Device="home-server",
+        DeviceId="home-server-postinstall-{{ item.name }}", Version="1.0"
+    status_code: [200, 401]
+  loop: "{{ _jellyfin_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _jellyfin_password_probe
+  no_log: true
+
+- name: Set passwords that differ
+  vars:
+    _user: >-
+      {{ _jellyfin_users.json | selectattr('Name', 'match', '(?i)' ~ (item.item.name | regex_escape) ~ '$') | first }}
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users/{{ _user.Id }}/Password"
+    method: POST
+    headers:
+      Authorization: 'MediaBrowser Token="{{ _jellyfin_token }}"'
+    body_format: json
+    body:
+      NewPw: "{{ item.item.password }}"
+    status_code: [200, 204]
+  loop: "{{ _jellyfin_password_probe.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.status == 401
+  changed_when: true
+  no_log: true
+
+# The API replaces the whole policy, so the current one is sent back with
+# only the admin flag changed.
+- name: Set the admin rights
+  vars:
+    _user: >-
+      {{ _jellyfin_users.json | selectattr('Name', 'match', '(?i)' ~ (item.name | regex_escape) ~ '$') | first }}
+    _admin: "{{ 'admins' in item.groups | default([]) }}"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users/{{ _user.Id }}/Policy"
+    method: POST
+    headers:
+      Authorization: 'MediaBrowser Token="{{ _jellyfin_token }}"'
+    body_format: json
+    body: "{{ _user.Policy | combine({'IsAdministrator': _admin | bool}) }}"
+    status_code: [200, 204]
+  loop: "{{ _jellyfin_accounts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: _user.Policy.IsAdministrator | bool != _admin | bool
+  changed_when: true
+  no_log: true
