@@ -121,8 +121,9 @@
       case "$back" in "https://$app/auth/login?"*code=*) ;; *) echo "no code from Authelia" >&2; exit 1 ;; esac
       "${c[@]}" -o /dev/null "${json[@]}" -d "{\"url\": \"$back\"}" "https://$app/api/oauth/callback"
       me=$("${c[@]}" "https://$app/api/users/me")
-      # Signing out must lead to Authelia, or its session would stay open.
-      out=$("${c[@]}" -X POST "https://$app/api/auth/logout" | python3 -c 'import json,sys; print(json.load(sys.stdin)["redirectUri"])')
+      # Signing out must lead to Authelia, or its session would stay open. The
+      # request is that of the sign-out page, which is on the portal's site.
+      out=$("${c[@]}" -X POST -H "Origin: https://auth.{{ caddy_domain }}" -H 'Sec-Fetch-Site: same-site' "https://$app/api/auth/logout" | python3 -c 'import json,sys; print(json.load(sys.stdin)["redirectUri"])')
       case "$out" in "https://auth.{{ caddy_domain }}/logout"|"https://auth.{{ caddy_domain }}/logout?"*) ;; *) echo "signing out does not lead to Authelia" >&2; exit 1 ;; esac
       echo "$me"
     executable: /bin/bash

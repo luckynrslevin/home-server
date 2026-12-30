@@ -171,6 +171,20 @@
 		</body></html>
 		HTML 200
 {% endif %}
+{% for client in oidc_clients | default([])
+   if caddy_sso_enabled | bool and client.subdomain == svc.subdomain and client.sign_out is defined
+   and client.sign_out.method == 'POST' %}
+	# The sign-out page of the portal calls this address. Apps such as Immich 4
+	# refuse requests from another site; for the portal and this address only,
+	# Caddy passes them on as the app's own. Origin last: the matcher needs it.
+	@signout_page {
+		method POST
+		path {{ client.sign_out.path }}
+		header Origin https://auth.{{ caddy_domain }}
+	}
+	request_header @signout_page Sec-Fetch-Site same-origin
+	request_header @signout_page Origin https://{{ svc.subdomain }}.{{ caddy_domain }}
+{% endfor %}
 	reverse_proxy {{ upstream }} {
 {% if svc.rewrite_host | default(false) %}
 		header_up Host {upstream_hostport}
