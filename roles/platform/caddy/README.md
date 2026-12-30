@@ -11,7 +11,7 @@ the config file; the role asserts this at the top of the play.
 
 ## Container image
 
-`ghcr.io/luckynrslevin/caddy-acme:latest` — Caddy + bundled DNS-01
+`ghcr.io/luckynrslevin/caddy-acme:2` — Caddy + bundled DNS-01
 plugins (see the provider table below) compiled in via xcaddy.
 See [`../../caddy-image/`](../../../caddy-image/) for the Dockerfile +
 GitHub Actions workflow that publishes this tag, and for how to test
@@ -25,7 +25,7 @@ a branch build (`caddy_image: …:test-<branch>`).
 
 | Variable                        | Default | Purpose |
 |---------------------------------|---------|---------|
-| `caddy_image`                   | `ghcr.io/luckynrslevin/caddy-acme:latest` | Caddy build with the bundled DNS-01 plugins. |
+| `caddy_image`                   | `ghcr.io/luckynrslevin/caddy-acme:2` | Caddy build with the bundled DNS-01 plugins. |
 | `caddy_listen_port`             | `9080`  | Internal HTTP port. Firewall forwards `80 → caddy_listen_port`. |
 | `caddy_listen_port_https`       | `9443`  | Internal HTTPS port. Firewall forwards `443 → caddy_listen_port_https`. |
 | `caddy_domain`                  | `""`    | **Required.** Server domain (e.g. `myhome.dedyn.io`, `home.example.com`). |

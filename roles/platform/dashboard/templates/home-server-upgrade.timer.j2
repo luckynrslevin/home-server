@@ -1,0 +1,9 @@
+[Unit]
+Description=Install new minor releases of the home server at night
+
+[Timer]
+OnCalendar=*-*-* {{ home_server_upgrade_time }}
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

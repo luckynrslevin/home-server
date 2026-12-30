@@ -7,6 +7,7 @@ Runs as the admin user, who owns the config file. The request comes from an
 unprivileged web service, so everything in it is checked here. `finish` runs
 when the unit stops and reports a run that was cut off.
 """
+import fcntl
 import json
 import os
 import subprocess
@@ -18,6 +19,7 @@ from edit_config import load, save
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.environ.get("HOMESERVER_CONFIG") or os.path.expanduser("~/.config/homeserver/config.yml")
 SPOOL = os.environ.get("ACCOUNTS_SPOOL", "/run/home-server-accounts")
+LOCK = os.path.expanduser("~/.cache/home-server/lock")
 REQUEST = os.path.join(SPOOL, "request.json")
 STATUS = os.path.join(SPOOL, "status.json")
 
@@ -54,6 +56,11 @@ def add():
     if wrong:
         return report("failed", account["name"], f"Nothing was changed. {wrong}")
     report("running", account["name"])
+    # Same lock as homeserver.sh. Taken until this process ends.
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
+    lock = open(LOCK, "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    config = load(CONFIG)
     # Never an administrator: those are added in the config file by hand.
     config["sso_users"].append({**account, "groups": ["users"]})
     save(CONFIG, config)

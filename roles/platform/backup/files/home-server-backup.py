@@ -6,13 +6,18 @@
                                              snapshots, find, dump, restore
 Used by the playbooks:
   home-server-backup check                   is the share there, is the password right?
-  home-server-backup find [--date D] <app>.. newest snapshot (up to that day) as JSON
+  home-server-backup find [--date D] [--release R] <app>..
+                                             newest snapshot (up to that day) as JSON;
+                                             only of the same major release as R
   home-server-backup restore <snapshot> <app> [--with-media] [--volume V] [--to DIR]
   home-server-backup dump-db <snapshot> <container>
+Used by scripts/releases.py:
+  home-server-backup keep <release>          the newest snapshots, made before the upgrade to
+                                             that release, are not removed until the next one
 
 Every app has its own snapshots, tagged with its name. One snapshot holds the
-app's volumes, its database dumps and the versions of its images, so they
-always belong together. Settings: /etc/home-server-backup.json.
+app's volumes, its database dumps, the versions of its images and the release
+of this project, so they always belong together. Settings: /etc/home-server-backup.json.
 """
 import argparse
 import contextlib
@@ -21,6 +26,7 @@ import fcntl
 import json
 import os
 import pwd
+import re
 import shutil
 import signal
 import smtplib
@@ -67,6 +73,12 @@ def as_user(user, *argv, **options):
 def volume_path(user, volume):
     return as_user(user, "podman", "volume", "inspect", volume, "--format", "{{.Mountpoint}}",
                    stdout=subprocess.PIPE).strip()
+
+
+def major(release):
+    """'v3.1.0' -> '3'; None for a branch or an unknown release."""
+    match = re.match(r"v(\d+)\.", release or "")
+    return match and match[1]
 
 
 def id_ranges(user):
@@ -143,7 +155,8 @@ class Backup:
         os.makedirs(staging)
         paths = [volume_path(user, volume["name"]) for volume in app["volumes"]]
         with open(f"{staging}/meta.json", "w", encoding="utf-8") as file:
-            json.dump({**id_ranges(user), "images": self.images(user)}, file, indent=1)
+            json.dump({**id_ranges(user), "images": self.images(user), "release": self.config.get("release", "")},
+                      file, indent=1)
 
         def save(tag, *options):
             return self.restic("backup", "-q", "--host", self.config["host"], "--tag", tag, "--group-by", "host,tags",
@@ -238,20 +251,52 @@ class Backup:
         return json.loads(self.restic("dump", "--no-lock", snapshot, f"{STAGING}/{app}/meta.json",
                                       stdout=subprocess.PIPE).stdout)
 
-    def find(self, apps, date):
+    def newest(self, app, date, release):
+        """The newest fitting snapshot and its meta data. Data of another major
+        release is left out: an app cannot go back to an older version, and
+        the way forward is an upgrade."""
+        other = None
+        for snapshot in reversed([s for s in self.snapshots(app) if not date or s["time"][:10] <= date]):
+            meta = self.meta(snapshot["id"], app)
+            if not major(release) or not major(meta.get("release")) or major(meta["release"]) == major(release):
+                return snapshot, meta, other
+            other = other or meta["release"]
+        return None, None, other
+
+    def find(self, apps, date, release=None):
         if not self.repository_exists():
             raise BackupError(f"there are no backups in {self.config['share']}/restic")
-        found, missing = {}, []
+        found, missing, others = {}, [], set()
         for app in apps:
-            fitting = [s for s in self.snapshots(app) if not date or s["time"][:10] <= date]
-            if fitting:
-                found[app] = {"id": fitting[-1]["id"], "time": fitting[-1]["time"][:19],
-                              "images": self.meta(fitting[-1]["id"], app)["images"]}
+            snapshot, meta, other = self.newest(app, date, release)
+            if other:
+                others.add(other)
+            if snapshot:
+                found[app] = {"id": snapshot["id"], "time": snapshot["time"][:19], "images": meta["images"],
+                              "release": meta.get("release", "")}
             else:
                 missing.append(app)
         if missing:
-            raise BackupError(f"no backup{f' up to {date}' if date else ''} of: {', '.join(missing)}")
+            hint = f". There are backups of {', '.join(sorted(others))}: apply that release first" if others else ""
+            raise BackupError(f"no backup{f' up to {date}' if date else ''} of: {', '.join(missing)}{hint}")
         return found
+
+    def keep(self, release):
+        """Mark the newest snapshots. `forget` treats every set of tags on its
+        own, so a marked snapshot is the only one of its kind and stays. The
+        mark of the upgrade before is removed."""
+        mark = f"before-{release}"
+        for app in self.apps:
+            snapshots = self.snapshots(app)
+            if not snapshots:
+                raise BackupError(f"no backup of {app}")
+            for snapshot in snapshots:
+                old = [tag for tag in snapshot.get("tags", []) if tag.startswith("before-")]
+                if old and snapshot is not snapshots[-1]:
+                    self.restic("tag", "-q", *(f"--remove={tag}" for tag in old), snapshot["id"])
+            if mark not in snapshots[-1].get("tags", []):
+                self.restic("tag", "-q", f"--add={mark}", snapshots[-1]["id"])
+        print(f"The backups made before {release} are kept.")
 
     def restore(self, snapshot, name, volume, target, media=False):
         app = self.apps[name]
@@ -307,7 +352,10 @@ def main():
     commands.add_parser("check")
     sub = commands.add_parser("find")
     sub.add_argument("--date", type=lambda text: datetime.date.fromisoformat(text).isoformat())
+    sub.add_argument("--release")
     sub.add_argument("apps", nargs="+")
+    sub = commands.add_parser("keep")
+    sub.add_argument("release")
     sub = commands.add_parser("restore")
     sub.add_argument("snapshot")
     sub.add_argument("app")
@@ -339,7 +387,9 @@ def main():
             if args.command == "check":
                 print("backups found" if backup.repository_exists() else "no backups yet")
             elif args.command == "find":
-                print(json.dumps(backup.find(args.apps, args.date)))
+                print(json.dumps(backup.find(args.apps, args.date, args.release)))
+            elif args.command == "keep":
+                backup.keep(args.release)
             elif args.command == "restore":
                 backup.restore(args.snapshot, args.app, args.volume, args.to, args.with_media)
             elif args.command == "dump-db":

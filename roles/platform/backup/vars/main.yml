@@ -4,6 +4,7 @@ backup_settings:
   host: "{{ inventory_hostname }}"
   share: "{{ backup_nas_hostname }}:{{ backup_nas_volume }}/backup-{{ inventory_hostname }}"
   password: "{{ backup_restic_password }}"
+  release: "{{ home_server_release | default('') }}"
   keep:
     daily: "{{ backup_keep_daily }}"
     weekly: "{{ backup_keep_weekly }}"

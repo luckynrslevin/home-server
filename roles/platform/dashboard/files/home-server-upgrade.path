@@ -1,0 +1,8 @@
+[Unit]
+Description=Wait for an upgrade requested on the dashboard
+
+[Path]
+PathExists=/run/home-server-accounts/upgrade.json
+
+[Install]
+WantedBy=multi-user.target

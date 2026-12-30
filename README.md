@@ -62,7 +62,7 @@ What "opinionated, end-to-end" means concretely:
   - Fully automatic reinstall from scratch, including restore of configuration and data
   - All applications fully integrated with systemd (start, stop, reboot)
   - Simple but practical backup and restore of all your data
-  - Automatic release updates of containers, plus automatic OS security updates on the host
+  - Automatic release updates of containers and of this project ([how](docs/Releases.md)), plus automatic OS security updates on the host
 
 ---
 
@@ -250,10 +250,10 @@ application roles below can run.
 | Service | Purpose | Container images | Volumes (backup) |
 |---|---|---|---|
 | **Dashboard** | Generated status page showing every deployed service, its container, related volumes and last backup time. | — (static HTML rendered on host) | — |
-| **Caddy** | Mandatory front-door reverse proxy. Issues real Let's Encrypt certs for every web UI via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun bundled). | `ghcr.io/luckynrslevin/caddy-acme:latest` (custom build with bundled DNS-01 plugins) | <ul><li>`caddy-data` — LE certs (auto-renewed, not backed up)</li><li>`caddy-config` — not backed up</li><li>`caddy-etc` — not backed up</li></ul> |
+| **Caddy** | Mandatory front-door reverse proxy. Issues real Let's Encrypt certs for every web UI via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun bundled). | `ghcr.io/luckynrslevin/caddy-acme:2` (custom build with bundled DNS-01 plugins) | <ul><li>`caddy-data` — LE certs (auto-renewed, not backed up)</li><li>`caddy-config` — not backed up</li><li>`caddy-etc` — not backed up</li></ul> |
 | **Authelia** | Optional single sign-on for the web UIs, with `admin` and an account per person ([docs](docs/SSO-Bootstrap.md)). | `ghcr.io/authelia/authelia` | <ul><li>`authelia-data` — backed up</li></ul> |
 | **Technitium DNS** | Network-wide DNS ad/tracker blocking, local names and recursive resolution with DNSSEC, no third-party DNS server involved. Web console at `https://dns.<caddy_domain>`. Successor of Pi-hole + Unbound. | `docker.io/technitium/dns-server:15.6.2` | <ul><li>`technitium-config` — backed up</li><li>`technitium-logs` — not backed up</li></ul> |
-| **Shairport-sync** | AirPlay audio receiver for iOS/macOS devices. | `docker.io/mikebrady/shairport-sync:5.9` | — (stateless) |
+| **Shairport-sync** | AirPlay audio receiver for iOS/macOS devices. | `docker.io/mikebrady/shairport-sync:latest` | — (stateless) |
 | **Syncthing** | Peer-to-peer file synchronization between household devices. | `ghcr.io/syncthing/syncthing:2` | <ul><li>`syncthing-config` — backed up</li><li>`syncthing-data` — backed up</li></ul> |
 | **Immich** | Photo & video backup with iOS/Android auto-upload, timeline, albums and sharing at `https://photos.<caddy_domain>`. Machine learning (smart search, faces) is off by default (`immich_ml_enabled`). Versions are pinned, upgrades are deliberate. | <ul><li>`ghcr.io/immich-app/immich-server:v3.4.1`</li><li>`ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0`</li><li>`docker.io/valkey/valkey:9`</li><li>`ghcr.io/immich-app/immich-machine-learning:v3.4.1` (optional)</li></ul> | <ul><li>`immich-data` — backed up</li><li>`immich` (Postgres) — backed up</li><li>`immich-thumbs`, `immich-encoded-video`, `immich-ml-cache` — regenerable, not backed up</li></ul> |
 | **Paperless-NGX** | Document management with OCR + full-text search. Optional SFTP sidecar for scanner auto-ingest (`paperless_sftp_ingest_enabled`). | <ul><li>`ghcr.io/paperless-ngx/paperless-ngx:3.6`</li><li>`public.ecr.aws/docker/library/postgres:16-trixie`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li><li>`docker.io/gotenberg/gotenberg:8`</li><li>`docker.io/atmoz/sftp:latest`</li></ul> | <ul><li>`paperless-data` — backed up</li><li>`paperless-export` — backed up</li><li>`paperless-redis-data` — backed up</li><li>`paperless-media` — backed up</li><li>`paperless` (Postgres) — backed up</li><li>`paperless-consume`, `paperless-sftp-*` — runtime, not backed up</li></ul> |

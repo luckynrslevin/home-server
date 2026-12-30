@@ -59,6 +59,9 @@
     - not accounts_form_enabled | bool
     - _accounts_unit.stat.exists
 
+- name: Set up new releases
+  ansible.builtin.include_tasks: releases.yml
+
 - name: Create dashboard output directory
   become: true
   ansible.builtin.file:

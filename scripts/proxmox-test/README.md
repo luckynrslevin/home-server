@@ -106,3 +106,17 @@ staging CA in the host config.
 ```bash
 scripts/proxmox-test/restore-test.sh --wipe-all-app-data
 ```
+
+## Upgrades
+
+`upgrade-test.sh` also runs on that VM, with data in the apps. It publishes
+made-up releases to this host only and checks that minor ones are installed at
+night, a failing backup or release is handled, and a major one is installed
+through the button on the dashboard and can be taken back. It takes about an
+hour or longer, depending on the size of the backups.
+
+```bash
+scripts/proxmox-test/upgrade-test.sh --install-test-releases
+```
+
+With `smtp_*` in the config file, the failures it provokes send real mails.

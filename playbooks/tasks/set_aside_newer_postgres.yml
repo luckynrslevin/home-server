@@ -1,0 +1,50 @@
+---
+# The way back from a major release (docs/Releases.md): a newer PostgreSQL has
+# converted the database, and the older one of this release would refuse to
+# start on it. Move it out of the volume, so that the app starts with an empty
+# database and playbooks/restore.yml can load the backup. Nothing is deleted.
+#
+# Included by app roles before they deploy their containers.
+#   pg_user    user of the app
+#   pg_volume  volume of the database
+#   pg_image   image of this release; the tag begins with the major version
+#   pg_unit    unit that stops the app
+
+- name: "Move away the database of a newer PostgreSQL: {{ pg_user }}"
+  become: true
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      cd /
+      as() { sudo -u "$APP" XDG_RUNTIME_DIR="/run/user/$(id -u "$APP")" "$@"; }
+      as podman volume exists "$VOLUME" || exit 0
+      data=$(as podman volume inspect "$VOLUME" --format '{% raw %}{{.Mountpoint}}{% endraw %}')
+      # The cluster in the volume itself, or in a folder named after its
+      # version (images of PostgreSQL 18 and later).
+      have=0
+      for file in "$data"/PG_VERSION "$data"/[0-9][0-9]/PG_VERSION "$data"/[0-9][0-9]/docker/PG_VERSION; do
+        [ -s "$file" ] || continue
+        version=$(cat "$file")
+        [ "$version" -le "$have" ] || have=$version
+      done
+      [ "$have" -gt "$WANT" ] || exit 0
+      as systemctl --user stop "$UNIT"
+      aside=$(getent passwd "$APP" | cut -d: -f6)/postgres-$have-$(date +%Y%m%d-%H%M%S)
+      install -d -m 700 "$aside"
+      find "$data" -mindepth 1 -maxdepth 1 -exec mv -t "$aside" -- {} +
+      echo "PostgreSQL $have is newer than $WANT of this release. Its data is now in $aside."
+    executable: /bin/bash
+  environment:
+    APP: "{{ pg_user }}"
+    VOLUME: "{{ pg_volume }}"
+    UNIT: "{{ pg_unit }}"
+    WANT: "{{ pg_image | regex_search('postgres:([0-9]+)', '\\1') | first }}"
+  register: _pg_aside
+  changed_when: _pg_aside.stdout | length > 0
+
+- name: "Say that a restore is needed: {{ pg_user }}"
+  ansible.builtin.debug:
+    msg: >-
+      {{ _pg_aside.stdout }} The app starts with an EMPTY database. Run
+      `homeserver.sh restore` now, before the next nightly backup.
+  when: _pg_aside is changed

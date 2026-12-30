@@ -1,0 +1,14 @@
+[Unit]
+Description=Install a new release of the home server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ ansible_user }}
+{% if accounts_form_enabled | bool %}
+SupplementaryGroups=home-server-accounts
+{% endif %}
+ExecStart=/usr/bin/python3 {{ playbook_dir | dirname }}/scripts/releases.py run
+ExecStopPost=/usr/bin/python3 {{ playbook_dir | dirname }}/scripts/releases.py finish
+TimeoutStartSec=6h

@@ -48,6 +48,8 @@ BACKUP_DIR = "/var/log"
 # the previous status visible when a registry check fails (e.g. Docker Hub
 # rate limit) instead of falling back to "Unknown".
 STATE_PATH = "/var/lib/home-server-dashboard/state.json"
+# Written by scripts/releases.py: newer releases of this project, last upgrade.
+RELEASES_PATH = "/var/lib/home-server-releases/state.json"
 
 # Default install layout: homeserver.sh deploys to /home/ansible/home-server.
 # Both paths are overridable via CLI args / env vars for other installs.
@@ -659,6 +661,7 @@ CSS = """
   .warn-row td { background: #fff8e1; color: #856404; }
   .form { max-width: 1172px; background: white; padding: 0 14px 14px;
           border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .release { margin-bottom: 18px; border-left: 4px solid #e0a800; }
   .form h2 { background: #2c3e50; color: white; margin: 0 -14px 14px;
              padding: 10px 14px; font-weight: 500; font-size: 1.05em;
              border-radius: 8px 8px 0 0; }
@@ -767,6 +770,99 @@ the new user gets that one.</p>
   poll();
 })();
 </script>"""
+
+
+# Shown to admins next to the note about a new major version.
+UPGRADE_BUTTON = """<button type="button" id="upgrade" data-release="%s">Back up and upgrade to %s</button>
+<p id="upgrade-status" role="status"></p>
+<script>
+(() => {
+  const button = document.getElementById("upgrade");
+  const line = document.getElementById("upgrade-status");
+  const release = button.dataset.release;
+  const steps = {prepare: "Preparing", backup: "Making a backup", install: "Installing"};
+  const call = (options = {}) => fetch("/api/upgrade", {
+    ...options, redirect: "manual",
+    headers: {Accept: "application/json", "Content-Type": "application/json"}});
+  let waiting = false;
+  const again = () => setTimeout(poll, 5000);
+  const show = (s) => {
+    if (s.state === "running") {
+      waiting = button.disabled = true;
+      line.textContent = `${steps[s.step] || "Running"} … This can take an hour or longer. ` +
+        "The services are not available at times. You can close this page.";
+      return again();
+    }
+    button.disabled = false;
+    if (s.state === "failed") line.textContent = s.message;
+    if (s.state === "done" && waiting) {
+      button.disabled = true;
+      line.textContent = `${s.release} is installed. home_server_release in ` +
+        "~/.config/homeserver/config.yml on the server has changed: update your copy of the file.";
+    }
+    waiting = false;
+  };
+  const poll = async () => {
+    try {
+      const answer = await call();
+      if (waiting && (answer.type === "opaqueredirect" || answer.status === 401)) {
+        const link = document.createElement("a");
+        link.href = "/";
+        link.textContent = "Sign in again";
+        return line.replaceChildren("The upgrade goes on, but you have been signed out. ", link, " to see the result.");
+      }
+      if (answer.ok) return show(await answer.json());
+    } catch (error) { /* Caddy is restarting */ }
+    if (waiting) again();
+  };
+  button.onclick = async () => {
+    if (!confirm(`Upgrade to ${release} now? Read the release notes first. ` +
+                 "A backup is made before; if it fails, nothing is changed.")) return;
+    button.disabled = true;
+    try {
+      const answer = await call({method: "POST", body: JSON.stringify({release})});
+      const data = await answer.json();
+      if (answer.ok) return show(data);
+      line.textContent = data.message;
+    } catch (error) { line.textContent = "The server did not answer. Reload the page."; }
+    button.disabled = false;
+  };
+  poll();
+})();
+</script>"""
+
+
+def load_releases(path=RELEASES_PATH):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def render_release(releases, admin, button=False):
+    """The note about a new major version, for everybody; for admins also the
+    way to install it and an upgrade that failed."""
+    notes = []
+    major = releases.get("major") or {}
+    if re.fullmatch(r"v\d+\.\d+\.\d+", major.get("tag", "")):
+        tag = major["tag"]
+        link = ""
+        if major.get("url", "").startswith("https://"):
+            link = (' <a href="%s" target="_blank" rel="noopener">What is new</a>' % html_escape(major["url"]))
+        notes.append("<p>Version <strong>%s</strong> of the home server is available%s.%s</p>" % (
+            tag, "" if admin else "; an administrator can install it", link))
+        if admin:
+            notes.append(UPGRADE_BUTTON % (tag, tag) if button else
+                         "<p>To install it, run on the server: <code>homeserver.sh upgrade --major</code></p>")
+    run = releases.get("run") or {}
+    # The button shows a failed major upgrade itself.
+    if admin and run.get("state") == "failed" and not (run.get("major") and major and button):
+        notes.append("<p><strong>The upgrade to %s failed.</strong> %s</p>" % (
+            html_escape(run.get("release", "")), html_escape(run.get("message", ""))))
+    if not notes:
+        return ""
+    return '<section class="form release"><h2>New version</h2>%s</section>' % "".join(notes)
 
 
 def render_status_badge(running, next_run=None):
@@ -919,7 +1015,7 @@ def render_links_table(links):
             '<tbody>%s</tbody></table>' % rows)
 
 
-def render_user_page(services, generated_at, links, logout_url=""):
+def render_user_page(services, generated_at, links, logout_url="", releases=None):
     """The page for accounts that are not admins: links they may open, and
     whether the service runs. No containers, versions or volumes."""
     rows = "".join(
@@ -935,12 +1031,13 @@ def render_user_page(services, generated_at, links, logout_url=""):
     )
     apps = ('<table class="svc links-table"><caption>Apps</caption>'
             '<tbody>%s</tbody></table>' % rows) if rows else ""
-    return render_page([apps, render_links_table([l for l in links if not l["admin_only"]])],
+    return render_page([render_release(releases or {}, admin=False), apps, render_links_table([l for l in links if not l["admin_only"]])],
                        generated_at, "user", logout_url)
 
 
-def render_dashboard(services, generated_at, links=(), logout_url="", accounts_form=False):
-    return render_page([*(render_service_table(s) for s in services), render_links_table(links),
+def render_dashboard(services, generated_at, links=(), logout_url="", accounts_form=False, releases=None):
+    return render_page([render_release(releases or {}, admin=True, button=accounts_form),
+                        *(render_service_table(s) for s in services), render_links_table(links),
                         ACCOUNTS_FORM if accounts_form else ""],
                        generated_at, "admin", logout_url)
 
@@ -1011,12 +1108,13 @@ def main(argv=None):
 
     logout_url = ("https://auth.%s/logout" % inventory["caddy_domain"]
                   if "authelia" in inventory["platform_services"] else "")
+    releases = load_releases()
     out = os.path.join(args.output_dir, "index.html")
     user_out = os.path.join(args.output_dir, "user", "index.html")
     os.makedirs(os.path.dirname(user_out), exist_ok=True)
     for path, html in ((out, render_dashboard(services, generated_at, links, logout_url,
-                                             inventory["accounts_form"])),
-                       (user_out, render_user_page(services, generated_at, links, logout_url))):
+                                             inventory["accounts_form"], releases)),
+                       (user_out, render_user_page(services, generated_at, links, logout_url, releases))):
         with open(path, "w") as f:
             f.write(html)
 

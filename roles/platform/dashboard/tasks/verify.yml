@@ -21,10 +21,18 @@
     - caddy_dashboard_sso | default(true) | bool
     - authelia_policy | default('one_factor') == 'one_factor'
 
-- name: Verify the form for new accounts refuses requests that bypass Caddy
+- name: Verify the timers for new releases are active
+  become: true
+  ansible.builtin.command:
+    cmd: "systemctl is-active {{ item }}"
+  loop: [home-server-upgrade.timer, home-server-release-check.timer]
+  changed_when: false
+
+- name: Verify the forms refuse requests that bypass Caddy
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ accounts_form_port }}/api/accounts"
+    url: "http://127.0.0.1:{{ accounts_form_port }}{{ item }}"
     status_code: 403
+  loop: [/api/accounts, /api/upgrade]
   when: accounts_form_enabled | bool
 
 - name: Probe the dashboard through Caddy
