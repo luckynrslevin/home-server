@@ -10,7 +10,7 @@ this is about the rest, which somebody has to decide:
   - containers that belong to an app (COMPANIONS): compared with the compose
     file of that app, because the newest version may not be supported
 A source that cannot be read is an error, not "nothing new".
-Standard library only. Runs weekly in .github/workflows/image-check.yml.
+Standard library only. Runs daily in .github/workflows/image-check.yml.
 """
 import glob
 import hashlib
@@ -185,10 +185,10 @@ def check(images, tags_of=registry_tags, read=lambda url: fetch(url)[0]):
 
 
 def render(findings):
-    """Text of the issue. The mark in it recognises the same findings next week."""
+    """Text of the issue. The mark in it recognises the same findings the next day."""
     rows = "\n".join(f"| `{n}` | `{ours}` | `{theirs}` | {reason} |" for n, ours, theirs, reason in findings)
     mark = hashlib.sha256(json.dumps(sorted(findings)).encode()).hexdigest()[:16]
-    return f"""The weekly check found images that do not arrive through auto-update:
+    return f"""The daily check found images that do not arrive through auto-update:
 
 | Variable | Ours | Upstream | |
 |---|---|---|---|
@@ -225,7 +225,7 @@ def update_issue(findings):
     body = render(findings) if findings else None
     action = plan(body, latest)
     if action == "create":
-        gh("label", "create", LABEL, "--force", "--color", "0e8a16", "--description", "Found by the weekly image check")
+        gh("label", "create", LABEL, "--force", "--color", "0e8a16", "--description", "Found by the daily image check")
         gh("issue", "create", "--title", TITLE, "--label", LABEL, "--body-file", "-", text=body)
     elif action == "edit":
         gh("issue", "edit", str(latest["number"]), "--body-file", "-", text=body)
