@@ -31,6 +31,7 @@ TITLE = "Newer container images available"
 SKIP = {
     "pihole_image": "replaced by technitium",
     "pihole_unbound_image": "replaced by technitium",
+    "caddy_image": "built by this project, its other tags are run numbers",
     "immich_ml_image": "same version as immich_server_image",
 }
 IMMICH = "https://github.com/immich-app/immich/releases/download/{tag}/docker-compose.yml"

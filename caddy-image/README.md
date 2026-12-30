@@ -35,9 +35,12 @@ triggers on:
 - pull requests touching those paths (build only, nothing pushed).
 
 It builds for `linux/amd64` + `linux/arm64`. Builds from `main` are
-pushed to GHCR with two tags:
+pushed to GHCR with three tags:
 
-- `latest` — always the most recent successful build.
+- `2` — the most recent build of that major version of Caddy, taken from the
+  `FROM caddy:2` line. The caddy role uses it, so hosts stay on their major
+  version when the Dockerfile moves to the next one.
+- `latest` — the same build; releases up to v2.7.2 use it.
 - `<run-number>` — immutable build identifier for rollback.
 
 ### Testing a branch build before merging
@@ -48,7 +51,7 @@ pushed to GHCR with two tags:
    of the chosen branch is used.
 2. The run publishes `ghcr.io/luckynrslevin/caddy-acme:test-<branch>`
    (branch name lower-cased, other characters replaced by `-`) plus
-   `:test-<branch>-<run-number>`. `:latest` is not touched, so
+   `:test-<branch>-<run-number>`. `:2` and `:latest` are not touched, so
    production hosts with `AutoUpdate=registry` are unaffected.
 3. On the test host, set in its inventory (e.g. `10-caddy.yml`):
 
@@ -66,7 +69,7 @@ pushed to GHCR with two tags:
    check stage (the build fails if a listed module is missing).
 2. Commit + push to a branch + open PR. The workflow's
    `paths` trigger means CI builds + tests the image on the PR.
-3. After merge to `main`, the production tag updates.
+3. After merge to `main`, the production tags update.
 
 ## Verifying locally
 
