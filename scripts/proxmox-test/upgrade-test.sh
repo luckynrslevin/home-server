@@ -31,6 +31,7 @@ newest() { sudo /usr/local/bin/home-server-backup find authelia | python3 -c 'im
 night() { sudo systemctl start home-server-upgrade.service; }
 
 publish() { # publish <tag> <marker> [<task that fails>]: commit, tag and release
+  ! git -C "$W/work" rev-parse -q --verify "refs/tags/$1" >/dev/null || return 0   # resumed
   ( cd "$W/work"
     python3 - "$2" "${3:-}" <<'PY'
 import sys
@@ -179,6 +180,9 @@ step_cut_off() {
   grep -q "waiting for it" "$W/lock.log" || die "two changes at the same time"
   sudo systemctl kill --signal=KILL home-server-upgrade.service
   for try in $(seq 30); do systemctl is-active -q home-server-upgrade.service || systemctl show -p ActiveState home-server-upgrade.service | grep -q activating || break; sleep 1; done
+  # As after a power cut, when nothing could be reported: the check that runs
+  # after every start does it.
+  sudo systemctl start home-server-release-check.service
   expect "failed ['v91.0.1']" "state after the cut" "$(state 's["run"]["state"] + " " + str(s["failed"])')"
   bash "$REPO/homeserver.sh" apply -r v91.0.1 >"$W/repair.log" 2>&1 || { tail -40 "$W/repair.log"; die "repair by hand"; }
   expect "v91.0.1 []" "repaired by hand" "$(marker) $(state 's["failed"]')"

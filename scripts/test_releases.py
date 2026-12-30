@@ -166,8 +166,11 @@ with tempfile.TemporaryDirectory() as tmp:
                                 "r.finish()\nwith r.only_one() as f: print(f)" % path("state")],
                                cwd=HERE, stdout=subprocess.PIPE, text=True, check=True)
         assert child.stdout.strip() == "False" and rel.load()["run"]["state"] == "running"
+    mails.clear()
     rel.finish()
-    assert rel.load()["run"]["state"] == "failed" and rel.load()["failed"] == ["v3.2.0"]
+    assert rel.load()["run"]["state"] == "failed" and rel.load()["failed"] == ["v3.2.0"] and len(mails) == 1
+    rel.finish()
+    assert len(mails) == 1, "reported once"
 
 # --- The pages ---
 dash = module(os.path.join(ROLES, "dashboard/files/home-server-dashboard.py"), "dash")

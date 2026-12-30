@@ -146,9 +146,11 @@ def finish():
         return
     with only_one() as free:
         if free:
-            update(run={**run, "state": "failed", "finished": now(),
-                        "message": f"The upgrade was interrupted. {LOG_HINT}"},
+            message = (f"The upgrade to {run.get('release')} was interrupted. {LOG_HINT}. "
+                       f"To finish it: homeserver.sh apply -r {run.get('release')}")
+            update(run={**run, "state": "failed", "finished": now(), "message": message},
                    failed=sorted({*load().get("failed", []), run.get("release", "")}))
+            mail(run.get("release"), message)
 
 
 # ---------------------------------------------------------------------- upgrade

@@ -28,6 +28,8 @@ Fixes of the containers themselves arrive independently of this, through
 - If an upgrade fails, there is a mail (with `smtp_*` set) and a note for admins
   on the dashboard. The same release is not tried again automatically, unless
   only the backup had failed; the next release is.
+- An upgrade that was cut off, for example by a power cut, is reported the same
+  way a few minutes after the next start.
 
 After an upgrade, `home_server_release` in the config file on the server has
 changed. Update your master copy, or applying it brings the old release back.
