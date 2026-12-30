@@ -1,0 +1,80 @@
+---
+# Container image
+jellyfin_image: "ghcr.io/jellyfin/jellyfin:12"
+
+# Enable hardware transcoding via VAAPI (/dev/dri).
+# Requires a GPU or iGPU with VAAPI support on the host.
+# When enabled, SecurityLabelDisable=true is set on the container
+# (SELinux blocks rootless device access otherwise).
+jellyfin_enable_hw_transcoding: false
+
+# Timezone for metadata and scheduled tasks.
+jellyfin_time_zone: "Europe/Berlin"
+
+# First-run automation — admin account, locale, libraries.
+# jellyfin_admin_password comes from the config file. Leaving it empty
+# disables the postinstall step.
+jellyfin_admin_user: jellyfinadmin
+jellyfin_admin_password: ""
+
+# Default locale for the metadata wizard. Override in the config file when
+# your household isn't English/US.
+jellyfin_metadata_language: "en"
+jellyfin_metadata_country: "US"
+
+# Libraries pre-registered during postinstall. Each entry maps a
+# Jellyfin library name + content type to a path inside the
+# jellyfin-media volume. The corresponding subdirectories are
+# pre-created on deploy.
+#
+# Valid content types (Jellyfin's collectionType field):
+#   movies | tvshows | music | musicvideos | homevideos
+#   playlists | books | mixed (discouraged)
+#
+# Override the whole list in the config file to drop entries you don't want
+# (e.g. omit homevideos if you don't keep any).
+jellyfin_libraries:
+  - { name: "Music", type: "music", path: "/media/music" }
+  - { name: "Movies", type: "movies", path: "/media/movies" }
+  - { name: "Shows", type: "tvshows", path: "/media/tv" }
+  - { name: "Home Videos", type: "homevideos", path: "/media/home-videos" }
+
+# Extra bind mounts into the Jellyfin container, beyond the role's own
+# `jellyfin-media` volume. Use this for NAS-backed media — mount the
+# NFS share on the host first (see `jellyfin_nas_mounts` below) and
+# point each entry's `host_path` at the host mountpoint. Read-only by
+# default; Jellyfin doesn't need to write to your media files.
+#
+# Example (in the config file):
+#   jellyfin_extra_media_mounts:
+#     - { host_path: /srv/jellyfin-video, container_path: /media/video-nas, ro: true }
+jellyfin_extra_media_mounts: []
+
+# NFS shares to mount on the host before the container starts. Each
+# entry is mounted persistently via systemd (added to /etc/fstab).
+# Pair with `jellyfin_extra_media_mounts` so the in-container path
+# resolves to the NFS-backed host directory.
+#
+# Example (in the config file):
+#   jellyfin_nas_mounts:
+#     - { src: "nas:/volume1/video", path: /srv/jellyfin-video,
+#         opts: "ro,noatime,vers=4,_netdev" }
+jellyfin_nas_mounts: []
+
+# Run tasks/verify.yml at the end of deploy: container running, reachable
+# through Caddy, setup wizard complete, admin login and libraries.
+jellyfin_run_verification: true
+
+# Backup manifest — consumed by the backup role and restore playbook.
+# The role's .volume files have no `VolumeName=`, so podman auto-prefixes
+# the actual volume names with `systemd-`. The backup script passes
+# `vol.name` straight to `podman volume inspect` with no rewriting, so
+# the manifest must use the on-disk names. Same shape pihole and
+# syncthing already use (e.g. `systemd-pihole-etc`,
+# `systemd-syncthing-data`).
+backup_manifest:
+  service_user: jellyfin
+  service_unit: jellyfin
+  volumes:
+    - { name: systemd-jellyfin-config, method: tar }
+    - { name: systemd-jellyfin-media, method: rsync, restore_opt_in: true }

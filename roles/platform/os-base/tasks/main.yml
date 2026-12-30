@@ -248,8 +248,8 @@
   ansible.builtin.hostname:
     name: "{{ os_base_hostname | default(inventory_hostname) }}"
 
-# Pin the NAS hostname in /etc/hosts so consumers (backup
-# role, restore playbook) can resolve it
+# Pin the NAS hostname in /etc/hosts so consumers (jellyfin NFS
+# media mounts, backup role, restore playbook) can resolve it
 # without depending on whatever DNS the host happens to be using.
 # Only the backup-related vars define this; vservers without a NAS
 # will just skip.

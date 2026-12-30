@@ -191,7 +191,7 @@ for svc, label in (("backup", "Nightly backup to a NAS"),
     if yes(f"Deploy {svc}? ({label})", svc in (prev or [])):
         platform.append(svc)
 new["platform_services"] = platform
-installable = ["immich", "paperless-ngx", "syncthing", "shairportsync"]
+installable = ["immich", "paperless-ngx", "syncthing", "shairportsync", "jellyfin"]
 old_apps = old.get("apps")
 apps = []
 for svc in installable:
@@ -320,7 +320,7 @@ if "authelia" in platform:
         if yes(f"Keep '{account['name']}'? ({role})", True):
             ask_account(account, None)
         else:
-            print("  its accounts inside the apps stay; delete them there")
+            print("  its accounts inside the apps stay; delete them there, Jellyfin's in particular")
     while yes("Add an account?", len(accounts) == 1 and not others):
         while True:
             name = ask("", "  Login name", "", store=False).lower()

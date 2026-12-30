@@ -58,6 +58,9 @@ the passwords from your config file. See
 - **Paperless-NGX** (`https://paperless.<domain>/`) — drop a PDF into the
   consume folder, watch OCR + tagging happen. Without single sign-on: user
   `admin`, password `paperless_admin_password`.
+- **Jellyfin** (`https://jellyfin.<domain>/`) — point it at
+  your media library (if you set up NFS in Step 3 / inventory),
+  install the iOS / tvOS / Android client.
 
 ## Optional — remote access via Tailscale
 
@@ -86,8 +89,8 @@ your data.
 
 ## Where to next
 
-- **Add more devices** — install the Immich and Syncthing
-  mobile apps, point them at your subdomain.
+- **Add more devices** — install the Immich, Syncthing and
+  Jellyfin mobile apps, point them at your subdomain.
 - **Change something later** (add a service, new SMTP password): run
   `homeserver-config.sh ~/homeserver.yml` again on your laptop, save the file
   in your password manager, copy it to the server and run
