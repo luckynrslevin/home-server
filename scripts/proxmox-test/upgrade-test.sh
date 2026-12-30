@@ -26,7 +26,8 @@ state() { python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(eva
 expect() { # expect <wanted> <what> <actual>
   [[ "$3" == "$1" ]] || die "$2: expected '$1', got '$3'"; log "ok: $2: $3"; }
 marker() { cat /etc/home-server-upgrade-test 2>/dev/null || echo none; }
-snapshots() { sudo /usr/local/bin/home-server-backup restic snapshots --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'; }
+# The number of snapshots does not grow: only the last one of a day is kept.
+newest() { sudo /usr/local/bin/home-server-backup find authelia | python3 -c 'import json,sys; s=json.load(sys.stdin)["authelia"]; print(s[sys.argv[1]])' "$1"; }
 night() { sudo systemctl start home-server-upgrade.service; }
 
 publish() { # publish <tag> <marker> [<task that fails>]: commit, tag and release
@@ -103,15 +104,14 @@ step_start() {
   expect "None None" "offers" "$(state 's["minor"], s["major"]' | tr -d '(),')"
 }
 step_minor() {
-  local before; before=$(snapshots)
+  local before; before=$(newest time)
   publish v90.0.1 v90.0.1
   night
   expect v90.0.1 "minor release installed at night" "$(marker)"
   expect v90.0.1 "config file" "$(cfg home_server_release)"
   expect done "state" "$(state 's["run"]["state"]')"
-  (( $(snapshots) > before )) || die "no backup was made"
-  expect v90.0.0 "release noted in that backup" \
-    "$(sudo /usr/local/bin/home-server-backup find authelia | python3 -c 'import json,sys; print(json.load(sys.stdin)["authelia"]["release"])')"
+  [[ "$(newest time)" > "$before" ]] || die "no backup was made"
+  expect v90.0.0 "release noted in that backup" "$(newest release)"
   night
   expect v90.0.1 "nothing to do the next night" "$(marker)"
 }
