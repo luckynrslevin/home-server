@@ -79,7 +79,7 @@ manual / requires extra setup · **−** absent or actively contrary
 |---|:---:|:---:|:---:|:---:|:---:|
 | Polished web UI for daily ops | o | + | + | + | + |
 | Curated application catalog (one-click install) | o | + | + | + | + |
-| Built-in SSO / LDAP across all installed apps | o <br>*(optional Authelia: OIDC or login gate; Jellyfin keeps its own login)* | − | − | − | + |
+| Built-in SSO / LDAP across all installed apps | o <br>*(optional Authelia: OIDC or login gate)* | − | − | − | + |
 | Ready-made VPS image at common hosters | − | + | o | o | o |
 | One-command install of the *whole* stack | + | o | + | + | + |
 | Mandatory HTTPS for every service via real Let's Encrypt certs | + | o | o | − | + |
@@ -98,7 +98,7 @@ manual / requires extra setup · **−** absent or actively contrary
 
 - **Rootless matters.** Coolify runs as root and so do all deployed containers — full rootless Docker is an [open feature request](https://github.com/coollabsio/coolify/issues/2387). The [Jan 2026 CVE batch](https://thehackernews.com/2026/01/coolify-discloses-11-critical-flaws.html) (3× CVSS 10.0, including unauthenticated root SSH key disclosure) demonstrates the cost of that default.
 - **App-update model on Umbrel** is deliberately manual — apps don't auto-update so you can review each release. In practice [many apps lag well behind upstream](https://community.umbrel.com/t/umbrel-update-policy-many-apps-are-not-up-to-date/17208).
-- **Lifecycle integration** — Coolify, Umbrel, and CasaOS all rely on Docker restart policies (`unless-stopped` etc.) for container lifecycle. No dependency ordering (e.g. wait for the NFS mount before starting Jellyfin), no per-app systemd unit, no `journalctl -u <app>`. Coolify's own control plane has had [host-reboot bugs](https://github.com/coollabsio/coolify/issues/5933).
+- **Lifecycle integration** — Coolify, Umbrel, and CasaOS all rely on Docker restart policies (`unless-stopped` etc.) for container lifecycle. No dependency ordering (e.g. wait for the NFS mount before starting an app), no per-app systemd unit, no `journalctl -u <app>`. Coolify's own control plane has had [host-reboot bugs](https://github.com/coollabsio/coolify/issues/5933).
 - **Umbrel Bitcoin focus** — heavily oriented toward Bitcoin / Lightning use cases. Excellent if you want that; complexity tax if you don't.
 - **CasaOS backup/restore** is an [open community feature request](https://github.com/IceWhaleTech/CasaOS/discussions/175), not a shipped capability. App updates are also limited — apps installed from the store are [bound to specific releases](https://github.com/IceWhaleTech/CasaOS/discussions/744).
 - **YunoHost is fundamentally different** — apps are *not* containerized; they install directly into the host as system packages, each running as its own dedicated system user behind a shared NGINX + LDAP + SSO stack. That's why it gets credit for built-in SSO and per-app systemd integration but only `o` on isolation (no namespace boundaries), and why "extend outside the catalog" is harder (you'd be manually packaging an app into the YunoHost integration model).
@@ -152,8 +152,8 @@ the manual install guides use version 9) as the foundational operating system du
   **quadlet** unit support and rootless containers, shipped in stock
   `appstream` from AL 9.4 onward (no third-party COPR required)
 - **nfs-utils** in stock `baseos` — every host gets the
-  `mount.nfs` helper needed for the NAS-backed media (jellyfin) and
-  backup/restore flows
+  `mount.nfs` helper needed for the backup and restore
+  flows
 - Free and community-governed, with no commercial subscription
   required
 
@@ -258,7 +258,6 @@ application roles below can run.
 | **Music Assistant** | Self-hosted music server with library + streaming providers + queue. SqueezeLite player container drives a USB DAC for local playback (opt-out via `music_assistant_player_enabled: false` on hosts without audio hardware). | <ul><li>`ghcr.io/music-assistant/server:2`</li><li>`docker.io/giof71/squeezelite`</li></ul> | <ul><li>`music-assistant-data` — backed up</li></ul> |
 | **Immich** | Photo & video backup with iOS/Android auto-upload, timeline, albums and sharing at `https://photos.<caddy_domain>`. Machine learning (smart search, faces) is off by default (`immich_ml_enabled`). Versions are pinned, upgrades are deliberate. | <ul><li>`ghcr.io/immich-app/immich-server:v3.4.1`</li><li>`ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0`</li><li>`docker.io/valkey/valkey:9`</li><li>`ghcr.io/immich-app/immich-machine-learning:v3.4.1` (optional)</li></ul> | <ul><li>`immich-data` — backed up</li><li>`immich` (Postgres) — backed up</li><li>`immich-thumbs`, `immich-encoded-video`, `immich-ml-cache` — regenerable, not backed up</li></ul> |
 | **Paperless-NGX** | Document management with OCR + full-text search. Optional SFTP sidecar for scanner auto-ingest (`paperless_sftp_ingest_enabled`). | <ul><li>`ghcr.io/paperless-ngx/paperless-ngx:3.6`</li><li>`public.ecr.aws/docker/library/postgres:16-trixie`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li><li>`docker.io/gotenberg/gotenberg:8`</li><li>`docker.io/atmoz/sftp:latest`</li></ul> | <ul><li>`paperless-data` — backed up</li><li>`paperless-export` — backed up</li><li>`paperless-redis-data` — backed up</li><li>`paperless-media` — backed up</li><li>`paperless` (Postgres) — backed up</li><li>`paperless-consume`, `paperless-sftp-*` — runtime, not backed up</li></ul> |
-| **Jellyfin** | Media server for movies, TV and music with native iOS/tvOS clients. NAS-backed video library mounted read-only via NFS. | `ghcr.io/jellyfin/jellyfin:12` | <ul><li>`jellyfin-config` — backed up</li><li>`jellyfin-media` — backed up (opt-in restore)</li></ul> |
 | **Nextcloud** | File storage, sharing, contacts, calendar. | <ul><li>`docker.io/library/nextcloud:35-apache`</li><li>`public.ecr.aws/docker/library/postgres:16-trixie`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li></ul> | <ul><li>`nextcloud-config` — backed up</li><li>`nextcloud-data` — backed up</li><li>`nextcloud` (Postgres) — backed up</li></ul> |
 | **Backup** | Host-side service. Encrypted nightly backup of every service to the NAS with restic (default 02:00), driven by the per-role `backup_manifest`. | — (no container — runs as a systemd timer) | — |
 

@@ -38,7 +38,6 @@ apps:
 - paperless-ngx
 - syncthing
 - shairportsync
-- jellyfin
 - music-assistant
 
 # From here on: one section per service. A key belongs to the service it is
@@ -122,9 +121,6 @@ paperless_oidc_client_secret: <generated>
 
 # --- Syncthing ---
 syncthing_admin_password: <generated>
-
-# --- Jellyfin ---
-jellyfin_admin_password: <generated>
 
 # --- Music Assistant ---
 music_assistant_squeezelite_mac: 02:00:00:00:00:01

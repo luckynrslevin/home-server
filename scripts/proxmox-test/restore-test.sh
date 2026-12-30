@@ -79,7 +79,6 @@ open(sys.argv[1],"wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBB
     "https://photos.$DOMAIN/api/assets"
   volume_file syncthg systemd-syncthing-data put
   volume_file syncthg systemd-syncthing-config put
-  volume_file jellyfin systemd-jellyfin-config put
   volume_file music-assistant music-assistant-data put
   volume_file "$DNS" "$DNS_VOLUME" put
   volume_file authelia authelia-data put
@@ -112,7 +111,7 @@ PY
 
 step_wipe() {
   local u
-  for u in nextcloud paperless immich jellyfin syncthg music-assistant "$DNS" authelia; do
+  for u in nextcloud paperless immich syncthg music-assistant "$DNS" authelia; do
     as "$u" systemctl --user stop '*.service' 2>/dev/null || true
     as "$u" podman pod rm -fa >/dev/null; as "$u" podman rm -fa >/dev/null
     as "$u" podman volume prune -af >/dev/null
@@ -141,7 +140,7 @@ step_check() {
   check "immich photo" 1 "$(immich_assets 2>&1)"
   local x
   for x in nextcloud:nextcloud-data paperless:paperless-media syncthg:systemd-syncthing-data syncthg:systemd-syncthing-config \
-           jellyfin:systemd-jellyfin-config music-assistant:music-assistant-data "$DNS:$DNS_VOLUME" authelia:authelia-data; do
+           music-assistant:music-assistant-data "$DNS:$DNS_VOLUME" authelia:authelia-data; do
     check "file and owner in ${x#*:}" "$MARK" "$(volume_file "${x%%:*}" "${x#*:}" show 2>&1)"
   done
   # Single sign-on needs Authelia's and the apps' databases to match.

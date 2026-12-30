@@ -29,13 +29,3 @@
         name: immich
         tasks_from: sso.yml
       when: "'immich' in deploy_services"
-
-    # postinstall.yml signs in as the local administrator.
-    - name: Update Jellyfin
-      ansible.builtin.include_role:
-        name: jellyfin
-        tasks_from: "{{ item }}"
-      loop: [postinstall.yml, accounts.yml]
-      when:
-        - "'jellyfin' in deploy_services"
-        - jellyfin_admin_password | default('') | length > 0
