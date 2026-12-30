@@ -79,6 +79,8 @@ put_back() {
   if [[ -e "$W/config.before" ]]; then
     git -C "$REPO" remote set-url origin "$(cat "$W/origin.before")"
     install -m 600 "$W/config.before" "$STORED"
+    # A later run makes them again, from another commit.
+    git -C "$REPO" tag --list 'v9[01].*' | xargs -r git -C "$REPO" tag -d >/dev/null
   fi
   rm -f "$W"/*.jar
   [[ $rc -eq 0 ]] && log "RESULT: PASS" || log "RESULT: FAIL (exit $rc)"
@@ -86,12 +88,13 @@ put_back() {
 trap put_back EXIT
 
 step_setup() {
+  ! grep -q "^# UPGRADE TEST" "$REPO/playbooks/site.yml" || die "a test release is installed: run homeserver.sh apply first"
   mkdir -p "$W"; chmod 700 "$W"
   [[ ! -e "$W/config.before" ]] || die "$W is left from another run: look at it, then delete it"
   install -m 600 "$STORED" "$W/config.before"
   git -C "$REPO" remote get-url origin >"$W/origin.before"
   git clone -q --bare "$REPO" "$W/origin.git"
-  git clone -q "$W/origin.git" "$W/work"
+  git -c advice.detachedHead=false clone -q "$W/origin.git" "$W/work"
   publish v90.0.0 v90.0.0
 }
 step_start() {
