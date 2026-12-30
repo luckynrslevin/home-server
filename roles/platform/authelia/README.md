@@ -23,8 +23,8 @@ can also [add a user on the dashboard](../../../docs/SSO-Bootstrap.md#add-a-user
 
 ## What is protected
 
-The dashboard and every Caddy route with `sso: true` (Pi-hole, Syncthing,
-Music Assistant). Pi-hole and Syncthing have `admin_only: true`: only the group
+The dashboard and every Caddy route with `sso: true` (Pi-hole,
+Syncthing). Pi-hole and Syncthing have `admin_only: true`: only the group
 `admins` gets in. Every app keeps its own login as well, because containers and
 local users on the server reach the app ports without passing Caddy. Their
 passwords are in the config file (`pihole_admin_password`,
@@ -54,7 +54,7 @@ Sessions are kept in memory, so applying the config signs everyone out.
 ## OpenID Connect
 
 Apps that declare `oidc_clients` in their `meta/install.yml` (Paperless,
-Nextcloud, Immich) sign in through Authelia, see
+Immich) sign in through Authelia, see
 [docs/SSO-Bootstrap.md](../../../docs/SSO-Bootstrap.md). The provider needs
 `authelia_oidc_hmac_secret` and `authelia_oidc_jwk` (an RSA key) from the
 config file; client secrets are stored as hashes. Without such an app the

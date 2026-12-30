@@ -692,9 +692,9 @@ CSS = """
 # Texts from the server are inserted as text, never as HTML.
 ACCOUNTS_FORM = """<form class="form" id="account">
 <h2>Add a user</h2>
-<p>Creates a normal account for single sign-on and in Paperless, Nextcloud,
-Immich and Jellyfin, as far as they are installed. This takes a few minutes and
-signs everybody out of the dashboard once. Note the password first. If Paperless or Nextcloud has an
+<p>Creates a normal account for single sign-on and in Paperless and
+Immich, as far as they are installed. This takes a few minutes and
+signs everybody out of the dashboard once. Note the password first. If Paperless has an
 account of the same name already, or Immich one with the same e-mail address,
 the new user gets that one.</p>
 <label>Login name <input name="name" required maxlength="31"

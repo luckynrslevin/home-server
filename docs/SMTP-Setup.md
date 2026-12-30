@@ -3,8 +3,7 @@
 A working outbound SMTP relay lets the homeserver's apps send email
 for things like:
 
-- Account invitations and password reset links (Nextcloud, Paperless)
-- Share notifications (Nextcloud)
+- Password reset links (Paperless)
 - Alerts and audit notifications (future)
 
 The project consumes SMTP via a small set of host-level inventory
@@ -99,7 +98,6 @@ can use anything at that domain.
 After applying the config file, the easiest end-to-end test is to
 trigger a real email:
 
-- **Nextcloud**: Settings → Personal → Email → "Send test email" button.
 - **Paperless**: try the password-reset flow on the login page (you'll
   receive a reset link if SMTP works).
 

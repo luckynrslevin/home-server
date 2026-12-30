@@ -24,6 +24,7 @@ POOL="${PVE_POOL:-claude-test}"
 ISO_STORE="${PVE_ISO_STORE:-claude-iso}"
 DISK_STORE="${PVE_DISK_STORE:-local-lvm}"
 DISK_GB="${PVE_DISK_GB:-64}"
+CORES="${PVE_CORES:-2}"
 TIMEOUT_MIN="${TIMEOUT_MIN:-90}"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -33,6 +34,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 log() { echo "==> $(date +%H:%M:%S) $*"; }
 [[ -n "${PVE_URL:-}" && -n "$NODE" ]] || die "set PVE_URL and PVE_NODE in $CONF_DIR/pve.env"
 [[ "$DISK_GB" =~ ^[1-9][0-9]+$ ]] || die "PVE_DISK_GB must be a number of GiB"
+[[ "$CORES" =~ ^[1-9][0-9]*$ ]] || die "PVE_CORES must be a number"
 
 REF="" SRC_ISO=""
 while getopts "r:i:h" opt; do
@@ -198,7 +200,7 @@ task POST "/nodes/$NODE/qemu" \
   --data-urlencode "ostype=l26" --data-urlencode "machine=q35" --data-urlencode "bios=ovmf" \
   --data-urlencode "efidisk0=$DISK_STORE:1,efitype=4m,pre-enrolled-keys=0" \
   --data-urlencode "scsihw=virtio-scsi-pci" --data-urlencode "scsi0=$DISK_STORE:$DISK_GB,discard=on" \
-  --data-urlencode "cpu=host" --data-urlencode "cores=2" --data-urlencode "memory=8192" \
+  --data-urlencode "cpu=host" --data-urlencode "cores=$CORES" --data-urlencode "memory=8192" \
   --data-urlencode "net0=virtio,bridge=vmbr0" \
   --data-urlencode "audio0=device=AC97,driver=none" \
   --data-urlencode "ide2=$ISO_STORE:iso/$ISO_NAME,media=cdrom" \

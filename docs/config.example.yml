@@ -34,15 +34,12 @@ platform_services:
 - authelia
 apps:
 - immich
-- nextcloud
 - paperless-ngx
 - syncthing
 - shairportsync
-- jellyfin
-- music-assistant
 
 # From here on: one section per service. A key belongs to the service it is
-# named after, e.g. nextcloud_db_password.
+# named after, e.g. paperless_db_password.
 
 # --- SMTP relay ---
 smtp_host: smtp.example.com
@@ -65,7 +62,7 @@ caddy_acme_token: <API token of the DNS provider>
 # caddy_acme_propagation_timeout: '-1'
 # Change a route of a service:
 # caddy_reverse_proxy_services_override:
-# - {subdomain: music, sso: false}
+# - {subdomain: syncthing, sso: false}
 
 # --- Technitium DNS ---
 technitium_local_network: 192.0.2.0/24
@@ -108,11 +105,6 @@ immich_oidc_client_secret: <generated>
 # keeps it and sorts it into the section of its service. Example:
 # immich_ml_enabled: true
 
-# --- Nextcloud ---
-nextcloud_admin_password: <generated>
-nextcloud_db_password: <generated>
-nextcloud_oidc_client_secret: <generated>
-
 # --- Paperless-NGX ---
 paperless_time_zone: Europe/Berlin
 paperless_secret_key: <generated>
@@ -122,12 +114,6 @@ paperless_oidc_client_secret: <generated>
 
 # --- Syncthing ---
 syncthing_admin_password: <generated>
-
-# --- Jellyfin ---
-jellyfin_admin_password: <generated>
-
-# --- Music Assistant ---
-music_assistant_squeezelite_mac: 02:00:00:00:00:01
 
 # --- Links to other devices (router, NAS, ...) ---
 # With a subdomain, Caddy passes https://router.home.example.com on to the

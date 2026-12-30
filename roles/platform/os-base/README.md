@@ -8,7 +8,7 @@ The bootstrap script (`scripts/bootstrap-host.sh`) just opens an
 Ansible path; this role is the next layer down: common tools,
 security updates, podman 5, system DNS, locale, hostname.
 
-Service roles (caddy, pihole, jellyfin, …) assume podman and the
+Service roles (caddy, technitium, immich, …) assume podman and the
 common tools are present once they run — `os-base` provides that
 guarantee.
 

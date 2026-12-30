@@ -32,7 +32,7 @@ Logs, with secrets masked, are kept in
 `~/.cache/claude-proxmox-test/<timestamp>/`.
 
 Services without a `tasks/verify.yml` make step 5 fail. Today `caddy`,
-`dashboard`, `paperless-ngx`, `nextcloud`, `pihole` and `backup` have one.
+`dashboard`, `paperless-ngx`, `pihole` and `backup` have one.
 
 With `caddy_acme_ca` set to Let's Encrypt staging (recommended: no production
 rate limits) the certificate chain is not validated, only the name.
@@ -82,7 +82,7 @@ An AlmaLinux 10 `x86_64_v2` minimal ISO in `~/Downloads` (or `-i <file>`), and
 
 | File | Content |
 |---|---|
-| `pve.env` | `PVE_URL=https://<proxmox-host>:8006` and `PVE_NODE=<node>`; optional `PVE_POOL`, `PVE_ISO_STORE`, `PVE_DISK_STORE`, `PVE_DISK_GB` (default 64) |
+| `pve.env` | `PVE_URL=https://<proxmox-host>:8006` and `PVE_NODE=<node>`; optional `PVE_POOL`, `PVE_ISO_STORE`, `PVE_DISK_STORE`, `PVE_DISK_GB` (default 64), `PVE_CORES` (default 2) |
 | `auth.header` | `Authorization: PVEAPIToken=claude@pve!e2e=<secret>` |
 | `ca.pem` | `/etc/pve/pve-root-ca.pem` from the node |
 | `id_ed25519`, `.pub` | SSH key only for the test VM (`ssh-keygen -t ed25519`) |
