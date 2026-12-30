@@ -26,7 +26,7 @@ state() { python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(eva
 expect() { # expect <wanted> <what> <actual>
   [[ "$3" == "$1" ]] || die "$2: expected '$1', got '$3'"; log "ok: $2: $3"; }
 marker() { cat /etc/home-server-upgrade-test 2>/dev/null || echo none; }
-snapshots() { sudo home-server-backup restic snapshots --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'; }
+snapshots() { sudo /usr/local/bin/home-server-backup restic snapshots --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'; }
 night() { sudo systemctl start home-server-upgrade.service; }
 
 publish() { # publish <tag> <marker> [<task that fails>]: commit, tag and release
@@ -108,7 +108,7 @@ step_minor() {
   expect done "state" "$(state 's["run"]["state"]')"
   (( $(snapshots) > before )) || die "no backup was made"
   expect v90.0.0 "release noted in that backup" \
-    "$(sudo home-server-backup find authelia | python3 -c 'import json,sys; print(json.load(sys.stdin)["authelia"]["release"])')"
+    "$(sudo /usr/local/bin/home-server-backup find authelia | python3 -c 'import json,sys; print(json.load(sys.stdin)["authelia"]["release"])')"
   night
   expect v90.0.1 "nothing to do the next night" "$(marker)"
 }
@@ -163,7 +163,7 @@ step_major() {
   web admins / >"$W/admins.html"
   ! grep -q 'id="upgrade"' "$W/admins.html" || die "the button is still there"
   expect "$(sudo python3 -c 'import json; print(len(json.load(open("/etc/home-server-backup.json"))["apps"]))')" "backups marked to be kept" \
-    "$(sudo home-server-backup restic snapshots --json --tag before-v91.0.0 | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+    "$(sudo /usr/local/bin/home-server-backup restic snapshots --json --tag before-v91.0.0 | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 }
 step_cut_off() {
   publish v91.0.1 v91.0.1
@@ -182,7 +182,7 @@ step_cut_off() {
 }
 step_way_back() {
   sudo systemctl start home-server-backup.service   # one made by v91
-  find_release() { sudo home-server-backup find "$@" authelia | python3 -c 'import json,sys; print(json.load(sys.stdin)["authelia"]["release"])'; }
+  find_release() { sudo /usr/local/bin/home-server-backup find "$@" authelia | python3 -c 'import json,sys; print(json.load(sys.stdin)["authelia"]["release"])'; }
   expect v91.0.1 "newest backup" "$(find_release)"
   expect v90.0.3 "backup for the release before" "$(find_release --release v90.0.3)"
   bash "$REPO/homeserver.sh" apply -r v90.0.3 >"$W/back.log" 2>&1 || { tail -40 "$W/back.log"; die "apply v90.0.3"; }
