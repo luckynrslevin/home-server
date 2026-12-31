@@ -878,7 +878,7 @@ def render_backup(status, names, active=False, next_run=None, button=False):
             html_escape(names.get(name, name) if names.get(name, name) != name else name.capitalize()), html_escape(backup_time(success.get("time")) or "never"), failed,
             render_size(success.get("size")),
             render_kept(app))
-    table = ('<table><thead><tr><th scope="col">App</th><th scope="col">Last successful backup</th>'
+    table = ('<table class="backups"><thead><tr><th scope="col">App</th><th scope="col">Last successful backup</th>'
              '<th scope="col">Size</th><th scope="col">Backups kept</th></tr></thead><tbody>%s</tbody></table>' % rows
              if rows else "")
     return '<section class="block"><h2>Backup</h2><div class="form">%s</div>%s</section>' % ("".join(lines), table)
