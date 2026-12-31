@@ -50,8 +50,8 @@ with tempfile.TemporaryDirectory() as tmp:
     days = 1
     status = run()
     assert not status["running"] and status["errors"] == [] and status["total"] > 0
-    assert status["apps"]["immich"] == {"ok": True, "snapshots": 1, "last_success": {
-        "time": "2026-12-01T02:00:11.5+01:00", "size": 2048}}
+    first = {"time": "2026-12-01T02:00:11.5+01:00", "size": 2048}
+    assert status["apps"]["immich"] == {"ok": True, "snapshots": 1, "kept": [first], "last_success": first}
 
     # A failed run keeps the time of the last one that succeeded.
     broken.add("immich")
@@ -67,6 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert dash.get_last_backup("syncthing", status) is None
     page = dash.render_backup(status, {"immich": "Immich"}, button=True)
     assert "Failed" in page and "disk &lt;full&gt;" in page and "last run failed" in page and "2.0 KB" in page
+    assert "<summary>2</summary><ul><li>2026-12-02 02:00 · 2.0 KB</li><li>2026-12-01" in page, "newest first"
     assert 'id="backup-now"' in page and "free on the storage" in page
     assert "homeserver.sh backup" in dash.render_backup(status, {}) and 'id="backup-now"' not in dash.render_backup({}, {})
     assert ">Caddy<" in dash.render_backup({"apps": {"caddy": {}}}, {"caddy": "caddy"})

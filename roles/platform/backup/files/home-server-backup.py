@@ -212,14 +212,16 @@ class Backup:
             shutil.rmtree(staging, ignore_errors=True)
 
     def summarize(self, status):
-        """Per app: the number of backups, and the newest one that succeeded."""
+        """Per app: the backups kept, newest first, and the newest one that succeeded."""
         for name, entry in status["apps"].items():
             try:
                 snapshots = self.snapshots(name)
-                entry["snapshots"] = len(snapshots)
-                if entry.get("ok") and snapshots:
-                    entry["last_success"] = {"time": snapshots[-1]["time"],
-                                             "size": snapshots[-1].get("summary", {}).get("total_bytes_processed")}
+                kept = [{"time": s["time"], "size": s.get("summary", {}).get("total_bytes_processed")}
+                        for s in snapshots]
+                entry["snapshots"] = len(kept)
+                entry["kept"] = kept[::-1]
+                if entry.get("ok") and kept:
+                    entry["last_success"] = kept[-1]
             except (BackupError, OSError, ValueError) as error:
                 self.error(f"{name}: {error}")
         space = shutil.disk_usage(MOUNT)

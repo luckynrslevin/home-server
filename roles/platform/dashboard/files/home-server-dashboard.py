@@ -829,6 +829,20 @@ def duration(start, end):
     return "%d s" % seconds if seconds < 120 else "%d min" % (seconds // 60)
 
 
+def render_size(size):
+    return format_size(size) if size is not None else "—"
+
+
+def render_kept(app):
+    """The number of backups; opens to the time and size of each."""
+    kept = app.get("kept") or []
+    if not kept:
+        return html_escape(app.get("snapshots", "—"))
+    return "<details><summary>%d</summary><ul>%s</ul></details>" % (len(kept), "".join(
+        "<li>%s · %s</li>" % (html_escape(backup_time(one.get("time"))), render_size(one.get("size")))
+        for one in kept))
+
+
 def render_backup(status, names, active=False, next_run=None, button=False):
     """The last run and what there is per app, for admins."""
     lines = []
@@ -862,8 +876,8 @@ def render_backup(status, names, active=False, next_run=None, button=False):
         rows += ('<tr><th scope="row">%s</th><td data-label="Last successful backup">%s%s</td>'
                  '<td data-label="Size">%s</td><td data-label="Backups kept">%s</td></tr>') % (
             html_escape(names.get(name, name) if names.get(name, name) != name else name.capitalize()), html_escape(backup_time(success.get("time")) or "never"), failed,
-            format_size(success["size"]) if success.get("size") is not None else "—",
-            html_escape(app.get("snapshots", "—")))
+            render_size(success.get("size")),
+            render_kept(app))
     table = ('<table><thead><tr><th scope="col">App</th><th scope="col">Last successful backup</th>'
              '<th scope="col">Size</th><th scope="col">Backups kept</th></tr></thead><tbody>%s</tbody></table>' % rows
              if rows else "")

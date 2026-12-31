@@ -105,7 +105,7 @@ without the token (`/etc/home-server-accounts.token`, derived from
 With the backup role, the admins' page has a section *Backup*: whether the last
 run succeeded (with the errors if not), how long it took, the next one, the free
 space on the storage, and per app the newest backup that succeeded, its size and
-the number kept. The figures come from `/var/lib/home-server-backup-status.json`,
+the number kept, which opens to the date and size of each. The figures come from `/var/lib/home-server-backup-status.json`,
 which the backup program writes; the dashboard needs no password of the backups.
 
 With the form for new accounts (single sign-on) there is a button *Back up now*.

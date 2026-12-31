@@ -60,6 +60,8 @@ th, td { padding: 11px 16px; text-align: left; vertical-align: top;
 thead th { font-size: 14px; }
 tbody tr:last-child > * { border-bottom: 0; }
 td > span { display: block; }
+summary { cursor: pointer; color: #12606f; font-weight: 600; }
+details ul { margin: 6px 0 0; padding: 0; list-style: none; color: var(--quiet); white-space: nowrap; }
 table .badge, tbody th, td.quiet > span { white-space: nowrap; }
 
 /* Forms */
