@@ -128,13 +128,13 @@ security updates). The services below build on it.
 In the order in which they are planned. The list comes from the [open `planned-app` issues](https://github.com/luckynrslevin/home-server/issues?q=is%3Aissue+is%3Aopen+label%3Aplanned-app); to propose something new, open an issue with that label.
 
 <!-- planned-app-start -->
-- [Add Home Assistant role](https://github.com/luckynrslevin/home-server/issues/204) (#204)
-- [Add Mealie role](https://github.com/luckynrslevin/home-server/issues/205) (#205)
-- [Add IoT stack role (Mosquitto + InfluxDB + Grafana + Telegraf)](https://github.com/luckynrslevin/home-server/issues/206) (#206)
 - [Add Jellyfin back](https://github.com/luckynrslevin/home-server/issues/389) (#389)
 - [Add Music Assistant back](https://github.com/luckynrslevin/home-server/issues/390) (#390)
+- [Add Home Assistant role](https://github.com/luckynrslevin/home-server/issues/204) (#204)
 - [Add Nextcloud back](https://github.com/luckynrslevin/home-server/issues/391) (#391)
-- [Add Tailscale back](https://github.com/luckynrslevin/home-server/issues/392) (#392)
+- [Add Tailscale back](https://github.com/luckynrslevin/home-server/issues/392) (#392) (maybe)
+- [Add IoT stack role (Mosquitto + InfluxDB + Grafana + Telegraf)](https://github.com/luckynrslevin/home-server/issues/206) (#206) (maybe)
+- [Add Mealie role](https://github.com/luckynrslevin/home-server/issues/205) (#205) (maybe)
 <!-- planned-app-end -->
 
 ---
