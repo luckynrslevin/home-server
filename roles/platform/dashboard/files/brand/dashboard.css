@@ -94,4 +94,8 @@ button:disabled { opacity: .6; cursor: default; }
   td > span { display: inline; margin-right: 8px; }
   td .quiet { display: block; }
   tbody th, td.quiet > span { white-space: normal; }
+  /* The label beside the number, an opened list below both. */
+  .backups td:has(details)::before { float: left; margin-right: 8px; }
+  summary { padding-bottom: 8px; }
+  details ul { clear: left; margin-top: 0; }
 }
