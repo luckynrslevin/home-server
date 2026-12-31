@@ -71,7 +71,7 @@ def page(width, height, title, parts):
 def technical():
     p = []
     # The server: the street as its roof, the containers, the operating system.
-    p.append(box(24, 24, 650, 596, WHITE, 18, shadow=True))
+    p.append(box(24, 24, 650, 670, WHITE, 18, shadow=True))
     p.append('<clipPath id="roof"><path d="M24 118V42a18 18 0 0 1 18-18h614a18 18 0 0 1 18 18v76z"/></clipPath>')
     p.append(f'<g clip-path="url(#roof)">{box(24, 24, 650, 94, SKY, 0)}{street(24, 30, 650, 88)}</g>')
     p.append(box(44, 40, 176, 38, WHITE, 19))
@@ -81,23 +81,24 @@ def technical():
     p.append(text(48, 171, "one Linux user per app, each with its own volumes", 14, fill=QUIET))
     apps = [("Immich", "photos", "apps", "immich"), ("Paperless-ngx", "documents", "apps", "paperless-ngx"),
             ("Syncthing", "file sync", "apps", "syncthing"), ("Caddy", "HTTPS proxy", None, None),
-            ("Authelia", "sign-in", "platform", "authelia"), ("Technitium", "DNS", "platform", "technitium")]
+            ("Authelia", "sign-in", "platform", "authelia"), ("Technitium", "DNS", "platform", "technitium"),
+            ("Jellyfin", "music, films", "apps", "jellyfin")]
     for n, (name, what, layer, role) in enumerate(apps):
         x, y = 48 + (n % 3) * 204, 188 + (n // 3) * 74
         path = app_icon(layer, role) if role else "M16 4l11 4v8c0 7-5 10-11 12C10 26 5 23 5 16V8zM11 16l4 4 7-8"
         p += [box(x, y, 194, 62, WHITE, 14, LINE), icon(x + 9, y + 9, path),
               text(x + 62, y + 28, name, 15, 800), text(x + 62, y + 47, what, 13, fill=QUIET)]
 
-    p.append(text(48, 366, "Rootful container", 17, 800))
-    p.append(text(48, 387, "only where rootless is not possible", 14, fill=QUIET))
-    p += [box(48, 402, 194, 62, WHITE, 14, LINE), icon(57, 411, app_icon("apps", "shairportsync")),
-          text(110, 430, "Shairport Sync", 15, 800), text(110, 449, "AirPlay audio", 13, fill=QUIET)]
+    p.append(text(48, 440, "Rootful container", 17, 800))
+    p.append(text(48, 461, "only where rootless is not possible", 14, fill=QUIET))
+    p += [box(48, 476, 194, 62, WHITE, 14, LINE), icon(57, 485, app_icon("apps", "shairportsync")),
+          text(110, 504, "Shairport Sync", 15, 800), text(110, 523, "AirPlay audio", 13, fill=QUIET)]
 
-    p.append(box(40, 484, 618, 120, PETROL, 14))
-    p.append(text(60, 515, "AlmaLinux 10", 18, 800, WHITE))
-    for x, y, width, name in ((60, 530, 170, "podman quadlets"), (240, 530, 92, "systemd"),
-                              (342, 530, 96, "firewalld"), (448, 530, 90, "SELinux"),
-                              (60, 566, 130, "NFS client"), (200, 566, 240, "automatic security updates")):
+    p.append(box(40, 558, 618, 120, PETROL, 14))
+    p.append(text(60, 589, "AlmaLinux 10", 18, 800, WHITE))
+    for x, y, width, name in ((60, 604, 170, "podman quadlets"), (240, 604, 92, "systemd"),
+                              (342, 604, 96, "firewalld"), (448, 604, 90, "SELinux"),
+                              (60, 640, 130, "NFS client"), (200, 640, 240, "automatic security updates")):
         p += [box(x, y, width, 28, "#2f6b77", 14), text(x + width / 2, y + 19, name, 13.5, 600, WHITE, "middle")]
 
     # The storage
@@ -111,7 +112,7 @@ def technical():
         p.append(text(850, y, line, 13.5, fill=QUIET, anchor="middle"))
     p.append(arrow("M678 300H754"))
     p.append(text(719, 286, "backup", 13.5, 800, BRICK, "middle"))
-    return page(960, 644, "The home server: containers on AlmaLinux, backups on a NAS", p)
+    return page(960, 718, "The home server: containers on AlmaLinux, backups on a NAS", p)
 
 
 def automation():

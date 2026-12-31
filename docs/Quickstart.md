@@ -155,7 +155,7 @@ Enter takes the answer in brackets. These questions need your attention:
 | Deploy backup? | **`y` if you did step 5. Enter means no.** |
 | Deploy authelia? | **`y`: one login for most apps. Enter means no.** |
 | Deploy immich? paperless-ngx? | `y`: photos; documents. |
-| Deploy syncthing? shairportsync? | `y` if you want them: files in sync between devices; AirPlay speaker. |
+| Deploy syncthing? shairportsync? jellyfin? | `y` if you want them: files in sync between devices; AirPlay speaker; music and films. |
 | DNS provider, domain, API token | From step 3. The token stays invisible while you paste it. |
 | Let's Encrypt STAGING? | Enter (no). |
 | Skip Caddy's own DNS propagation check? | Enter. |

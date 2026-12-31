@@ -29,9 +29,9 @@ subs = [r["subdomain"] for r in routes]
 assert subs == sorted(set(subs)), f"duplicate or unsorted subdomains: {subs}"
 assert sd.proxy_routes(["dashboard", "os-base"]) == []
 
-assert sd.linux_users(["syncthing"], {"syncthg": {"uid": 2000}})["syncthg"] == {"uid": 2000, "gid": 1003}
-merged = sd.proxy_routes(["syncthing"], [{"subdomain": "syncthing", "port": 1}, {"subdomain": "extra", "port": 2}])
-assert [(r["subdomain"], r["port"]) for r in merged] == [("extra", 2), ("syncthing", 1)]
+assert sd.linux_users(["jellyfin"], {"jellyfin": {"uid": 2000}})["jellyfin"] == {"uid": 2000, "gid": 1012}
+merged = sd.proxy_routes(["jellyfin"], [{"subdomain": "jellyfin", "port": 1}, {"subdomain": "extra", "port": 2}])
+assert [(r["subdomain"], r["port"]) for r in merged] == [("extra", 2), ("jellyfin", 1)]
 assert merged[1]["label"] == "Web UI", "an override keeps the other keys"
 
 devices = [{"name": "Router", "url": "https://192.0.2.1/cgi-bin/luci", "subdomain": "router"},
@@ -43,7 +43,7 @@ assert external["router"]["upstream"] == "https://192.0.2.1"
 assert external["router"]["sso"] and external["router"]["admin_only"], "protected unless told otherwise"
 assert external["nas"]["upstream"] == "http://192.0.2.20:5000" and not external["nas"]["sso"]
 try:
-    sd.proxy_routes(["syncthing"], external=[{"name": "x", "url": "http://192.0.2.1", "subdomain": "syncthing"}])
+    sd.proxy_routes(["jellyfin"], external=[{"name": "x", "url": "http://192.0.2.1", "subdomain": "jellyfin"}])
     raise SystemExit("a subdomain of a service must be refused")
 except sd.AnsibleError:
     pass
@@ -54,7 +54,7 @@ assert ids == sorted(set(ids)), f"duplicate or unsorted client ids: {ids}"
 for c in clients:
     assert set(c) >= {"client_id", "client_name", "subdomain", "redirect_paths", "secret_var"}, c
     assert c["subdomain"] in subs, f"client {c['client_id']} has no Caddy route"
-assert sd.oidc_clients(["syncthing"]) == []
+assert sd.oidc_clients(["jellyfin"]) == []
 
 # docs/config.example.yml names every key a full installation needs.
 sys.path.insert(0, os.path.join(sd.ROLES_DIR, "..", "scripts"))

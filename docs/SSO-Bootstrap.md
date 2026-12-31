@@ -21,7 +21,7 @@ Passwords are changed in the config file only; apply it again.
 
 Admins find the form *Add a user* at the end of the dashboard. It adds a normal
 account to the config file **on the server** and sets it up in Authelia,
-Paperless and Immich. Authelia restarts for this, so
+Paperless, Immich and Jellyfin. Authelia restarts for this, so
 everybody signs in again.
 
 - Copy the new entry to your own copy of the config file. Otherwise the account
@@ -46,6 +46,7 @@ Authelia or with `caddy_dashboard_sso: false`.
 | Syncthing | Authelia gate (`admins` only), then the app's own login | yes | no |
 | Paperless | OIDC through Authelia | administrator | normal account |
 | Immich | OIDC through Authelia, web and mobile app | administrator | normal account |
+| Jellyfin | own login, same name and password | administrator | normal account |
 
 Paperless and Immich create the accounts of `sso_users` on every
 deploy and link them to the Authelia login: Paperless by name,
@@ -56,8 +57,14 @@ an account through the sign-in.
 Technitium creates its account at the first sign-in, named after the e-mail
 address. Its local account `admin` is a separate one.
 
+Jellyfin's TV and mobile apps cannot sign in through Authelia. The deploy
+creates the accounts inside Jellyfin instead and sets their passwords to those
+in the config file, so a password changed in Jellyfin is reset by the next
+apply.
+
 Removing an account from `sso_users` ends its sign-in through Authelia, but the
-accounts inside the apps stay. Delete them there.
+accounts inside the apps stay. Delete them there, Jellyfin's in particular: it
+still accepts the old password.
 
 ## Signing out
 
@@ -67,8 +74,8 @@ its sign-in page. After signing in you are on the dashboard. Other browsers and
 the mobile apps stay signed in.
 
 - The sites behind the Authelia gate (Technitium, Syncthing)
-  are closed at once as well. Their own logins are not part of the single
-  sign-on and stay in the browser until you sign out there.
+  are closed at once as well. Their own logins, and Jellyfin's, are not part of
+  the single sign-on and stay in the browser until you sign out there.
 - The *Logout* button on Authelia's own page ends only the Authelia session.
 
 How it works: Caddy serves `https://auth.<domain>/logout`. The page calls the
@@ -83,6 +90,7 @@ Each app keeps a local admin login, with its password in the config file:
 | Paperless | `https://paperless.<domain>/accounts/login/?loggedout=1`, user `admin` | `paperless_admin_password` |
 | Immich | `https://photos.<domain>/auth/login?autoLaunch=0`, `admin@<domain>` | `immich_admin_password` |
 | Technitium | `http://127.0.0.1:5380` on the server, e.g. through `ssh -L 5380:127.0.0.1:5380 <server>`, user `admin` | `technitium_admin_password` |
+| Jellyfin | always its own login, user `jellyfinadmin` | `jellyfin_admin_password` |
 
 ## How apps join
 

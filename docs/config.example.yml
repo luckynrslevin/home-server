@@ -40,6 +40,7 @@ apps:
 - paperless-ngx
 - syncthing
 - shairportsync
+- jellyfin
 
 # From here on: one section per service. A key belongs to the service it is
 # named after, e.g. paperless_db_password.
@@ -117,6 +118,9 @@ paperless_oidc_client_secret: <generated>
 
 # --- Syncthing ---
 syncthing_admin_password: <generated>
+
+# --- Jellyfin ---
+jellyfin_admin_password: <generated>
 
 # --- Links to other devices (router, NAS, ...) ---
 # With a subdomain, Caddy passes https://router.home.example.com on to the
