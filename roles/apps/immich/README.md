@@ -32,22 +32,7 @@ major version:
 3. Test it as a major release of this project (`docs/Releases.md`): with a
    large library, and back.
 
-#### From v3 to v4
-
-Nothing to do by hand. `tasks/upgrade_postgres.yml` converts the database from
-PostgreSQL 14 to 19 once, with Immich's `-upgrade` image. That needs free space
-for a second copy of the database. Then Immich rebuilds its search indexes.
-
-The old database stays in the folder `14.bak` of the volume. Nothing uses it
-any more; to free the space:
-
-```bash
-sudo -iu immich podman exec immich-postgres rm -r /var/lib/postgresql/data/14.bak
-```
-
-The mobile app must be version 3 or 4. To go back, see `docs/Releases.md`. A
-backup made with v3 is restored with the release that made it, and then
-upgraded.
+The mobile app must be version 3 or 4.
 
 ## Service user
 

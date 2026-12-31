@@ -104,9 +104,6 @@
     pg_image: "{{ immich_postgres_image }}"
     pg_unit: immich-pod
 
-- name: Convert the database of an older PostgreSQL
-  ansible.builtin.include_tasks: upgrade_postgres.yml
-
 # Deploy Immich as a rootless Podman pod (server + postgres + valkey,
 # plus machine-learning when enabled). All containers share the pod's
 # network namespace and talk to each other on localhost.
