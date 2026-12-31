@@ -125,7 +125,7 @@ security updates). The services below build on it.
 
 ### Planned applications / features
 
-This list is generated from the [open `planned-app` issues](https://github.com/luckynrslevin/home-server/issues?q=is%3Aissue+is%3Aopen+label%3Aplanned-app) on GitHub and refreshed by a workflow whenever an issue is opened, closed, or (un)labeled. To propose something new, open an issue with the `planned-app` label.
+In the order in which they are planned. The list comes from the [open `planned-app` issues](https://github.com/luckynrslevin/home-server/issues?q=is%3Aissue+is%3Aopen+label%3Aplanned-app); to propose something new, open an issue with that label.
 
 <!-- planned-app-start -->
 - [Add Home Assistant role](https://github.com/luckynrslevin/home-server/issues/204) (#204)
