@@ -165,8 +165,8 @@ file with `homeserver-config.sh`, then carry these over from the old inventory:
 
 Before the move: import Ente photos into Immich
 ([roles/apps/immich](../../roles/apps/immich/README.md#migrating-from-ente-photos)),
-set the daily snapshot schedule on the NAS
-([NAS-Setup.md](../../docs/NAS-Setup.md)) and run a backup. `apply` refuses to
+set the daily snapshot schedule on the storage
+([Backup-Storage.md](../../docs/Backup-Storage.md)) and run a backup. `apply` refuses to
 run while `inventory/host_vars` is still in the checkout. Paperless now tags
 documents by the subfolder they were dropped in
 (`paperless_consumer_subdirs_as_tags`).

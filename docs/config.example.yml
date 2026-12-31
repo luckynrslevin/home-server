@@ -75,7 +75,7 @@ technitium_oidc_client_secret: <generated>
 # --- Backup ---
 backup_nas_hostname: nas
 backup_nas_ip: 192.0.2.20
-backup_nas_volume: /volume1
+backup_nas_volume: /srv/storage
 backup_time: '02:00:00'
 # Without it the backups cannot be read. Keep a copy off the server.
 backup_restic_password: <generated>

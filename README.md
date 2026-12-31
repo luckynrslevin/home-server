@@ -234,7 +234,7 @@ The guiding principle is **rebuild over repair**: if the system drifts, it shoul
 | [Single sign-on](docs/SSO-Bootstrap.md) | Accounts and what they may do |
 
 More: [DNS provider](docs/DNS-Provider.md) · [mail](docs/SMTP-Setup.md) ·
-[NAS](docs/NAS-Setup.md) · [tests](docs/Testing.md) ·
+[storage for the backup](docs/Backup-Storage.md) · [tests](docs/Testing.md) ·
 [adding a service](docs/PLATFORM-CONTRACT.md#adding-a-new-role)
 
 ---

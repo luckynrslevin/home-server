@@ -11,7 +11,7 @@ done this before. Follow the steps in order.
 | 2 | [Choose the server's address](#2-choose-the-servers-address) | 5 min | |
 | 3 | [Get a domain and a token](#3-get-a-domain-and-a-token) | 15 min | |
 | 4 | [Get a mail password](#4-get-a-mail-password) | 5 min | |
-| 5 | [Prepare the NAS](#5-prepare-the-nas-for-the-backup) (optional) | 15 min | |
+| 5 | [Prepare the storage for the backup](#5-prepare-the-storage-for-the-backup) (optional) | 15 min | |
 | 6 | [Prepare your computer](#6-prepare-your-computer) | 5 min | download, 2 GB |
 | 7 | [Describe your server](#7-describe-your-server) | 10 min | |
 | 8 | [Write the USB stick](#8-write-the-usb-stick) | 2 min | about 10 min |
@@ -43,7 +43,8 @@ here and go on with [Install on an existing system](Install-Existing-System.md).
 - An empty USB stick with 4 GB or more. **It will be erased.**
 - A password manager. It will keep the one file that describes your server.
 - Access to the settings of your router.
-- Recommended: a NAS for the backup. Without one there is no backup.
+- Recommended: storage in your network for the backup, for example a NAS or
+  another Linux computer with a large disk. Without it there is no backup.
 
 ## 2. Choose the server's address
 
@@ -89,16 +90,17 @@ only for the server, and save it in your password manager.
 
 [Mail providers, servers and where to find the app password](SMTP-Setup.md)
 
-## 5. Prepare the NAS for the backup
+## 5. Prepare the storage for the backup
 
-Skip this step if you have no NAS. You can add the backup later.
+Skip this step if you have no such storage. You can add the backup later.
 
-You need a shared folder named `backup-` plus the name of the server, for
-example `backup-homeserver`, which the server address may write to through NFS.
-[The settings for a Synology, click by click](NAS-Setup.md)
+Any device that offers a folder through NFS will do. You need a
+shared folder named `backup-` plus the name of the server, for example
+`backup-homeserver`, which the server address may write to.
+[What to set, with an example](Backup-Storage.md)
 
-Note the address of the NAS and the path of the volume (`/volume1` on most
-Synology devices). The NAS needs a fixed address as well.
+Note the address of the storage and the path above the folder, for example
+`/srv/storage`. The storage needs a fixed address as well.
 
 ## 6. Prepare your computer
 
@@ -149,7 +151,7 @@ Enter takes the answer in brackets. These questions need your attention:
 | Network | `static`, then the server address, `255.255.255.0`, and the router's address for gateway and DNS server. |
 | Release | Enter. |
 | Deploy technitium? | `y`: DNS server with ad blocking. |
-| Deploy backup? | **`y` if you have a NAS. Enter means no.** |
+| Deploy backup? | **`y` if you did step 5. Enter means no.** |
 | Deploy authelia? | **`y`: one login for all apps. Enter means no.** |
 | Deploy immich? paperless-ngx? | `y`: photos; documents. |
 | Deploy syncthing? shairportsync? | `y` if you want them: files in sync between devices; AirPlay speaker. |
@@ -160,7 +162,7 @@ Enter takes the answer in brackets. These questions need your attention:
 | Add a device? | Links on the dashboard to your router or NAS, if you like. |
 | SMTP ... | From step 4. |
 | Single sign-on accounts | A password for `admin`, who looks after the server. Then **add an account for yourself** and for each person, for everyday use. Enter generates a password. |
-| NAS ... | From step 5. |
+| NAS hostname, IP address, share root path | From step 5; "NAS" stands for any storage. The host name is a short name of your choice. |
 
 > [!IMPORTANT]
 > **Save `~/homeserver.yml` in your password manager now**, as an attachment.
@@ -247,7 +249,7 @@ going, but some devices will then see ads from time to time.
 
 ## 12. Make the first backup
 
-With a NAS, the server makes a backup every night at 2. Start the first one now
+With the storage from step 5, the server makes a backup every night at 2. Start the first one now
 to see that it works:
 
 ```bash

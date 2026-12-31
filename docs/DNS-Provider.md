@@ -41,7 +41,8 @@ This is for `home.example.com` in the zone `example.com`. If the domain *is* the
 zone, the first name is `@` or empty and the second is `*`.
 
 - **Duck DNS** has one address per name; names below it follow.
-- **deSEC:** skip this step, `homeserver.sh` writes both records.
+- **deSEC:** skip this step. `homeserver.sh apply` writes both records through
+  deSEC's API, with the token from step 3.
 - Do not add AAAA records unless the server has a stable IPv6 address.
 
 A private address in public DNS is fine: it can only be reached from your own

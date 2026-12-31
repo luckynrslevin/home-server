@@ -1,6 +1,6 @@
 # backup
 
-Nightly backup of every service to one NFS share per host on a NAS, with
+Nightly backup of every service to one NFS share per host on a NAS or any other storage, with
 [restic](https://restic.net): encrypted, only changes are stored, several
 weeks of history. Runs from a systemd timer; Ansible is only needed to install
 it and to restore. A failed run sends a mail through the project's SMTP
@@ -24,7 +24,7 @@ their owners.
 | `backup_time`                  | `02:00:00`             | systemd `OnCalendar` time-of-day (HH:MM:SS).                       |
 | `backup_nas_hostname`          | `nas`                  | Short hostname pinned in `/etc/hosts`.                             |
 | `backup_nas_ip`                | `192.168.x.x`          | NAS IP — pinned in `/etc/hosts` so backups don't depend on DNS.    |
-| `backup_nas_volume`            | `/volume1`             | Path prefix on the NAS (Synology uses `/volume1`).                 |
+| `backup_nas_volume`            | `/volume1`             | Path above the folder `backup-<host>` on the storage.              |
 | `backup_alert_recipient`       | `{{ smtp_from }}`      | Email address that receives failure alerts.                        |
 | `backup_keep_daily`, `backup_keep_weekly`, `backup_keep_monthly` | `7`, `4`, `6` | How many backups are kept for each app. |
 
@@ -51,7 +51,7 @@ None. Outbound NFS on the LAN.
 ## What is backed up
 
 The repository is the folder `restic` in the share `backup-<host>` (see
-[NAS-Setup](../../../docs/NAS-Setup.md)). Each run makes one snapshot per app,
+[Storage for the backup](../../../docs/Backup-Storage.md)). Each run makes one snapshot per app,
 tagged with the role name. It holds what belongs together:
 
 - all volumes of the app's `backup_manifest`, with owners and permissions
@@ -71,7 +71,7 @@ After the backup, old snapshots are removed: 7 daily, 4 weekly and 6 monthly
 ones stay for each app. On Sundays the space is freed, and the repository is
 checked, reading 1/26 of all data.
 
-The snapshots of the NAS stay useful: whoever takes over the server can delete
+Snapshots made by the storage itself stay useful: whoever takes over the server can delete
 the backups, but not the snapshots of the share.
 
 ## Restore
