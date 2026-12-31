@@ -190,9 +190,14 @@ a part of it (`sdb1`). Then, with your file name and your stick:
 The script asks you to type the name of the stick once more, because everything
 on it is erased.
 
-> [!IMPORTANT]
-> The stick now holds your passwords. Do not give it away. The installation
-> removes them.
+> [!CAUTION]
+> **The stick now holds ALL your passwords in plain text!** Anybody who has it
+> can read them! Do not lend it, do not leave it lying around, and use it for the
+> installation right away!
+>
+> At the end of the installation the installer removes them from the stick. **If
+> it says it could not, or if you do not install after all, overwrite the stick!**
+> In the same folder on your computer: `./build-iso.sh --wipe /dev/sdb`
 
 ## 9. Install the server
 
@@ -266,8 +271,9 @@ A few minutes later, the dashboard shows the time of the backup on the cards.
 - **Documents:** open `https://paperless.home.example.com` and drop a PDF on the
   page. It is read and can be searched soon after.
 
-Both work in your home network. They are not reachable from the internet; that
-is intended.
+Both work in your home network and are not reachable from the internet; that is
+intended. To use them on the road, connect to your home network through a VPN.
+Many routers have one built in. It is not part of this project.
 
 **You are done.** Welcome to owning your data.
 

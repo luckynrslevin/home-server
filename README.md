@@ -1,4 +1,20 @@
-# Home Server: own your photos, documents and network
+<div align="center">
+
+<img src="roles/platform/dashboard/files/brand/icon.svg" alt="" width="96">
+
+<h1>Home Server</h1>
+
+<strong>Own your photos, documents and network.</strong>
+
+<p>
+<a href="https://github.com/luckynrslevin/home-server/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/luckynrslevin/home-server?logo=github&label=release&color=b8432c"></a>
+<a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0a7bbb"></a>
+<a href="https://luckynrslevin.github.io/home-server/"><img alt="Documentation" src="https://img.shields.io/badge/docs-luckynrslevin.github.io%2Fhome--server-17505c?logo=readthedocs&logoColor=white"></a>
+<a href="https://almalinux.org/"><img alt="AlmaLinux 10" src="https://img.shields.io/badge/AlmaLinux-10-2f6b77?logo=almalinux&logoColor=white"></a>
+<a href="https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html"><img alt="Podman Quadlets" src="https://img.shields.io/badge/Podman-Quadlets-892ca0?logo=podman&logoColor=white"></a>
+</p>
+
+</div>
 
 Turns an empty mini PC into a complete home server: photos, documents, file
 sync, ad blocking and one login, on your own domain, with valid certificates,
@@ -14,6 +30,11 @@ should not be afraid of a terminal.
 > This is a private project for one server at home, with a small number of
 > users. Every release passes an automatic test of the whole installation.
 > Read the notes of a major release before you install it, and keep a backup.
+
+> [!IMPORTANT]
+> **Made for your home network.** The apps are reachable from your LAN, or from
+> outside through a VPN, for example the one built into your router. The VPN is
+> not part of this project. Do not forward ports from the internet to the server.
 
 ## Goals
 
@@ -60,8 +81,7 @@ is a **finished, tested system** made of a few selected apps:
   without this project.
 
 **The price for that:** the choice of apps is small and opinionated, there is no
-app store, changes are made in a file and not with a mouse, and the apps can
-only be reached from your home network. If you want to
+app store, and changes are made in a file and not with a mouse. If you want to
 try out many apps with one click, one of the projects below suits you better.
 
 ---
@@ -255,3 +275,9 @@ The following items are explicitly **out of scope** for this project:
 - Long-term in-place OS upgrades without reprovisioning
 
 The guiding principle is **rebuild over repair**: if the system drifts, it should be reinstalled and redeployed automatically rather than manually fixed.
+
+## License
+
+[MIT](LICENSE). The font of the web pages, Figtree, has its own license
+([OFL](roles/platform/dashboard/files/brand/figtree-OFL.txt)); the apps keep the
+licenses of their projects.

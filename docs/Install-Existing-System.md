@@ -52,9 +52,10 @@ start it again. Then go on with [step 10 of the Quickstart](Quickstart.md#10-sig
 
 - Leave out what needs your home: AirPlay (`shairportsync`), the backup to a NAS
   in your network, and `technitium`. **Never offer DNS to the internet.**
-- The A records point to the server's public address.
-- Open only 443/tcp and 80/tcp, and SSH, in the firewall of the provider. The
-  sites can then be reached by everybody, so use `authelia` with good passwords.
+- This project is made for a home network. Do not open the web ports to the
+  internet: connect to the server through a VPN of your own, let the A records
+  point to its address in that VPN, and allow only the VPN and SSH in the firewall
+  of the provider.
 - 4 GB of memory and 2 processors are the minimum for Immich and Paperless.
 
 ## Remove it again
