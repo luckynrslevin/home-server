@@ -145,7 +145,7 @@ What sets this project apart from most other home server projects:
 
 | | **This project** | Most other home server projects |
 |---|---|---|
-| **Setup** | ✅ One configuration script asks all necessary questions and saves everything in one file; the installation from that file is fully automatic. You get a running, usable system: upload your documents and photos, and seamlessly connect the Paperless and Immich apps on your iPhone | Install the operating system, then a home server platform, add the apps one by one, set up and connect the reverse proxy and certificates, add single sign-on to avoid multiple accounts and logins, and take care of the backup yourself |
+| **Setup** | ✅ One configuration script asks all necessary questions and saves everything in one file; the installation from that file is fully automatic. You get a running, usable system: upload your documents and photos, and seamlessly connect the Paperless and Immich apps on your iPhone | Install the operating system, then a home server platform, add the apps one by one, set up and connect the reverse proxy and certificates, add single sign-on to avoid multiple accounts and logins, take care of the backup, and handle minor app updates and major release changes, including possible migrations, yourself |
 | **Reverse proxy and certificates** | ✅ Built in: every app gets its own address with a publicly trusted certificate, no open ports | Apps on port numbers, self-made certificates to trust on each device, or a proxy to set up yourself |
 | **Sign-in** | ✅ One login for all apps | An account in every app |
 | **Updates** | ✅ Automatic installation of minor releases at night; major ones on your click, after a backup | By hand, or automatic without a way back |
