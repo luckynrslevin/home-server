@@ -137,53 +137,21 @@ This list is generated from the [open `planned-app` issues](https://github.com/l
 
 ## Alternatives & Comparison
 
-Side-by-side feature matrix, checked in December 2026 against the projects' own
-pages (Coolify 4.7, umbrelOS 2.1, CasaOS 0.4, YunoHost 12). These projects move
-fast: open an issue or PR if a rating looks off or your favourite is missing.
+What sets this project apart from most other home server projects:
 
-**Legend:** **+** delivered out of the box · **o** partial /
-manual / requires extra setup · **−** absent or actively contrary
+| | **This project** | Most other home server projects |
+|---|---|---|
+| **Setup** | ✅ One file and a USB stick: operating system and apps, without a question | Install the operating system, then click the apps together |
+| **Isolation** | ✅ Rootless containers, a Linux user of its own for each app | Containers run by one service with root rights |
+| **Certificates** | ✅ Publicly trusted for every app, no open ports | None, self-made ones to trust on each device, or your own work |
+| **Sign-in** | ✅ One login for all apps | An account in every app |
+| **Backup** | ✅ Every night, encrypted, databases included, with the matching app versions | Partial, or yours to set up |
+| **Restore** | ✅ The whole server on new hardware, tested before each release | Manual steps |
+| **Updates** | ✅ Minor releases at night; major ones on your click, after a backup | By hand, or automatic without a way back |
+| **Administration** | ✅ Plain systemd and Ansible, readable without this project | A control panel of its own that holds the setup |
 
-| Feature | **This project** | [**Coolify**](https://coolify.io) | [**Umbrel**](https://umbrel.com) | [**CasaOS**](https://casaos.io) | [**YunoHost**](https://yunohost.org) |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Polished web UI for daily ops | o | + | + | + | + |
-| Curated application catalog (one-click install) | o | + | + | + | + |
-| One sign-in for the installed apps | o <br>*(optional Authelia: OIDC or login gate)* | − | o | − | + |
-| Ready-made VPS image at common hosters | − | + | o | o | o |
-| One-command install of the *whole* stack | + | o | + | + | + |
-| Whole server described in one file | + | − | − | − | − |
-| HTTPS for every service with publicly trusted certificates | + | o | o | − | + |
-| **Rootless / per-app-user isolation by default** | + | − | − | − | o |
-| Per-app systemd integration (`systemctl`, `journalctl`, dep ordering) | + | − | − | − | + |
-| Automatic container/app release updates | + | − | − | − | o |
-| Automatic OS security updates | + | − | o | o | o |
-| Built-in scheduled backup workflow | + | o | + | − | o |
-| Restore of the whole server on new hardware | + | o | + | − | + |
-| No control panel service to run and secure | + | − | − | − | − |
-| Easy to extend with services *outside* the catalog | + | + | o | + | o |
-| Ready-made hardware appliance you can buy | − | − | + | o | − |
-
-**Notes worth flagging:**
-
-- **Coolify** is built to deploy your own applications, not to be a home server
-  for photos and documents. It schedules backups of databases and volumes; its
-  [instance backup](https://coolify.io/docs) covers settings, not the data of your
-  apps. Containers run with root rights
-  ([rootless is a feature request](https://github.com/coollabsio/coolify/issues/2387)).
-- **Umbrel** has grown a lot with umbrelOS 2: hourly encrypted
-  [backups with restore on a new device](https://umbrel.com/umbrelos/backups),
-  local HTTPS, and a login in front of apps. Its certificates come from an
-  authority of its own, so each device has to
-  [trust it](https://umbrel.com/support/getting-started/security-and-privacy).
-  Updates are installed when you say so.
-- **CasaOS** is in [maintenance](https://github.com/IceWhaleTech/CasaOS/discussions/2386);
-  its makers work on their successor ZimaOS. Backup is a
-  [feature request](https://github.com/IceWhaleTech/CasaOS/discussions/175).
-- **YunoHost** is different: apps are not containers but system packages, each
-  with a system user of its own, behind a shared sign-on
-  ([what it is](https://doc.yunohost.org/admin/what_is_yunohost/)). That gives
-  built-in SSO and systemd integration, but no strict isolation between apps.
-  Updating apps and scheduling backups take a manual step or an extra app.
+If you would rather try many apps with one click, a project with an app store
+suits you better.
 
 ---
 
