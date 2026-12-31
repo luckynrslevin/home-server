@@ -15,16 +15,16 @@ pattern. Each represents a potential future role in this repo.
 | App | Stars | Category | Status in this repo | Notes |
 |---|---|---|---|---|
 | **Home Assistant** | 86k | Home automation | Planned | #1 on GitHub by contributors (Octoverse 2024). Open Home Foundation (nonprofit). Nabu Casa sells hardware + cloud services to fund development. |
-| **Immich** | 96k | Photo backup | — | Fastest-growing self-hosted app. Google Photos replacement. Heavy stack (PostgreSQL, Redis, ML). |
+| **Immich** | 96k | Photo backup | **Deployed** | Fastest-growing self-hosted app. Google Photos replacement. Heavy stack (PostgreSQL, Redis, ML). |
 | **Uptime Kuma** | 85k | Monitoring | Planned | Simple uptime monitoring. Same dev as Dockge. Lightweight, single container. |
 | **Grafana** | 73k | Observability | Planned (IoT stack) | Dashboarding, industry standard. Part of planned Mosquitto + InfluxDB + Grafana + Telegraf stack. |
 | **Prometheus** | 63k | Monitoring | Planned (IoT stack) | Metrics collection. CNCF project. Often paired with Grafana. |
 | **Traefik** | 62k | Reverse proxy | — | Auto-HTTPS via Let's Encrypt, cloud-native. Would consolidate all service ports behind 80/443. |
 | **Vaultwarden** | 55k | Passwords | — | Lightweight Bitwarden-compatible server. Single container, simple deployment. |
-| **Pi-hole** | 51k | DNS | **Deployed** | Ad-blocker. Already running as rootless container with DNS port forwarding (53 → 1053). |
+| **Pi-hole** | 51k | DNS | Replaced | Ad-blocker. Replaced by Technitium DNS, which also resolves names itself. |
 | **Jellyfin** | 50k | Media server | — | Free media server. "Won the media server wars" post-Plex pricing drama. Needs GPU passthrough for transcoding. |
 | **Nextcloud** | 35k | Productivity | — | Files, calendar, contacts. Heavy stack (PostgreSQL/MariaDB, Redis, web server). |
-| **Authentik** | 21k | SSO/Identity | — | Modern identity provider. SAML/OAuth2/OIDC. Would provide SSO across all self-hosted services. |
+| **Authentik** | 21k | SSO/Identity | — (Authelia is used) | Modern identity provider. SAML/OAuth2/OIDC. Would provide SSO across all self-hosted services. |
 
 ---
 
@@ -258,7 +258,7 @@ as their primary deployment platform.
 
 | Tool | Requires specific HW | Custom OS | UI/UX | CLI | Container runtime | License | Active |
 |---|---|---|---|---|---|---|---|
-| **This project** | No (any x86/ARM with Fedora) | No (Fedora Server) | No GUI | Ansible CLI | Podman (rootless, Quadlets) | MIT | Yes |
+| **This project** | No (any x86-64 PC) | No (AlmaLinux 10) | No GUI | Ansible CLI | Podman (rootless, Quadlets) | MIT | Yes |
 | **Umbrel** | No (but sells own HW) | Yes (umbrelOS) | Polished web UI, app store | Limited | Docker (rootful) | PolyForm NC (restricted) | Yes |
 | **Runtipi** | No | No (runs on Ubuntu/Debian) | Clean web UI, app store | CLI for install | Docker (rootful) | GPL-3.0 | Yes |
 | **CasaOS / ZimaOS** | No (but sells Zima HW) | No (installs on Debian/Ubuntu) | Easiest web UI | Limited | Docker (rootful) | Apache 2.0 | Yes (evolving to ZimaOS) |

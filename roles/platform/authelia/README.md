@@ -23,14 +23,14 @@ can also [add a user on the dashboard](../../../docs/SSO-Bootstrap.md#add-a-user
 
 ## What is protected
 
-The dashboard and every Caddy route with `sso: true` (Pi-hole,
-Syncthing). Pi-hole and Syncthing have `admin_only: true`: only the group
+The dashboard and every Caddy route with `sso: true` (Technitium,
+Syncthing). Technitium and Syncthing have `admin_only: true`: only the group
 `admins` gets in. Every app keeps its own login as well, because containers and
 local users on the server reach the app ports without passing Caddy. Their
-passwords are in the config file (`pihole_admin_password`,
+passwords are in the config file (`technitium_admin_password`,
 `syncthing_admin_password`). `sso_bypass` lists path regexes left open (health checks).
 Routes are changed with `caddy_reverse_proxy_services_override`, e.g.
-`{ subdomain: music, sso: false }`; the dashboard with
+`{ subdomain: syncthing, sso: false }`; the dashboard with
 `caddy_dashboard_sso: false`.
 
 Caddy removes Authelia's session cookie from requests before it passes them to

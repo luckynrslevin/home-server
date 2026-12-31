@@ -16,8 +16,9 @@ guarantee.
 
 | Distro | Notes |
 |---|---|
-| **Fedora Server** (any current release) | Default repo already ships podman 5; nothing extra needed. |
-| **AlmaLinux 9 / Rocky 9 / CentOS Stream 9 / RHEL 9** | 9.4+ ships podman 5.x in stock `appstream`. No extra repo needed by default. Set `os_base_podman_extra_repo: "rhcontainerbot/podman-next"` only if you want the upstream pre-release COPR (currently 6.0.0-dev). |
+| **AlmaLinux 10** (also Rocky, CentOS Stream, RHEL) | What the USB stick installs and the end-to-end test uses. Ships podman 5. |
+| **Fedora Server** | Ships podman 5. Not tested regularly. |
+| **AlmaLinux 9 / Rocky 9 / CentOS Stream 9 / RHEL 9** | Not tested regularly. 9.4+ ships podman 5.x in stock `appstream`. Set `os_base_podman_extra_repo: "rhcontainerbot/podman-next"` only if you want the upstream pre-release COPR (currently 6.0.0-dev). |
 
 ## Tasks (in order, all idempotent)
 
@@ -42,8 +43,6 @@ guarantee.
    DHCP / NetworkManager provides. Opt in to fixed upstreams
    (optionally DNS-over-TLS) with `os_base_dns_servers`; os-base then
    installs `systemd-resolved` and routes every query through them.
-   Pi-hole hosts get their own `20-pihole.conf` from the pihole role,
-   independent of this setting.
 
 ## Variables
 
@@ -84,12 +83,3 @@ which server answers):
 resolvectl query ghcr.io
 resolvectl status | grep -A3 "Global"
 ```
-
-## Deferred work (separate PRs)
-
-- Refactor the 7 service roles that duplicate the rootless-user +
-  linger + per-user `podman-auto-update.timer` block. Move that
-  pattern into a reusable `tasks/create_rootless_user.yml` here and
-  have service roles `include_tasks` it.
-- Add Debian/Ubuntu support (alternate task file gated on
-  `ansible_os_family`). Not needed yet — every host runs RHEL family.

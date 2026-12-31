@@ -53,7 +53,7 @@ smtp_from: you@example.com
 
 # --- Caddy ---
 caddy_domain: home.example.com      # sites become <name>.home.example.com
-caddy_acme_provider: dode           # see docs/Setup-Guide/01-DNS-provider.md
+caddy_acme_provider: dode           # see docs/DNS-Provider.md
 caddy_acme_token: <API token of the DNS provider>
 # Test hosts only: staging certificates, not trusted by browsers.
 # caddy_acme_ca: https://acme-staging-v02.api.letsencrypt.org/directory
@@ -75,7 +75,7 @@ technitium_oidc_client_secret: <generated>
 # --- Backup ---
 backup_nas_hostname: nas
 backup_nas_ip: 192.0.2.20
-backup_nas_volume: /volume1
+backup_nas_volume: /srv/storage
 backup_time: '02:00:00'
 # Without it the backups cannot be read. Keep a copy off the server.
 backup_restic_password: <generated>

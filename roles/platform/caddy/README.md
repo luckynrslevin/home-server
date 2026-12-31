@@ -61,7 +61,7 @@ in `defaults/main.yml` is the source of truth):
 | `duckdns` | `caddy_acme_token` (key `api_token`) | Free `*.duckdns.org`; one TXT at a time. |
 | `ionos`, `inwx`, `netcup`, `porkbun` | `caddy_acme_credentials` | Several values — keys as in the respective `caddy-dns/<name>` module docs. |
 
-Setup per provider (token, A records): [docs/Setup-Guide/01-DNS-provider.md](../../../docs/Setup-Guide/01-DNS-provider.md).
+Setup per provider (token, A records): [docs/DNS-Provider.md](../../../docs/DNS-Provider.md).
 
 **Credentials never land in files.** Each value becomes a Podman
 secret `caddy_acme_<key>` of the `webproxy` user, the quadlet maps it
@@ -140,9 +140,6 @@ LAN IP. Public A records at the provider do this everywhere; in
 addition the pihole role's wildcard local-DNS fragment answers
 `<caddy_domain>` and `*.<caddy_domain>` locally — see
 [roles/pihole/README.md](../pihole/README.md#wildcard-local-dns-for-the-caddy-acme-domain).
-
-For roaming Tailscale clients, see
-[docs/Tailscale-DNS-Setup.md](../../../docs/Tailscale-DNS-Setup.md).
 
 ## Secrets
 
