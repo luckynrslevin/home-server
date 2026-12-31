@@ -2,11 +2,15 @@
 
 Optional one-time setup for users who want to reach the homeserver
 **from anywhere** (café Wi-Fi, mobile data, hotel) using the same
-URLs as on the home LAN — `https://paperless.<sub>.dedyn.io/` etc.
+URLs as on the home LAN — `https://paperless.<domain>/` etc.
+
+> [!IMPORTANT]
+> The role `os-tailscale` does not support **AlmaLinux 10** yet. This guide is
+> for hosts with Fedora or AlmaLinux 9.
 
 This guide assumes:
 
-- You've completed the [Setup Guide](Setup-Guide/README.md) — the
+- You've completed the [Quickstart](Quickstart.md) — the
   homeserver is deployed, dashboards are reachable on your LAN.
 - Tailscale is installed on the homeserver (the `os-tailscale` role
   is in your `platform_services` list with `tailscale_enabled: true`)
@@ -20,10 +24,10 @@ road:
 
 | Where you are | Tailscale on? | URL works? | Why |
 |---|---|---|---|
-| Home LAN | — | ✅ | Technitium on the homeserver resolves `*.<sub>.dedyn.io` to the homeserver's LAN IP. |
+| Home LAN | — | ✅ | Technitium on the homeserver resolves `*.<domain>` to the homeserver's LAN IP. |
 | Public Wi-Fi | ❌ | ❌ | Public DNS resolves to the LAN IP, which isn't routable from the internet. |
 | Public Wi-Fi | ✅ | ❌ *(without this guide)* | Tailscale uses the laptop's local DNS, which goes to public DNS and lands on the same unreachable LAN IP. |
-| Public Wi-Fi | ✅ | ✅ *(after this guide)* | Tailscale's split-DNS forwards `*.dedyn.io` to your homeserver's DNS server, which returns the LAN IP. The homeserver's tailnet subnet route delivers the packet over the tunnel. |
+| Public Wi-Fi | ✅ | ✅ *(after this guide)* | Tailscale's split-DNS forwards `*.<domain>` to your homeserver's DNS server, which returns the LAN IP. The homeserver's tailnet subnet route delivers the packet over the tunnel. |
 
 ## Step 1 — Confirm the homeserver advertises its LAN subnet
 
@@ -54,8 +58,7 @@ the relevant queries.
    route from Step 1, and the route's no good if you can't resolve
    the name in the first place.
 4. **Important**: tick **Restrict to domain** and enter
-   `<your-subdomain>.dedyn.io` (or just `dedyn.io` if you want all
-   deSEC subdomains routed). This is the **Split DNS** mode — only
+   `<domain>`. This is the **Split DNS** mode — only
    queries for that domain go to your homeserver; everything else uses
    the device's normal DNS. **Do not** tick "Override local DNS"
    unless you specifically want all your tailnet devices' DNS
@@ -69,22 +72,22 @@ phone hotspot), open a terminal:
 
 ```bash
 # 1. Confirm name resolution goes to the LAN IP via the homeserver.
-dig +short paperless.<your-subdomain>.dedyn.io
+dig +short paperless.<domain>
 # Expected: 192.168.1.<homeserver>  (your home LAN IP)
 
 # 2. Confirm reachability via the subnet route.
-ping -c 2 paperless.<your-subdomain>.dedyn.io
+ping -c 2 paperless.<domain>
 # Expected: replies from the homeserver
 ```
 
-Then open `https://paperless.<your-subdomain>.dedyn.io/` in a
+Then open `https://paperless.<domain>/` in a
 browser. Same URL, same green padlock, no warnings. ✅
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `dig` returns the public deSEC IP, not the LAN IP | Split-DNS rule isn't matching the domain you queried | Re-check the **Restrict to domain** field — it must be `<sub>.dedyn.io` (with subdomain) or `dedyn.io` (broad). |
+| `dig` returns nothing or another address | Split-DNS rule isn't matching the domain you queried | Re-check the **Restrict to domain** field — it must be `<domain>`. |
 | `dig` returns the LAN IP but the connection times out | Subnet route not approved | Step 1 — the LAN CIDR's checkbox must be ticked in the homeserver's machine settings. |
 | Resolution works but the cert is wrong | Browser is using its own DNS-over-HTTPS, bypassing Tailscale | Disable DoH in the browser, or use a different browser. |
 | Everything works on iOS/macOS but not on Android | Android caches DNS aggressively | Toggle airplane mode off/on, or restart the Tailscale app. |

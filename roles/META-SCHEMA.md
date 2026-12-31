@@ -21,9 +21,6 @@ What a service brings with it. No per-service code lives anywhere else:
 | `side_effects` | yes | Users, routes and clients the role brings with it. |
 | `on_remove` | yes | What `homeserver.sh remove` cleans up. |
 
-`playbooks` and `vault` in existing files are left over from the old setup;
-nothing reads them.
-
 ## `inventory_vars[]`
 
 | `type` | Extra fields | Value |

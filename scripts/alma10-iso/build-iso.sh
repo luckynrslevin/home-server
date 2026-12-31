@@ -111,7 +111,7 @@ if user == "root":
     sys.exit("ERROR: install_user must not be root (homeserver.sh refuses root)")
 model  = check("install_model", r"-|[A-Za-z0-9][A-Za-z0-9 ._-]{2,}", "-")
 for k in ("caddy_domain", "caddy_acme_token", "smtp_username", "smtp_password", "home_server_release"):
-    if not c.get(k):
+    if not c.get(k) and not (k == "caddy_acme_token" and c.get("caddy_acme_credentials")):
         sys.exit(f"ERROR: {k} missing in {conf_path} — run homeserver-config.sh {conf_path}")
 
 net = f"network --device=link --activate --onboot=yes --hostname={host}"

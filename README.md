@@ -1,11 +1,14 @@
 # Accelerate your journey to privacy and owning your data <br>Build your own private ecosystem.
 
-> [!WARNING]
-> **Work in progress — not ready for production use yet.**
-> The project is under active development and as of now it's not
-> exactly working as described. The architecture, role
-> contracts, inventory layout, and even the platform_services + apps lists
-> still change without warning between commits.
+➡️ **New here? The [Quickstart](docs/Quickstart.md) leads you step by step from an
+empty mini PC to your own server.**
+
+![The dashboard: every service with its status and last backup](docs/img/Dashboard.png)
+
+> [!NOTE]
+> This is a private project for one server at home, with a small number of
+> users. Every release passes an automatic test of the whole installation.
+> Read the notes of a major release before you install it, and keep a backup.
 
 ## Objective
 
@@ -38,7 +41,7 @@ Oh, the Paperless team has been busy and meanwhile released several new versions
 - **Having proper backup in place I can rely on**
 - **Continuously deploy functional and security relevant updates for the whole system**
 
-**However, you will still require IT expertise to use the project**
+**You do not need to be a Linux expert: the [Quickstart](docs/Quickstart.md) explains every step. You should not be afraid of a terminal, though.**
 
 ### Design principles
 
@@ -57,7 +60,7 @@ What "opinionated, end-to-end" means concretely:
   - Rootless containers first — each rootless application runs as its own dedicated Linux user
   - Rootful containers only where rootless is not feasible, and always hardened
   - Caddy is the mandatory front door — every web UI reached via `https://<subdomain>.<caddy_domain>` with real Let's Encrypt certificates issued via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun); per-service HTTP ports are not exposed on the LAN, and no per-device CA install is ever needed
-  - Use tailscale to create a virtual network accross your devices to be able to access services on your homeserver independent from your location and network access point
+  - Optional: a [Tailscale](https://tailscale.com) network to reach the services from anywhere, without opening a port (not yet on AlmaLinux 10)
 - **Operational consistency**
   - Fully automatic reinstall from scratch, including restore of configuration and data
   - All applications fully integrated with systemd (start, stop, reboot)
@@ -83,7 +86,7 @@ manual / requires extra setup · **−** absent or actively contrary
 | Ready-made VPS image at common hosters | − | + | o | o | o |
 | One-command install of the *whole* stack | + | o | + | + | + |
 | Mandatory HTTPS for every service via real Let's Encrypt certs | + | o | o | − | + |
-| Tailscale / mesh-VPN integration first-class | + | o | + | o | − |
+| Tailscale / mesh-VPN integration first-class | o <br>*(not yet on AlmaLinux 10)* | o | + | o | − |
 | **Rootless / per-app-user isolation by default** | + | − | − | − | o |
 | Per-app systemd integration (`systemctl`, `journalctl`, dep ordering) | + | − | − | − | + |
 | Automatic container/app release updates | + | − | − | − | o |
@@ -130,7 +133,7 @@ homeserver:
 
 
 
-Use **Tailscale** to create a **virtual network across your devices and the homeserver** to be able to access the services running on homeserver, independent from the location and network access point your device is connected. NAS server can be omittet but still needs network access to the homeserver for backup und restore operations.
+Optionally, **Tailscale** connects your devices and the homeserver in a **virtual network**, so that the services can be reached from anywhere. The NAS does not have to be part of it; it only needs to be reachable from the homeserver for backup and restore. The role does not support AlmaLinux 10 yet.
 
 ![Tailscale architecture](docs/diagrams/tailscale.svg)
 
@@ -141,8 +144,7 @@ Use **Tailscale** to create a **virtual network across your devices and the home
 
 ### 1. Base Operating System – AlmaLinux
 
-AlmaLinux is used (version 10 by the unattended install and the end-to-end test;
-the manual install guides use version 9) as the foundational operating system due to:
+AlmaLinux 10 is the operating system, installed by the USB stick and used by the end-to-end test, due to:
 - A long, predictable lifecycle (10 years per major release)
   with no surprise feature churn between minor versions
 - Bug-for-bug compatibility with RHEL — every operational pattern,
@@ -150,7 +152,7 @@ the manual install guides use version 9) as the foundational operating system du
 - Strong SELinux integration out of the box
 - Mature container tooling — **podman ≥ 5** with native systemd
   **quadlet** unit support and rootless containers, shipped in stock
-  `appstream` from AL 9.4 onward (no third-party COPR required)
+  `appstream` (no third-party COPR required)
 - **nfs-utils** in stock `baseos` — every host gets the
   `mount.nfs` helper needed for the backup and restore
   flows
@@ -222,28 +224,26 @@ The guiding principle is **rebuild over repair**: if the system drifts, it shoul
 
 ## Getting Started
 
-➡️ **[Setup Guide](docs/Setup-Guide/README.md)** — five short
-pages, ~50–90 min total, takes you from "I just heard about this
-project" to "I'm logged into my dashboard over HTTPS with a green
-padlock". Each step has time estimates and a progress bar.
+| | |
+|---|---|
+| **[Quickstart](docs/Quickstart.md)** | Your first server, step by step: domain, USB stick, installation, first backup. About an hour of your time, plus waiting. |
+| [Install on an existing system](docs/Install-Existing-System.md) | A rented server, a virtual machine or a system you installed by hand |
+| [Unattended install](scripts/alma10-iso/README.md) | Reference for the USB stick and the config file |
+| [Releases](docs/Releases.md) | How updates arrive, and the way back |
+| [Restore](roles/platform/backup/README.md#restore) | Get data back, or move to new hardware |
+| [Single sign-on](docs/SSO-Bootstrap.md) | Accounts and what they may do |
 
-Prefer one long page over a wizard? See
-**[Quickstart](docs/Quickstart.md)** — same path, denser
-single-page format.
-
-Rebuilding a dedicated box from scratch? **[Unattended install](scripts/alma10-iso/README.md)**
-— one config file (kept in your password manager) → AlmaLinux 10 USB stick →
-OS install + `homeserver.sh apply` without a single question.
+More: [DNS provider](docs/DNS-Provider.md) · [mail](docs/SMTP-Setup.md) ·
+[NAS](docs/NAS-Setup.md) · [tests](docs/Testing.md) ·
+[adding a service](docs/PLATFORM-CONTRACT.md#adding-a-new-role)
 
 ---
 
 ## Services
 
-Platform foundations (always deployed) — `os-base` (system hardening,
-podman 5, dnf-automatic, systemd-resolved, swap, etc.) and
-`os-tailscale` (mesh-VPN onto the tailnet, optional subnet routing).
-These aren't web-facing services; they set the stage so the
-application roles below can run.
+Always deployed: `os-base` (packages, podman 5, automatic security updates).
+Optional: `os-tailscale` (mesh VPN; not yet on AlmaLinux 10). They have no web
+page; the services below build on them.
 
 ### Deployed
 
@@ -251,19 +251,13 @@ application roles below can run.
 |---|---|---|---|
 | **Dashboard** | Generated status page showing every deployed service, its container, related volumes and last backup time. | — (static HTML rendered on host) | — |
 | **Caddy** | Mandatory front-door reverse proxy. Issues real Let's Encrypt certs for every web UI via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun bundled). | `ghcr.io/luckynrslevin/caddy-acme:2` (custom build with bundled DNS-01 plugins) | <ul><li>`caddy-data` — LE certs (auto-renewed, not backed up)</li><li>`caddy-config` — not backed up</li><li>`caddy-etc` — not backed up</li></ul> |
-| **Authelia** | Optional single sign-on for the web UIs, with `admin` and an account per person ([docs](docs/SSO-Bootstrap.md)). | `ghcr.io/authelia/authelia` | <ul><li>`authelia-data` — backed up</li></ul> |
+| **Authelia** | Optional single sign-on for the web UIs, with `admin` and an account per person ([docs](docs/SSO-Bootstrap.md)). | `ghcr.io/authelia/authelia:4.39` | <ul><li>`authelia-data` — backed up</li></ul> |
 | **Technitium DNS** | Network-wide DNS ad/tracker blocking, local names and recursive resolution with DNSSEC, no third-party DNS server involved. Web console at `https://dns.<caddy_domain>`. Successor of Pi-hole + Unbound. | `docker.io/technitium/dns-server:15.6.2` | <ul><li>`technitium-config` — backed up</li><li>`technitium-logs` — not backed up</li></ul> |
 | **Shairport-sync** | AirPlay audio receiver for iOS/macOS devices. | `docker.io/mikebrady/shairport-sync:latest` | — (stateless) |
 | **Syncthing** | Peer-to-peer file synchronization between household devices. | `ghcr.io/syncthing/syncthing:2` | <ul><li>`syncthing-config` — backed up</li><li>`syncthing-data` — backed up</li></ul> |
-| **Immich** | Photo & video backup with iOS/Android auto-upload, timeline, albums and sharing at `https://photos.<caddy_domain>`. Machine learning (smart search, faces) is off by default (`immich_ml_enabled`). Versions are pinned, upgrades are deliberate. | <ul><li>`ghcr.io/immich-app/immich-server:v3.4.1`</li><li>`ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0`</li><li>`docker.io/valkey/valkey:9`</li><li>`ghcr.io/immich-app/immich-machine-learning:v3.4.1` (optional)</li></ul> | <ul><li>`immich-data` — backed up</li><li>`immich` (Postgres) — backed up</li><li>`immich-thumbs`, `immich-encoded-video`, `immich-ml-cache` — regenerable, not backed up</li></ul> |
+| **Immich** | Photo & video backup with iOS/Android auto-upload, timeline, albums and sharing at `https://photos.<caddy_domain>`. Machine learning (smart search, faces) is off by default (`immich_ml_enabled`). Minor versions install themselves; major versions, Postgres and Valkey change with a release of this project. | <ul><li>`ghcr.io/immich-app/immich-server:v3`</li><li>`ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0`</li><li>`docker.io/valkey/valkey:9`</li><li>`ghcr.io/immich-app/immich-machine-learning:v3` (optional)</li></ul> | <ul><li>`immich-data` — backed up</li><li>`immich` (Postgres) — backed up</li><li>`immich-thumbs`, `immich-encoded-video`, `immich-ml-cache` — regenerable, not backed up</li></ul> |
 | **Paperless-NGX** | Document management with OCR + full-text search. Optional SFTP sidecar for scanner auto-ingest (`paperless_sftp_ingest_enabled`). | <ul><li>`ghcr.io/paperless-ngx/paperless-ngx:3.6`</li><li>`public.ecr.aws/docker/library/postgres:16-trixie`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li><li>`docker.io/gotenberg/gotenberg:8`</li><li>`docker.io/atmoz/sftp:latest`</li></ul> | <ul><li>`paperless-data` — backed up</li><li>`paperless-export` — backed up</li><li>`paperless-redis-data` — backed up</li><li>`paperless-media` — backed up</li><li>`paperless` (Postgres) — backed up</li><li>`paperless-consume`, `paperless-sftp-*` — runtime, not backed up</li></ul> |
 | **Backup** | Host-side service. Encrypted nightly backup of every service to the NAS with restic (default 02:00), driven by the per-role `backup_manifest`. | — (no container — runs as a systemd timer) | — |
-
-The dashboard, generated on the host and served by Caddy, gives you a
-single page with status / images / volumes / last-backup time for
-every deployed service:
-
-![Sample dashboard](docs/img/Dashboard.png)
 
 ### Planned applications / features
 

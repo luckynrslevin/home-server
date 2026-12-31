@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Ansible automation for a single-host home server (Fedora Server on `homeserver`). Every workload runs in podman containers via systemd quadlets. There is no orchestrator — all "deployment" is `ansible-playbook` against one host. The guiding principle is **rebuild over repair**: roles are written so a from-scratch reinstall + restore-from-backup is the supported recovery path, not in-place fixes.
+Ansible automation for a single-host home server (AlmaLinux 10; Fedora and AlmaLinux 9 are not tested regularly). Every workload runs in podman containers via systemd quadlets. There is no orchestrator — all "deployment" is `ansible-playbook` against one host. The guiding principle is **rebuild over repair**: roles are written so a from-scratch reinstall + restore-from-backup is the supported recovery path, not in-place fixes.
 
 ## One config file per host
 
@@ -107,5 +107,5 @@ Most app roles ship a `tasks/verify.yml` that asserts the service actually works
 - Image tags name the major version (`:12`) and the quadlet sets `AutoUpdate=registry`: fixes arrive on their own, a new major version is a reviewed change. Where a project has no such tag, use the closest one it publishes that still gets fixes (`:3.6`; `:latest` for shairport-sync, which keeps no data). Databases also name the OS release (`postgres:16-trixie`). A daily workflow (`scripts/check_images.py`) reports newer versions in an issue labelled `container-updates`; containers that belong to an app are compared with that app's own compose file.
 - Releases reach the hosts on their own: minor ones at night, major ones through a button on the dashboard (`scripts/releases.py`, `docs/Releases.md`). Anything that converts data or has no simple way back is a major release.
 - Container images default to GHCR mirrors where available to dodge anonymous Docker Hub rate limits.
-- LAN IPs that other roles depend on (the home server itself, the NAS) must be set as DHCP reservations on the router. See README "Network prerequisites".
+- LAN IPs that other roles depend on (the home server itself, the NAS) must be set as DHCP reservations on the router. See `docs/Quickstart.md`, step 2.
 - Dev workflow: GitHub issue → branch → implement → document → PR → user review → merge. Don't push to `main` directly.

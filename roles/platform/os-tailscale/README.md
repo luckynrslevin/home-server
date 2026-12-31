@@ -17,6 +17,10 @@ home LAN to roaming Macs / iPhones / Linux laptops.
 | Fedora (any current release) | `pkgs.tailscale.com/stable/fedora` |
 | AlmaLinux 9 / Rocky 9 / CentOS Stream 9 / RHEL 9 | `pkgs.tailscale.com/stable/rhel/9` |
 
+> [!IMPORTANT]
+> **AlmaLinux 10 is not supported yet**, so this role cannot be used on a host
+> installed from the USB stick.
+
 Other distros: the role refuses to run. Tailscale ships its own RPMs
 so no COPR / EPEL is involved.
 
@@ -50,7 +54,7 @@ See `defaults/main.yml`. Common knobs:
 | `os_tailscale_advertise_routes` | `[]` | List of CIDRs to advertise as subnet routes (e.g. `["192.168.1.0/24"]`). Routes also need approval in the admin console. |
 | `os_tailscale_tags` | `[]` | Tags to apply at first login, e.g. `["tag:server"]`. Must be pre-declared in the tailnet ACL. |
 | `os_tailscale_advertise_exit_node` | `false` | Set true to offer this node as an exit node. |
-| `os_tailscale_accept_dns` | `true` | Accept the tailnet's DNS push (MagicDNS, override resolvers). Lets homeserver-hosted Pi-hole serve the whole tailnet when configured in admin DNS settings. |
+| `os_tailscale_accept_dns` | `true` | Accept the tailnet's DNS push (MagicDNS, override resolvers). Lets the DNS server on homeserver serve the whole tailnet when configured in admin DNS settings. |
 | `os_tailscale_accept_routes` | `true` | Accept routes advertised by other nodes. Required if you want to reach LANs subnet-routed through other tailnet nodes. |
 | `os_tailscale_ssh` | `false` | Enable Tailscale-mediated SSH (replaces public-key auth with tailnet identity). Off by default — opt in per host. |
 
@@ -99,12 +103,10 @@ device.
 
 ## Common follow-ups
 
-- **Use homeserver's Pi-hole as the tailnet resolver** — admin console →
+- **Use homeserver's DNS server as the tailnet resolver** — admin console →
   DNS → add homeserver's Tailscale IP → "Override local DNS." Now
-  `*.homeserver.lan` resolves on every tailnet device, anywhere.
+  `*.<caddy_domain>` resolves on every tailnet device, anywhere.
 - **Subnet routing for the home LAN** — set
   `os_tailscale_advertise_routes: ["192.168.1.0/24"]`, run the
   role, approve in admin console. Mac/iPhone via Tailscale can
   then reach `192.168.1.x` directly.
-- **Replace `caddy_domain: homeserver.lan` with a real public name** —
-  not required, just an option once tailnet covers all clients.

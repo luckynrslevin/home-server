@@ -28,7 +28,7 @@ their owners.
 | `backup_alert_recipient`       | `{{ smtp_from }}`      | Email address that receives failure alerts.                        |
 | `backup_keep_daily`, `backup_keep_weekly`, `backup_keep_monthly` | `7`, `4`, `6` | How many backups are kept for each app. |
 
-Override all NAS variables per-host in inventory.
+The setup script asks for the NAS and the time.
 
 > **`backup_nas_ip` must be a reserved address** — pin it on your
 > router (DHCP reservation by MAC). Lease drift will silently

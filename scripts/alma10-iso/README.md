@@ -1,5 +1,9 @@
 # Unattended install: USB stick → running home server
 
+> Installing for the first time? Follow the
+> [Quickstart](../../docs/Quickstart.md). This page is the reference: what the
+> scripts do, where secrets end up, how to change a host later.
+
 One config file per host. From it, `build-iso.sh` builds an AlmaLinux 10 USB
 stick that installs the OS without questions and, on first boot, runs
 `homeserver.sh apply` on the same config.
@@ -61,7 +65,7 @@ N6005) need the **x86_64_v2** build:
 `CHECKSUM` file of the mirror.
 
 Before the first install, set up the DNS provider
-([docs/Setup-Guide/01-DNS-provider.md](../../docs/Setup-Guide/01-DNS-provider.md))
+([docs/DNS-Provider.md](../../docs/DNS-Provider.md))
 and an SMTP relay ([docs/SMTP-Setup.md](../../docs/SMTP-Setup.md)).
 
 ## 1. Create the config
@@ -129,8 +133,7 @@ needed if the installer reported that it could not wipe it; harmless otherwise).
   service (and with `--purge` its secrets) from the stored file, so update
   your master copy afterwards. `homeserver.sh upgrade` moves to the newest
   release of the current major, applies it and stores the new
-  `home_server_release` the same way. `add`, `config` and `secret` refuse to
-  run on such a host: edit the file and apply it.
+  `home_server_release` the same way.
 - Routers with DNS-rebind protection (OpenWrt, Fritz!Box) must allow the
   server's domain, see the DNS-provider guide.
 

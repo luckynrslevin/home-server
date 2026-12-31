@@ -61,7 +61,7 @@ in `defaults/main.yml` is the source of truth):
 | `duckdns` | `caddy_acme_token` (key `api_token`) | Free `*.duckdns.org`; one TXT at a time. |
 | `ionos`, `inwx`, `netcup`, `porkbun` | `caddy_acme_credentials` | Several values — keys as in the respective `caddy-dns/<name>` module docs. |
 
-Setup per provider (token, A records): [docs/Setup-Guide/01-DNS-provider.md](../../../docs/Setup-Guide/01-DNS-provider.md).
+Setup per provider (token, A records): [docs/DNS-Provider.md](../../../docs/DNS-Provider.md).
 
 **Credentials never land in files.** Each value becomes a Podman
 secret `caddy_acme_<key>` of the `webproxy` user, the quadlet maps it

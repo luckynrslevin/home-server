@@ -3,15 +3,14 @@
 A working outbound SMTP relay lets the homeserver's apps send email
 for things like:
 
+- Failed backups and failed upgrades
 - Password reset links (Paperless)
-- Alerts and audit notifications (future)
 
-The project consumes SMTP via a small set of host-level inventory
-vars (issue [#153]) — set them once per host and any role that wants
-to send mail picks them up.
+The settings are the `smtp_*` values in the config file. Every service that
+sends mail uses them.
 
 This doc walks you through the recommended provider (Mailbox.org)
-and the minimal inventory wiring.
+and the settings.
 
 > [!NOTE]
 > Self-hosting a Postfix MTA on the homeserver is **not** recommended.
@@ -129,9 +128,3 @@ If the app password leaks or the homeserver is rebuilt:
 4. Run `homeserver.sh apply <file>` on the server.
 
 The main account password is never touched.
-
----
-
-## See also
-
-- [#153](https://github.com/luckynrslevin/home-server/issues/153) — tracking issue for project-level SMTP wiring.

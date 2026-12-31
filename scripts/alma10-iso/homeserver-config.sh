@@ -203,7 +203,7 @@ for svc in installable:
 new["apps"] = apps
 
 # ------------------------------------------------------------------ DNS / TLS
-section("TLS certificates (Let's Encrypt DNS-01) — see docs/Setup-Guide/01-DNS-provider.md")
+section("TLS certificates (Let's Encrypt DNS-01) — see docs/DNS-Provider.md")
 single = ["desec", "dode", "cloudflare", "hetzner", "duckdns"]
 provider = ask("caddy_acme_provider", "DNS provider (" + ", ".join(single) + ")", "dode", "|".join(single))
 if provider == "desec":

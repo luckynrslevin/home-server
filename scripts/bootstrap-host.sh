@@ -310,5 +310,5 @@ cat <<EOF
           && sudo firewall-cmd --reload
 
  Then create the config file on your laptop and apply it here, see
-        docs/Quickstart.md (scp needs -P $NEW_SSH_PORT).
+        docs/Install-Existing-System.md (scp needs -P $NEW_SSH_PORT).
 EOF

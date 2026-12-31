@@ -3,7 +3,8 @@
 `scripts/bootstrap-host.sh` runs **on the target itself** (you SSH or
 console in first) and prepares a freshly-installed RHEL-family host for
 `homeserver.sh`. Supported targets: RHEL,
-AlmaLinux, Rocky, CentOS Stream, Oracle Linux (8 or 9), and Fedora.
+AlmaLinux, Rocky, CentOS Stream, Oracle Linux and Fedora. The USB stick of the
+[Quickstart](Quickstart.md) does all of this by itself.
 The script checks `/etc/os-release` and refuses to run on anything
 else (Debian/Ubuntu/Arch/…).
 
@@ -89,8 +90,7 @@ to run from your laptop:
 4. **Close port 22** in local firewalld:
    `sudo firewall-cmd --permanent --remove-service=ssh && sudo firewall-cmd --reload`
 
-Then continue with the [Quickstart](Quickstart.md): create the config file on
-your laptop and apply it on the server.
+Then continue with [Install on an existing system](Install-Existing-System.md#install).
 
 ## Topology
 
