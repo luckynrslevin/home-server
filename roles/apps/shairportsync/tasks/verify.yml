@@ -30,18 +30,19 @@
       delay: 10
       until: _shairport_verify_running.stdout | trim == "running"
 
-    - name: Read the open firewall ports
+    - name: Read the firewall rules
       become: true
       ansible.builtin.command:
-        cmd: firewall-cmd --list-ports
+        cmd: firewall-cmd --list-all
       register: _shairport_verify_firewall
       changed_when: false
 
-    - name: Assert AirPlay and mDNS ports are open
+    - name: Assert AirPlay is open for the home network and not for everybody
       ansible.builtin.assert:
         that:
-          - item in _shairport_verify_firewall.stdout.split()
-        fail_msg: "{{ item }} is not open in the firewall"
-      loop:
-        - 7000/tcp
-        - 5353/udp
+          - >-
+            _shairport_verify_firewall.stdout_lines
+            | select('search', 'homeserver-airplay') | length == shairportsync_allowed_sources | length
+          - "'32768-60999' not in _shairport_verify_firewall.stdout"
+        fail_msg: "The firewall rules for AirPlay are not as expected"
+

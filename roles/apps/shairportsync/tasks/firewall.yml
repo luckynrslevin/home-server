@@ -1,0 +1,38 @@
+---
+# AirPlay 2 needs all high ports: it agrees on new ones for every playback. So
+# the ports stay, and only the home network may use them.
+
+- name: Describe the AirPlay ports to the firewall
+  become: true
+  ansible.builtin.copy:
+    src: airplay.xml
+    dest: /etc/firewalld/services/homeserver-airplay.xml
+    mode: "0644"
+  register: _shairportsync_service
+
+- name: Let the firewall read the description
+  become: true
+  ansible.builtin.command: firewall-cmd --reload
+  when: _shairportsync_service is changed
+  changed_when: true
+
+- name: Allow AirPlay from the home network
+  become: true
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family="{{ 'ipv6' if ':' in item else 'ipv4' }}" source address="{{ item }}"
+      service name="homeserver-airplay" accept
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ shairportsync_allowed_sources }}"
+
+# Earlier releases opened these to every address.
+- name: Close the ports that were open to everybody
+  become: true
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: disabled
+  loop: [7000/tcp, 3689/tcp, 5000/tcp, 5353/udp, 32768-60999/tcp, 32768-60999/udp, 6000-6009/udp, 319-320/udp]

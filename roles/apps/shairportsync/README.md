@@ -37,6 +37,12 @@ None.
 - **6000-6009/udp** — control protocol
 - **32768-60999/tcp** + **32768-60999/udp** — RTP audio streams
 
+AirPlay 2 agrees on new high ports for every playback, so the whole range has
+to be open. Only the home network may use it
+(`shairportsync_allowed_sources`): the server's IPv4 network and the IPv6
+link-local and unique local addresses. The ports are the firewall service
+`homeserver-airplay`.
+
 ## Endpoints
 
 No web UI. Discoverable via Bonjour mDNS as
