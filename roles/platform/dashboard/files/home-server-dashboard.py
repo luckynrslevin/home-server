@@ -954,14 +954,21 @@ def render_icon(path):
     return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="%s"/></svg>' % path
 
 
-def render_links(urls):
-    return "".join('<a href="%s" target="_blank" rel="noopener">%s</a>' % (html_escape(u["url"]), html_escape(u["label"]))
-                   for u in urls)
+def render_link(url, content):
+    return '<a href="%s" target="_blank" rel="noopener">%s</a>' % (html_escape(url), content)
 
 
-def render_card(name, text="", icon="", state="", links=""):
+def render_card(name, text="", icon="", state="", urls=()):
+    """With one address the whole card opens it, with several they are listed."""
+    urls = list(urls)
+    title = html_escape(name)
+    links = ""
+    if len(urls) == 1:
+        title = render_link(urls[0]["url"], title)
+    else:
+        links = "".join(render_link(u["url"], html_escape(u["label"])) for u in urls)
     return "<li><div class=\"name\">%s<h3>%s</h3>%s</div>%s%s</li>" % (
-        render_icon(icon), html_escape(name),
+        render_icon(icon), title,
         '<span class="quiet">%s</span>' % html_escape(text) if text else "",
         '<div class="state">%s</div>' % state if state else "",
         '<div class="open">%s</div>' % links if links else "")
@@ -978,7 +985,7 @@ def render_service_card(svc, admin):
         if svc.get("warn"):
             state += '<span class="badge warn">%s</span>' % html_escape(svc["warn"])
     return render_card(svc["name"], svc.get("text"), svc.get("icon"), state,
-                       render_links(u for u in svc["urls"] if admin or not u["admin_only"]))
+                       [u for u in svc["urls"] if admin or not u["admin_only"]])
 
 
 def render_cards(title, cards):
@@ -1022,7 +1029,7 @@ def external_links(entries, caddy_domain, admin_subdomains=()):
 
 def render_other_devices(links):
     return render_cards("Other devices", [
-        render_card(link["name"], links=render_links([{"url": link["url"], "label": "Open"}])) for link in links])
+        render_card(link["name"], urls=[{"url": link["url"], "label": "Open"}]) for link in links])
 
 
 def render_user_page(services, generated_at, links, logout_url="", releases=None):
