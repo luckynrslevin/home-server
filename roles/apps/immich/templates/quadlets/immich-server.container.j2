@@ -18,6 +18,7 @@ Pod=immich.pod
 Volume=immich-data.volume:/data
 Volume=immich-thumbs.volume:/data/thumbs
 Volume=immich-encoded-video.volume:/data/encoded-video
+Volume=immich-cache.volume:/cache
 Volume={{ immich_home }}/immich/immich.json:/config/immich.json:ro,Z
 Volume=/etc/localtime:/etc/localtime:ro
 {% for lib in immich_external_libraries %}

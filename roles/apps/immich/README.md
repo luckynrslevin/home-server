@@ -11,7 +11,7 @@ machine-learning). Successor to Ente Photos, see
 | Container | Image |
 |-----------|-------|
 | immich-server | `ghcr.io/immich-app/immich-server:<immich_version>` |
-| immich-postgres | `ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:…` |
+| immich-postgres | `ghcr.io/immich-app/postgres:19-vectorchord1.5.0` |
 | immich-valkey | `docker.io/valkey/valkey:9@sha256:…` |
 | immich-machine-learning | `ghcr.io/immich-app/immich-machine-learning:<immich_version>` — only when `immich_ml_enabled: true` |
 
@@ -29,8 +29,25 @@ major version:
    from that release's `docker-compose.yml`
    (`https://github.com/immich-app/immich/releases/download/<version>/docker-compose.yml`)
    into `immich_postgres_image` / `immich_valkey_image`.
-3. Run `ansible-playbook playbooks/immich.yml`. Verification checks that
-   the running version matches `immich_version`.
+3. Test it as a major release of this project (`docs/Releases.md`): with a
+   large library, and back.
+
+#### From v3 to v4
+
+Nothing to do by hand. `tasks/upgrade_postgres.yml` converts the database from
+PostgreSQL 14 to 19 once, with Immich's `-upgrade` image. That needs free space
+for a second copy of the database. Then Immich rebuilds its search indexes.
+
+The old database stays in the folder `14.bak` of the volume. Nothing uses it
+any more; to free the space:
+
+```bash
+sudo -iu immich podman exec immich-postgres rm -r /var/lib/postgresql/data/14.bak
+```
+
+The mobile app must be version 3 or 4. To go back, see `docs/Releases.md`. A
+backup made with v3 is restored with the release that made it, and then
+upgraded.
 
 ## Service user
 
@@ -40,7 +57,7 @@ major version:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `immich_version` | `v3` | Server + ML image tag: major version, or an exact one such as `v3.4.1`. |
+| `immich_version` | `v4` | Server + ML image tag: major version, or an exact one such as `v4.0.1`. |
 | `immich_listen_port` | `2283` | Host port Caddy reverse-proxies. Not opened in the firewall. |
 | `immich_subdomain` | `photos` | `https://<sub>.<caddy_domain>`. Keep in step with `caddy_reverse_proxy_services`. |
 | `immich_ml_enabled` | `false` | Deploy the ML container and enable smart search / face recognition / OCR. Needs several GB RAM + CPU. |
@@ -117,6 +134,7 @@ sudo su - immich -c "podman exec immich-postgres psql -U immich -d immich -c 'UP
 | `immich-postgres-data` | `/var/lib/postgresql/data` | as a dump |
 | `immich-thumbs` | `/data/thumbs` | none — regenerated |
 | `immich-encoded-video` | `/data/encoded-video` | none — regenerated |
+| `immich-cache` | `/cache` | none — filled by Immich |
 | `immich-valkey-data` | `/data` of Valkey (waiting jobs) | none |
 | `immich-ml-cache` | `/cache` (ML only) | none — models re-downloaded |
 
