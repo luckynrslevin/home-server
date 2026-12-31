@@ -130,10 +130,10 @@ if [[ -n $configured_ca && -n $restored_ca_dirs ]] \
     printf '\n'
     printf '   To use the restored cert, point Caddy at the matching CA in the config file:\n'
     if [[ "$configured_ca" == *staging* ]]; then
-        printf '     - edit  ~/.config/homeserver/config.yml\n'
+        printf '     - run   homeserver.sh edit\n'
         printf '     - remove the caddy_acme_ca line (defaults to LE production)\n'
     else
-        printf '     - edit  ~/.config/homeserver/config.yml\n'
+        printf '     - run   homeserver.sh edit\n'
         printf '     - set     caddy_acme_ca: "https://%s/directory"\n' "${restored_ca_dirs%-directory}"
     fi
     printf '     - then    homeserver.sh apply\n'

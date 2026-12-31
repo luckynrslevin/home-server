@@ -41,7 +41,8 @@ here and go on with [Install on an existing system](Install-Existing-System.md).
   Windows or a Mac, start it from an Ubuntu USB stick ("Try Ubuntu") or use a
   virtual machine that can reach a USB stick.
 - An empty USB stick with 4 GB or more. **It will be erased.**
-- A password manager. It will keep the one file that describes your server.
+- A password manager. It will keep the file that describes your server, and the
+  password of that file.
 - Access to the settings of your router.
 - Recommended: storage in your network for the backup, for example a NAS or
   another Linux computer with a large disk. Without it there is no backup.
@@ -107,7 +108,7 @@ Note the address of the storage and the path above the folder, for example
 Open a terminal on the Linux computer:
 
 ```bash
-sudo apt install git xorriso isomd5sum mtools python3-yaml openssl
+sudo apt install git xorriso isomd5sum mtools python3-yaml openssl ansible-core
 git clone https://github.com/luckynrslevin/home-server.git
 cd home-server/scripts/alma10-iso
 ```
@@ -164,10 +165,16 @@ Enter takes the answer in brackets. These questions need your attention:
 | Single sign-on accounts | A password for `admin`, who looks after the server. Then **add an account for yourself** and for each person, for everyday use. Enter generates a password. |
 | NAS hostname, IP address, path | From step 5; "NAS" stands for any storage. The host name is a short name of your choice. |
 
+The script writes two files: `~/homeserver.yml`, which is **encrypted**, and
+`~/homeserver.yml.key` with its password.
+
 > [!IMPORTANT]
-> **Save `~/homeserver.yml` in your password manager now**, as an attachment.
-> It holds all passwords in plain text. With this file you can install the
-> server again at any time. Without it, nobody can read the backups.
+> **Save BOTH files in your password manager now**, as attachments! With them you
+> can install the server again at any time. Without them, nobody can read the
+> backups.
+
+To read the file later:
+`ansible-vault view --vault-password-file ~/homeserver.yml.key ~/homeserver.yml`
 
 A wrong answer is no problem: run the script again, it offers your answers.
 [What the finished file looks like](config.example.yml)
@@ -191,8 +198,8 @@ The script asks you to type the name of the stick once more, because everything
 on it is erased.
 
 > [!CAUTION]
-> **The stick now holds ALL your passwords in plain text!** Anybody who has it
-> can read them! Do not lend it, do not leave it lying around, and use it for the
+> **The stick now holds ALL your passwords, together with the key that opens
+> them!** Anybody who has it can read them! Do not lend it, do not leave it lying around, and use it for the
 > installation right away!
 >
 > At the end of the installation the installer removes them from the stick. **If
@@ -287,16 +294,17 @@ administrator installs it with a button ([Releases](Releases.md)).
 | I want to ... | |
 |---|---|
 | add a person | form *Add a user* at the end of the dashboard ([accounts](SSO-Bootstrap.md)) |
-| add an app or change a password | run `homeserver-config.sh ~/homeserver.yml` again, save the file in the password manager, copy it to the server (`scp ~/homeserver.yml admin@192.168.1.10:`) and run there `~/home-server/homeserver.sh apply ~/homeserver.yml && rm ~/homeserver.yml` |
+| add an app or change a password | run `homeserver-config.sh ~/homeserver.yml` again, save the file in the password manager, copy it to the server (`scp ~/homeserver.yml admin@192.168.1.10:`) and run there `~/home-server/homeserver.sh apply ~/homeserver.yml && rm ~/homeserver.yml`. The server has the password already |
 | remove an app | `~/home-server/homeserver.sh remove <app>`; its data stays unless you add `--purge` |
 | get data back | [Restore](../roles/platform/backup/README.md#restore) |
-| install everything again, e.g. after a broken disk | steps 8 and 9 with the same file, then `~/home-server/homeserver.sh restore --with-media` **before** the next night |
+| install everything again, e.g. after a broken disk | steps 8 and 9 with the same two files, then `~/home-server/homeserver.sh restore --with-media` **before** the next night |
 | see all commands | `~/home-server/homeserver.sh --help` |
 
 > [!NOTE]
 > `remove`, upgrades and new users on the dashboard change the file **on the
 > server** (`~/.config/homeserver/config.yml`). Copy it to your password manager
-> afterwards: `scp admin@192.168.1.10:.config/homeserver/config.yml ~/homeserver.yml`
+> afterwards: `scp admin@192.168.1.10:.config/homeserver/config.yml ~/homeserver.yml`.
+> Its password stays the same.
 
 ## If something does not work
 
@@ -309,7 +317,8 @@ journalctl -fu homeserver-firstboot
 ```
 
 A wrong value, for example a token with a typing error, can be corrected on the
-server in `~/.config/homeserver/config.yml`. Correct your copy as well.
+server with `~/home-server/homeserver.sh edit`. Copy the file to your password
+manager afterwards (see above).
 
 | What you see | What to do |
 |---|---|

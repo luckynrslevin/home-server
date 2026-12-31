@@ -34,7 +34,7 @@ and this on your computer: `ssh-copy-id <user>@<server>`.
 On your computer:
 
 ```bash
-scp ~/homeserver.yml <user>@<server>:
+scp ~/homeserver.yml ~/homeserver.yml.key <user>@<server>:
 ssh <user>@<server>
 ```
 
@@ -42,11 +42,14 @@ On the server:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/luckynrslevin/home-server/main/homeserver.sh -o /tmp/homeserver.sh
-bash /tmp/homeserver.sh apply ~/homeserver.yml && rm ~/homeserver.yml
+bash /tmp/homeserver.sh apply ~/homeserver.yml && rm ~/homeserver.yml ~/homeserver.yml.key
 ```
 
 This asks nothing and takes about 20 minutes. If it stops, correct the cause and
 start it again. Then go on with [step 10 of the Quickstart](Quickstart.md#10-sign-in).
+
+The server keeps the file, still encrypted, and its password in
+`~/.config/homeserver/`.
 
 ## On a rented server
 

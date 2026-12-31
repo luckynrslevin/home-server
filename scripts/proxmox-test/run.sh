@@ -51,7 +51,7 @@ fi
 for f in auth.header ca.pem testvm.yml id_ed25519; do
   [[ -r "$CONF_DIR/$f" ]] || die "missing $CONF_DIR/$f"
 done
-for c in curl jq python3 ssh ssh-keygen xorriso openssl getent; do command -v "$c" >/dev/null || die "missing: $c"; done
+for c in curl jq python3 ssh ssh-keygen xorriso openssl getent ansible-vault; do command -v "$c" >/dev/null || die "missing: $c"; done
 
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/claude-proxmox-test"
 RESULTS="$CACHE/$(date +%Y%m%d-%H%M%S)"
@@ -171,7 +171,10 @@ for app in $(python3 -I -c 'import sys,yaml; print(*yaml.safe_load(open(sys.argv
 done
 
 log "building ISO from $(basename "$SRC_ISO")"
-"$BUILD" "$WORK/testvm.yml" "$SRC_ISO" -o "$WORK/$ISO_NAME" </dev/null | tee "$RESULTS/build.log"
+# The host is installed from an encrypted file, as users have it.
+cp "$WORK/testvm.yml" "$WORK/testvm.enc.yml"
+python3 "$HERE/../config_file.py" encrypt "$WORK/testvm.enc.yml"
+"$BUILD" "$WORK/testvm.enc.yml" "$SRC_ISO" -o "$WORK/$ISO_NAME" </dev/null | tee "$RESULTS/build.log"
 
 # ------------------------------------------------------------------ 2. upload
 log "uploading $ISO_NAME to $ISO_STORE"
@@ -280,6 +283,10 @@ vssh 'grep -qx "inventory = inventory/config.py" ~/home-server/ansible.cfg' \
   || die "ansible.cfg does not use the config file inventory"
 [[ "$(vssh 'stat -c %a ~/.config/homeserver/config.yml')" == 600 ]] \
   || die "stored config file is missing or not mode 600"
+[[ "$(vssh 'stat -c %a ~/.config/homeserver/config.yml.key')" == 600 ]] \
+  || die "password file of the config is missing or not mode 600"
+vssh 'head -c 15 ~/.config/homeserver/config.yml | grep -q ANSIBLE_VAULT' \
+  || die "stored config file is not encrypted"
 log "applying the stored config again"
 vssh "bash ~/home-server/homeserver.sh apply" 2>&1 | redact >"$RESULTS/apply.log" \
   || { tail -40 "$RESULTS/apply.log" >&2; die "second apply failed"; }

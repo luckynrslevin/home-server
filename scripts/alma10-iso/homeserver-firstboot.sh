@@ -3,8 +3,8 @@
 # the kickstart and run once by homeserver-firstboot.service as the admin user.
 #
 # Runs `homeserver.sh apply` on ~/.config/homeserver/config.yml (written by the
-# kickstart). The file stays there (mode 600, secrets in plaintext) for later
-# applies and upgrades; the installer's other copies of it are removed.
+# kickstart). The file stays there (mode 600, encrypted, with its password in
+# config.yml.key) for later applies and upgrades; the installer's other copies of it are removed.
 #
 # Re-run after a failure: sudo systemctl restart homeserver-firstboot
 set -euo pipefail
@@ -24,16 +24,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 for _ in $(seq 60); do [[ -d "$XDG_RUNTIME_DIR" ]] && break; sleep 2; done
 
-cfg() { python3 - "$CFG" "$1" <<'PY'
-import sys, yaml
-v = (yaml.safe_load(open(sys.argv[1])) or {}).get(sys.argv[2])
-print("" if v is None else v)
-PY
-}
-HOST="$(cfg install_hostname)"
-USER_NAME="$(id -un)"
-REF="$(cfg home_server_release)"; REF="${REF:-main}"
-[[ -n "$HOST" ]] || die "install_hostname missing in $CFG"
+REF="$(cat /var/lib/homeserver/release 2>/dev/null || true)"; REF="${REF:-main}"
 
 echo "==> waiting for network"
 for i in $(seq 90); do
@@ -43,13 +34,14 @@ for i in $(seq 90); do
 done
 
 # ------------------------------------------------------------------ install
+# Before apply: it may rewrite the file, and the copies keep the old content.
+first_b64="$(head -c 57 "$CFG" | base64 -w0)"
 echo "==> homeserver.sh apply ($REF)"
 curl -fsSL "$REPO_RAW/$REF/homeserver.sh" -o "$HOME/homeserver.sh"
 bash "$HOME/homeserver.sh" apply -r "$REF" "$CFG" </dev/null
 
 # ------------------------------------------------------------------ clean up
 echo "==> removing installer copies of the host config"
-first_b64="$(head -c 57 "$CFG" | base64 -w0)"
 sudo grep -rlsF -e "$first_b64" -e "HSKS" /root /var/log/anaconda /tmp 2>/dev/null \
     | xargs -r sudo shred -u || true
 rm -f "$HOME/homeserver.sh"

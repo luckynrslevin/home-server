@@ -3,12 +3,14 @@
 # Home Server — command-line tool on the server
 #
 # Every host is described by one config file, kept at
-# ~/.config/homeserver/config.yml (mode 600). The file is created on a
+# ~/.config/homeserver/config.yml, encrypted with ansible-vault; its password is
+# in config.yml.key next to it (both mode 600). The file is created on a
 # workstation with scripts/alma10-iso/homeserver-config.sh; the unattended
 # installer copies it to the server and runs `homeserver.sh apply` on it.
 # Run as the non-root sudo user, never as root.
 #
 #   homeserver.sh apply [<file>]      install or update from the config file
+#   homeserver.sh edit                change the stored config file
 #   homeserver.sh remove <svc> [--purge]
 #   homeserver.sh upgrade | backup | restore | uninstall
 #   homeserver.sh <svc> [<action>]    per-service helpers (roles/*/<svc>/scripts/)
@@ -17,6 +19,7 @@ set -euo pipefail
 
 INSTALL_DIR="$HOME/home-server"
 STORED="$HOME/.config/homeserver/config.yml"
+STORED_KEY="$STORED.key"
 _self_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 
 # --- Colors ---
@@ -65,7 +68,11 @@ Usage: homeserver.sh <verb> [flags]
 Verbs:
   apply [<file>]  Install or update this host from its config file. The file
                   is stored as ~/.config/homeserver/config.yml; without a
-                  file the stored copy is applied again.
+                  file the stored copy is applied again. The password of
+                  an encrypted file is taken from <file>.key, from the stored
+                  one, or asked for.
+  edit            Change the stored config file in an editor ($EDITOR);
+                  then: homeserver.sh apply
   remove <svc> [--purge]
                   Remove a service and take it out of the stored config.
                   Data volumes are kept unless --purge.
@@ -104,7 +111,7 @@ USAGE
 VERB=""
 SERVICE=""
 case "${1:-}" in
-    apply|remove|upgrade|backup|restore|uninstall)
+    apply|edit|remove|upgrade|backup|restore|uninstall)
         VERB="$1"; shift ;;
     install|add|config|secret)
         err "'homeserver.sh $1' no longer exists: every host is set up from its one config file."
@@ -115,7 +122,7 @@ case "${1:-}" in
             add|config)
                 err "Change the config file (add the service or edit its values), then: homeserver.sh apply <file>" ;;
             secret)
-                err "Secrets are in the config file: $STORED (and in your password manager)." ;;
+                err "Secrets are in the config file: homeserver.sh edit (or your password manager)." ;;
         esac
         exit 2 ;;
     ""|--help|-\?|-H)
@@ -340,10 +347,49 @@ doh_a() {
     return 1
 }
 
+# The config file may be encrypted (ansible-vault). These work without the
+# checkout, which a first install does not have yet.
+is_encrypted() { [[ "$(head -c 15 "$1")" == '$ANSIBLE_VAULT;' ]]; }
+
+# key_of <file> — the password file of an encrypted config file (the same order
+# as in scripts/config_file.py). KEY_ASKED is set if the operator typed it.
+key_of() {
+    local k
+    for k in "${HOMESERVER_VAULT_PASSWORD_FILE:-}" "$1.key" "$KEY_ASKED" "$STORED_KEY"; do
+        [[ -n "$k" && -f "$k" ]] && { readlink -f "$k"; return 0; }
+    done
+    return 1
+}
+
+# plain <file> — print the content of a config file.
+plain() {
+    if is_encrypted "$1"; then
+        ansible-vault decrypt --vault-password-file "$(key_of "$1")" --output - "$1"
+    else
+        cat "$1"
+    fi
+}
+
 # cfg <file> <key> — print a top-level value of a config file, or nothing.
 cfg() {
-    python3 -c 'import sys,yaml; v=(yaml.safe_load(open(sys.argv[1])) or {}).get(sys.argv[2]); print("" if v is None else v)' \
-        "$1" "$2"
+    plain "$1" | python3 -c 'import sys,yaml; v=(yaml.safe_load(sys.stdin) or {}).get(sys.argv[1]); print("" if v is None else v)' "$2"
+}
+
+# An encrypted file needs its password before anything can be read from it.
+KEY_ASKED=""
+need_key() {
+    local file=$1 password
+    is_encrypted "$file" || return 0
+    if ! plain "$file" >/dev/null 2>&1; then
+        [[ -t 0 ]] || { err "No password for $file: put it in $file.key"; exit 1; }
+        read -rsp "Password of the config file: " password; echo
+        KEY_ASKED=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/hs-key.XXXXXX")
+        trap 'rm -f "$KEY_ASKED"' EXIT
+        printf '%s\n' "$password" >"$KEY_ASKED"
+        HOMESERVER_VAULT_PASSWORD_FILE=$KEY_ASKED plain "$file" >/dev/null 2>&1 \
+            || { err "Wrong password."; exit 1; }
+        export HOMESERVER_VAULT_PASSWORD_FILE=$KEY_ASKED
+    fi
 }
 
 # One change of the host at a time: by hand, at night or from the dashboard
@@ -369,6 +415,7 @@ apply_config() {
         exit 1
     fi
     install_prerequisites
+    need_key "$source"
     ref="${RELEASE_FLAG:-$(cfg "$source" home_server_release)}"
     ref="${ref:-main}"
     cd "$HOME"
@@ -386,20 +433,35 @@ apply_config() {
     # Look before switching: an older release must not leave the host half-way.
     git cat-file -e "$target_obj:inventory/config.py" 2>/dev/null \
         || { err "Release '$ref' cannot be installed from a config file; nothing was changed."; exit 1; }
+    if is_encrypted "$source" && ! git cat-file -e "$target_obj:scripts/config_file.py" 2>/dev/null; then
+        err "Release '$ref' cannot read an encrypted config file; nothing was changed."; exit 1
+    fi
     if [[ "$target_obj" == origin/* ]]; then
         git checkout --quiet -B "$ref" "$target_obj"
     else
         git checkout --quiet "$target_obj"
     fi
     ok "home-server checked out at $ref"
+    [[ ! -f scripts/config_file.py ]] || ! is_encrypted "$source" \
+        || export HOMESERVER_VAULT_PASSWORD_FILE="$(key_of "$source")"
     python3 scripts/check_config.py "$source" \
         || { err "Complete the file with scripts/alma10-iso/homeserver-config.sh, then apply again."; exit 1; }
     if [[ "$source" != "$(readlink -f "$STORED")" ]]; then
         mkdir -p "$(dirname "$STORED")"
+        # The password goes along, under the name of the stored file.
+        if is_encrypted "$source" && [[ "$(key_of "$source")" != "$(readlink -f "$STORED_KEY")" ]]; then
+            install -m 600 "$(key_of "$source")" "$STORED_KEY"
+        fi
         install -m 600 "$source" "$STORED"
         ok "Config stored at $STORED"
     fi
     chmod 600 "$STORED"
+    unset HOMESERVER_VAULT_PASSWORD_FILE
+    # A plain file, from before encryption or written by hand, is encrypted here.
+    if [[ -f scripts/config_file.py ]] && ! is_encrypted "$STORED"; then
+        python3 scripts/config_file.py encrypt "$STORED"
+        ok "Config encrypted; its password is in $STORED_KEY"
+    fi
     ansible-galaxy install -r roles/requirements.yml --force >/dev/null
     write_ansible_cfg
     CADDY_DOMAIN="$(cfg "$STORED" caddy_domain)"
@@ -431,6 +493,19 @@ write_ansible_cfg() {
         -e '/^vault_password_file/d' ansible.cfg.example >ansible.cfg
     grep -q '^any_unparsed_is_failed' ansible.cfg \
         || printf '\n[inventory]\n# An unreadable config must fail, not give an empty run.\nany_unparsed_is_failed = True\n' >>ansible.cfg
+}
+
+# Change the stored config file: decrypted only while the editor is open.
+edit_config_file() {
+    require_installed
+    lock_host
+    if is_encrypted "$STORED"; then
+        ansible-vault edit --vault-password-file "$STORED_KEY" "$STORED"
+    else
+        "${EDITOR:-vi}" "$STORED"
+    fi
+    python3 scripts/check_config.py "$STORED" || { err "The file is incomplete; run homeserver.sh edit again."; exit 1; }
+    ok "Saved. Now: homeserver.sh apply — and update the copy in your password manager."
 }
 
 # The verbs below work on an installed host.
@@ -511,6 +586,10 @@ case "$VERB" in
         ;;
     apply)
         apply_config "$APPLY_FILE"
+        exit 0
+        ;;
+    edit)
+        edit_config_file
         exit 0
         ;;
     backup)
