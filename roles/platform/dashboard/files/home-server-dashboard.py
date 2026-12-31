@@ -382,10 +382,9 @@ def get_timer_next_run(user, timer_unit, rootful=False):
     prints it as a human-readable timestamp ('Mon 2026-06-01 03:00:00
     CEST'); older versions print raw microseconds. Handle both.
     """
-    cmd = _systemctl_user_cmd(
-        "systemctl --user show %s -p NextElapseUSecRealtime --value" % timer_unit,
-        user, rootful,
-    )
+    show = "systemctl %sshow %s -p NextElapseUSecRealtime --value" % ("" if rootful else "--user ", timer_unit)
+    # A system timer is asked directly: root has no user session to ask.
+    cmd = show if rootful else _systemctl_user_cmd(show, user, rootful)
     out = run_cmd(cmd, timeout=10)
     if not out:
         return None
@@ -862,7 +861,7 @@ def render_backup(status, names, active=False, next_run=None, button=False):
         failed = ' <span class="badge warn">last run failed</span>' if app.get("ok") is False else ""
         rows += ('<tr><th scope="row">%s</th><td data-label="Last successful backup">%s%s</td>'
                  '<td data-label="Size">%s</td><td data-label="Backups kept">%s</td></tr>') % (
-            html_escape(names.get(name, name)), html_escape(backup_time(success.get("time")) or "never"), failed,
+            html_escape(names.get(name, name) if names.get(name, name) != name else name.capitalize()), html_escape(backup_time(success.get("time")) or "never"), failed,
             format_size(success["size"]) if success.get("size") is not None else "—",
             html_escape(app.get("snapshots", "—")))
     table = ('<table><thead><tr><th scope="col">App</th><th scope="col">Last successful backup</th>'

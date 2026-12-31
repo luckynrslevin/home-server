@@ -69,6 +69,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "Failed" in page and "disk &lt;full&gt;" in page and "last run failed" in page and "2.0 KB" in page
     assert 'id="backup-now"' in page and "free on the storage" in page
     assert "homeserver.sh backup" in dash.render_backup(status, {}) and 'id="backup-now"' not in dash.render_backup({}, {})
+    assert ">Caddy<" in dash.render_backup({"apps": {"caddy": {}}}, {"caddy": "caddy"})
+    asked = []
+    dash.run_cmd = lambda cmd, **_: asked.append(cmd) or "Fri 2027-01-01 02:00:00 CET"
+    assert dash.get_timer_next_run(None, "home-server-backup.timer", rootful=True) == "2027-01-01 02:00"
+    assert "--user" not in asked[0], "the system's timer"
     assert "No backup has run yet" in dash.render_backup({}, {})
     assert "Interrupted" in dash.render_backup({**status, "running": True}, {}, active=False)
     assert "is running" in dash.render_backup({**status, "running": True}, {}, active=True)
