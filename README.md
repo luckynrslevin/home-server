@@ -27,7 +27,7 @@ should not be afraid of a terminal.
 ![The dashboard: every service with its status and last backup](docs/img/Dashboard.png)
 
 > [!NOTE]
-> This is a private project for one server at home, with a small number of
+> This is a project for a private home server, with a small number of
 > users. Every release passes an automatic test of the whole installation.
 > Read the notes of a major release before you install it, and keep a backup.
 
