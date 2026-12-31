@@ -12,3 +12,11 @@ shairportsync_audio_device: "/dev/snd"
 # Run tasks/verify.yml at the end of deploy: AirPlay port answering,
 # container running, firewall open. Skipped without an audio device.
 shairportsync_run_verification: true
+
+# Who may reach AirPlay: the network of the server and the IPv6 addresses that
+# never come from the internet. Add the IPv6 prefix of your provider if a
+# device connects with a public address only.
+shairportsync_allowed_sources:
+  - "{{ ansible_facts['default_ipv4']['network'] }}/{{ ansible_facts['default_ipv4']['prefix'] }}"
+  - "fe80::/10"
+  - "fc00::/7"

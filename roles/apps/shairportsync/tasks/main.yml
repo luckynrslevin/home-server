@@ -37,15 +37,9 @@
         podman_quadlet_files_templates_src_path: "{{ shairportsync_role_path }}"
         podman_quadlet_file_names:
           - shairport-sync.container.j2
-        podman_quadlet_firewall_ports:
-          - 7000/tcp
-          - 3689/tcp
-          - 5000/tcp
-          - 5353/udp           # mDNS / Bonjour — required for AirPlay discovery
-          - 32768-60999/tcp
-          - 32768-60999/udp
-          - 6000-6009/udp
-          - 319-320/udp
+
+    - name: Allow AirPlay from the home network only
+      ansible.builtin.import_tasks: firewall.yml
 
 - name: Run post-install verification
   ansible.builtin.import_tasks: verify.yml
