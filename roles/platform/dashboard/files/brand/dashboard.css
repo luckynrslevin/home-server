@@ -11,7 +11,7 @@ h2 { font-size: 24px; line-height: 1.2; font-weight: 800; }
 header, main { padding-inline: max(16px, 50vw - 556px); }
 header { height: 330px; padding-block: 24px; display: flex; gap: 12px;
          justify-content: space-between; align-items: flex-start;
-         background: url(/brand/street.svg) bottom / max(100%, 1000px) auto no-repeat,
+         background: url(/brand/street.svg) bottom / clamp(1000px, 100%, 1200px) auto repeat-x,
                      linear-gradient(var(--sky), #dff0ef); }
 header h1 { display: flex; align-items: center; gap: 16px; }
 header a { color: var(--ink); line-height: 56px; white-space: nowrap; }
