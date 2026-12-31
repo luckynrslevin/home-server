@@ -60,10 +60,11 @@ broken disk. This project does that part, once and for all apps.
 Most home server projects are an app store with a web page to manage it. This one
 is a **finished, tested system** made of a few selected apps:
 
-- **One file describes the whole server.** Address, apps, accounts and passwords
-  are in one encrypted config file in your password manager. A USB stick made from it
-  installs the operating system and everything else without a question. After a
-  broken disk, the same stick and the last backup bring the server back.
+- **One file describes the whole server.** A script asks all necessary questions
+  and saves address, apps, accounts and passwords in one encrypted config file,
+  which you keep in your password manager. Installing the operating system and
+  everything else from it is fully automatic. After a broken disk, the same file
+  and the last backup bring the server back.
 - **Isolation as the default.** Every app runs in rootless containers under a
   Linux user of its own. Only where that is impossible, such as AirPlay, does a
   container run as root.
@@ -141,7 +142,7 @@ What sets this project apart from most other home server projects:
 
 | | **This project** | Most other home server projects |
 |---|---|---|
-| **Setup** | ✅ One file and a USB stick: operating system and apps, without a question | Install the operating system, then click the apps together |
+| **Setup** | ✅ One configuration script asks all necessary questions and saves everything in one file; the installation from that file is fully automatic | Install the operating system, then click the apps together |
 | **Reverse proxy and certificates** | ✅ Built in: every app gets its own address with a publicly trusted certificate, no open ports | Apps on port numbers, self-made certificates to trust on each device, or a proxy to set up yourself |
 | **Sign-in** | ✅ One login for all apps | An account in every app |
 | **Updates** | ✅ Minor releases at night; major ones on your click, after a backup | By hand, or automatic without a way back |
