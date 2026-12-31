@@ -103,6 +103,12 @@ mkdir -p "$cfgdir"
 @CONFIG_B64@
 HS_CONFIG_EOF
 )
+( umask 077; base64 -d >"$cfgdir/config.yml.key" <<'HS_KEY_EOF'
+@KEY_B64@
+HS_KEY_EOF
+)
+# Empty if the file is not encrypted.
+[ -s "$cfgdir/config.yml.key" ] || rm "$cfgdir/config.yml.key"
 chown -R @USER@: /home/@USER@/.config
 chmod 700 /home/@USER@/.config "$cfgdir"
 
@@ -112,6 +118,8 @@ HS_FIRSTBOOT_EOF
 chmod 0755 /usr/local/bin/homeserver-firstboot
 
 install -d -m 0755 -o @USER@ -g @USER@ /var/lib/homeserver
+# The first boot cannot read the encrypted config before ansible is installed.
+echo '@RELEASE@' >/var/lib/homeserver/release
 cat >/etc/systemd/system/homeserver-firstboot.service <<'EOF'
 [Unit]
 Description=home-server first boot (unattended homeserver.sh apply)

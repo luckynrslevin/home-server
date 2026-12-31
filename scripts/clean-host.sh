@@ -158,5 +158,5 @@ else
     warn "Some artifacts remain. Check the warnings above."
 fi
 if [[ -f "$HOME/.config/homeserver/config.yml" ]]; then
-    info "Kept ~/.config/homeserver/config.yml (holds secrets): reinstall from it, or delete it."
+    info "Kept ~/.config/homeserver/config.yml and config.yml.key (all secrets): reinstall from them, or delete them."
 fi

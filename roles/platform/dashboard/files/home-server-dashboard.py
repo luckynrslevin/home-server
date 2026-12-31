@@ -663,8 +663,8 @@ the new user gets that one.</p>
     if (waiting) line.textContent = `Setting up ${s.name || "the account"} …`;
     if (s.state === "failed") line.textContent = `${s.name ? s.name + ": " : ""}${s.message}`;
     if (s.state === "done") line.textContent = `${s.name} is set up and can sign in. ` +
-      "Copy the entry in sso_users of ~/.config/homeserver/config.yml on the server " +
-      "to your copy of the file, or the account is lost the next time you apply that copy.";
+      "Copy ~/.config/homeserver/config.yml from the server over your copy of the file, " +
+      "or the account is lost the next time you apply that copy.";
     if (waiting) setTimeout(poll, 5000);
   };
   // Authelia has restarted. No automatic reload: it would drop a generated

@@ -8,7 +8,7 @@ Ansible automation for a single-host home server (AlmaLinux 10; Fedora and AlmaL
 
 ## One config file per host
 
-Real host configuration and secrets never live in this repo. Each host is described by **one plain YAML config file**, created on a workstation with `scripts/alma10-iso/homeserver-config.sh` and kept on the server at `~/.config/homeserver/config.yml` (mode 600). The master copy lives in the operator's password manager.
+Real host configuration and secrets never live in this repo. Each host is described by **one YAML config file, encrypted with ansible-vault** (`scripts/config_file.py`; password in `<file>.key`, plain files are accepted), created on a workstation with `scripts/alma10-iso/homeserver-config.sh` and kept on the server at `~/.config/homeserver/config.yml` (mode 600). The master copy lives in the operator's password manager.
 
 - `inventory/config.py` is the dynamic inventory: it reads `$HOMESERVER_CONFIG`, else `~/.config/homeserver/config.yml`. The host name is `install_hostname`; every non-`install_*` key becomes a host variable (as unsafe text, so `{{ ... }}` in the file is not rendered).
 - `inventory/group_vars/all.yml` derives `deploy_services`, `my_linux_users` and `caddy_reverse_proxy_services` from the selected roles' `meta/install.yml`; `*_override` variables adjust single entries.

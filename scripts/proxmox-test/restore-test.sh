@@ -18,7 +18,8 @@ SHARE=/srv/restore-test
 MARK=restore-test-marker
 
 [[ "${1:-}" == --wipe-all-app-data ]] || { sed -n '2,11p' "$0"; exit 2; }
-cfg() { python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1])).get(sys.argv[2], ""))' "$STORED" "$1"; }
+plain() { python3 scripts/config_file.py cat "$STORED"; }
+cfg() { plain | python3 -c 'import sys,yaml; print(yaml.safe_load(sys.stdin).get(sys.argv[1], ""))' "$1"; }
 # Production uses the real CA. Never delete anything there.
 [[ "$(cfg caddy_acme_ca)" == *staging* ]] || { echo "Not a test host (no staging CA in the config). Refusing." >&2; exit 1; }
 
@@ -53,7 +54,7 @@ step_seed() {
   sudo mkdir -p "$SHARE/backup-$HOST"; sudo chown 1024:100 "$SHARE/backup-$HOST"
   echo "$SHARE 127.0.0.1(rw,all_squash,anonuid=1024,anongid=100,no_subtree_check)" | sudo tee /etc/exports.d/restore-test.exports >/dev/null
   sudo systemctl start nfs-server; sudo exportfs -ra
-  ( umask 077; python3 - "$STORED" "$W/config.yml" "$SHARE" <<'PY'
+  ( umask 077; plain >"$W/stored.yml"; python3 - "$W/stored.yml" "$W/config.yml" "$SHARE" <<'PY'
 import sys, yaml
 c = yaml.safe_load(open(sys.argv[1]))
 if "backup" not in c["platform_services"]:
@@ -61,6 +62,7 @@ if "backup" not in c["platform_services"]:
 c.update(backup_restic_password="restore-test", backup_nas_hostname="nas", backup_nas_ip="127.0.0.1", backup_nas_volume=sys.argv[3])
 yaml.safe_dump(c, open(sys.argv[2], "w"), sort_keys=False)
 PY
+  rm "$W/stored.yml"
   )
   ansible-playbook playbooks/backup-only-deploy.yml >"$W/backup-deploy.log"
 

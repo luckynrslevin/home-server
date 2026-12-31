@@ -61,7 +61,7 @@ Most home server projects are an app store with a web page to manage it. This on
 is a **finished, tested system** made of a few selected apps:
 
 - **One file describes the whole server.** Address, apps, accounts and passwords
-  are in one config file in your password manager. A USB stick made from it
+  are in one encrypted config file in your password manager. A USB stick made from it
   installs the operating system and everything else without a question. After a
   broken disk, the same stick and the last backup bring the server back.
 - **Isolation as the default.** Every app runs in rootless containers under a

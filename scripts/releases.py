@@ -31,6 +31,9 @@ from email.message import EmailMessage
 
 import yaml
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import config_file  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.environ.get("HOMESERVER_CONFIG") or os.path.expanduser("~/.config/homeserver/config.yml")
 STATE_DIR = os.environ.get("RELEASES_STATE", "/var/lib/home-server-releases")
@@ -49,8 +52,7 @@ class UpgradeError(Exception):
 
 
 def config():
-    with open(CONFIG) as handle:
-        return yaml.safe_load(handle) or {}
+    return yaml.safe_load(config_file.read(CONFIG)) or {}
 
 
 def number(tag):
