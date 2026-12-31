@@ -14,8 +14,6 @@ immich_version: "v4"
 immich_server_image: "ghcr.io/immich-app/immich-server:{{ immich_version }}"
 immich_ml_image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_version }}"
 immich_postgres_image: "ghcr.io/immich-app/postgres:19-vectorchord1.5.0"
-# Converts the database of an older PostgreSQL once (tasks/upgrade_postgres.yml).
-immich_postgres_upgrade_image: "{{ immich_postgres_image }}-upgrade"
 immich_valkey_image: "docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7"
 
 # Host port the pod publishes immich-server (container :2283) on. Caddy
