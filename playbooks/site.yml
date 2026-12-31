@@ -11,7 +11,7 @@
 #
 # Each host defines its own platform_services + apps lists in the config file.
 # Mandatory platform roles (caddy, dashboard) are asserted below.
-# Optional platform roles (pihole, backup) are additionally
+# Optional platform roles (pihole, backup, os-tailscale) are additionally
 # gated by <svc>_enabled (defaults to true when the service is listed).
 
 - name: Deploy all selected services
@@ -44,6 +44,10 @@
 
   roles:
     - { role: os-base }
+    - role: os-tailscale
+      when: >-
+        ('os-tailscale' in (deploy_services | default([])))
+        and (tailscale_enabled | default(true))
     - { role: caddy }
     - { role: authelia, when: "'authelia' in (deploy_services | default([]))" }
     - { role: dashboard }

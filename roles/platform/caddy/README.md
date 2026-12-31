@@ -141,6 +141,9 @@ addition the DNS server answers `<caddy_domain>` and
 `*.<caddy_domain>` locally — see
 [technitium](../technitium/README.md#local-names).
 
+For roaming Tailscale clients, see
+[docs/Tailscale-DNS-Setup.md](../../../docs/Tailscale-DNS-Setup.md).
+
 ## Secrets
 
 | Variable | Purpose |

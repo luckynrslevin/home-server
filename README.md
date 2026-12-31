@@ -48,6 +48,9 @@ broken disk. This project does that part, once and for all apps.
   device, and names are resolved without a third-party DNS server.
 - **Safe without extra effort.** Every connection is encrypted, every app is
   behind a sign-in, and no port is opened to the internet.
+- **Access from anywhere.** On the road through a private network between your
+  own devices (Tailscale), never through an open port. *Not available on
+  AlmaLinux 10 yet.*
 - **A backup you can rely on.** Encrypted, every night, and the way back is
   tested as well.
 - **Always up to date.** Security updates of the operating system, new versions
@@ -105,8 +108,9 @@ More: [DNS provider](docs/DNS-Provider.md) · [mail](docs/SMTP-Setup.md) ·
 
 ## Services
 
-Always deployed, without a web page: `os-base` (packages, podman 5, automatic
-security updates). The services below build on it.
+Always deployed: `os-base` (packages, podman 5, automatic security updates).
+Optional: `os-tailscale` (mesh VPN; not yet on AlmaLinux 10). They have no web
+page; the services below build on them.
 
 ### Deployed
 
@@ -152,6 +156,7 @@ manual / requires extra setup · **−** absent or actively contrary
 | Ready-made VPS image at common hosters | − | + | o | o | o |
 | One-command install of the *whole* stack | + | o | + | + | + |
 | Mandatory HTTPS for every service via real Let's Encrypt certs | + | o | o | − | + |
+| Tailscale / mesh-VPN integration first-class | o <br>*(not yet on AlmaLinux 10)* | o | + | o | − |
 | **Rootless / per-app-user isolation by default** | + | − | − | − | o |
 | Per-app systemd integration (`systemctl`, `journalctl`, dep ordering) | + | − | − | − | + |
 | Automatic container/app release updates | + | − | − | − | o |
@@ -195,6 +200,15 @@ homeserver:
 ![Automation architecture](docs/diagrams/automation.svg)
 
 <!-- Source: docs/diagrams/automation.d2 — render with `d2 docs/diagrams/automation.d2 docs/diagrams/automation.svg` -->
+
+
+
+Optionally, **Tailscale** connects your devices and the homeserver in a **virtual network**, so that the services can be reached from anywhere. The storage for the backup does not have to be part of it; it only needs to be reachable from the homeserver for backup and restore. The role does not support AlmaLinux 10 yet.
+
+![Tailscale architecture](docs/diagrams/tailscale.svg)
+
+<!-- Source: docs/diagrams/tailscale.d2 — render with `d2 docs/diagrams/tailscale.d2 docs/diagrams/tailscale.svg` -->
+
 
 ---
 
