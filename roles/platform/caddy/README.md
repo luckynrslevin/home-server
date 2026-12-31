@@ -141,9 +141,6 @@ addition the pihole role's wildcard local-DNS fragment answers
 `<caddy_domain>` and `*.<caddy_domain>` locally — see
 [roles/pihole/README.md](../pihole/README.md#wildcard-local-dns-for-the-caddy-acme-domain).
 
-For roaming Tailscale clients, see
-[docs/Tailscale-DNS-Setup.md](../../../docs/Tailscale-DNS-Setup.md).
-
 ## Secrets
 
 | Variable | Purpose |
