@@ -63,7 +63,7 @@ DEFAULT_ROLES_DIR = "/home/ansible/home-server/roles"
 # isn't itself a "service" the operator cares to watch from the dashboard;
 # os-* are pure host-config roles; backup runs from a timer.
 DASHBOARD_HIDDEN_SERVICES = {
-    "caddy", "dashboard", "os-base", "os-audio", "os-tailscale", "backup",
+    "caddy", "dashboard", "os-base", "os-audio", "backup",
 }
 
 

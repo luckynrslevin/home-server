@@ -5,8 +5,7 @@ description: "Nightly encrypted backup of every deployed service to a NAS, with 
 
 # NAS connection info — no sensible defaults. Operator must supply.
 # `backup_nas_ip` has no default (requires LAN-specific value);
-# the others have role defaults that work for a typical Synology
-# layout but can be overridden.
+# the others have a suggestion.
 inventory_vars:
   - name: backup_nas_hostname
     type: config
@@ -18,8 +17,8 @@ inventory_vars:
     default: ""
   - name: backup_nas_volume
     type: config
-    prompt: "NAS share root path"
-    default: "/volume1"
+    prompt: "Path on the NAS above the folder backup-<host>"
+    default: "/srv/storage"
   - name: backup_time
     type: config
     prompt: "Daily backup time (HH:MM:SS)"

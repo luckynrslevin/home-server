@@ -49,7 +49,7 @@ A firewall on that computer must let NFS (port 2049/tcp) through.
 |---|---|---|
 | NAS hostname | `backup_nas_hostname` | `nas`; a short name of your choice |
 | NAS IP address | `backup_nas_ip` | `192.168.1.20` |
-| NAS share root path | `backup_nas_volume` | `/srv/storage`: the path **above** the folder `backup-<host name>`, as the storage exports it |
+| Path on the NAS above the folder ... | `backup_nas_volume` | `/srv/storage`: without the folder `backup-<host name>` itself, as the storage exports it |
 
 Not sure about the path? The storage tells you:
 

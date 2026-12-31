@@ -378,7 +378,7 @@ extra = {k: v for k, v in old.items() if k not in new}
 # One section per service: a key belongs to the service whose prefix it has.
 def prefixes(svc):
     own = {"paperless-ngx": ("paperless_",), "authelia": ("authelia_", "sso_"),
-           "dashboard": ("dashboard_", "nas_host_"), "os-tailscale": ("os_tailscale_", "tailscale_")}
+           "dashboard": ("dashboard_", "nas_host_")}
     return own.get(svc, (svc.replace("-", "_") + "_",))
 
 def title(svc):

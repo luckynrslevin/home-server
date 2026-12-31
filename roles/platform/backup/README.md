@@ -24,7 +24,7 @@ their owners.
 | `backup_time`                  | `02:00:00`             | systemd `OnCalendar` time-of-day (HH:MM:SS).                       |
 | `backup_nas_hostname`          | `nas`                  | Short hostname pinned in `/etc/hosts`.                             |
 | `backup_nas_ip`                | `192.168.x.x`          | NAS IP — pinned in `/etc/hosts` so backups don't depend on DNS.    |
-| `backup_nas_volume`            | `/volume1`             | Path above the folder `backup-<host>` on the storage.              |
+| `backup_nas_volume`            | `/srv/storage`         | Path above the folder `backup-<host>` on the storage.              |
 | `backup_alert_recipient`       | `{{ smtp_from }}`      | Email address that receives failure alerts.                        |
 | `backup_keep_daily`, `backup_keep_weekly`, `backup_keep_monthly` | `7`, `4`, `6` | How many backups are kept for each app. |
 
