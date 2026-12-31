@@ -60,10 +60,16 @@ th, td { padding: 11px 16px; text-align: left; vertical-align: top;
 thead th { font-size: 14px; }
 tbody tr:last-child > * { border-bottom: 0; }
 td > span { display: block; }
+summary { cursor: pointer; color: #12606f; font-weight: 600; }
+details ul { margin: 6px 0 0; padding: 0; list-style: none; color: var(--quiet); }
+/* Fixed columns: an opened list must not move them. */
+.backups { table-layout: fixed; }
 table .badge, tbody th, td.quiet > span { white-space: nowrap; }
 
 /* Forms */
 .form { background: #fff; border-radius: 16px; padding: 22px 24px; display: grid; gap: 16px; }
+.form > button { justify-self: start; }
+.form ul { margin: 0; padding-left: 20px; }
 .fields { display: flex; flex-wrap: wrap; gap: 16px; }
 .fields label { flex: 1 1 220px; font-size: 14px; font-weight: 600; }
 input { display: block; width: 100%; height: 46px; margin-top: 6px; padding: 0 12px;
@@ -88,4 +94,8 @@ button:disabled { opacity: .6; cursor: default; }
   td > span { display: inline; margin-right: 8px; }
   td .quiet { display: block; }
   tbody th, td.quiet > span { white-space: normal; }
+  /* The label beside the number, an opened list below both. */
+  .backups td:has(details)::before { float: left; margin-right: 8px; }
+  summary { padding-bottom: 8px; }
+  details ul { clear: left; margin-top: 0; }
 }

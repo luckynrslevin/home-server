@@ -269,7 +269,8 @@ ssh admin@192.168.1.10
 ~/home-server/homeserver.sh backup
 ```
 
-A few minutes later, the dashboard shows the time of the backup on the cards.
+With single sign-on you can also click *Back up now* on the dashboard. The
+section *Backup* there shows whether it succeeded and what is stored.
 
 ## 13. Connect your phones
 

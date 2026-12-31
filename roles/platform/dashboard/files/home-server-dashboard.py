@@ -45,7 +45,7 @@ except ImportError:
 
 
 OUTPUT_DIR = "/var/www/dashboard"
-BACKUP_LOG = "/var/log/home-server-backup.log"
+BACKUP_STATUS = "/var/lib/home-server-backup-status.json"
 BACKUP_DIR = "/var/log"
 # Persistent state: last-known update status per container. Used to keep
 # the previous status visible when a registry check fails (e.g. Docker Hub
@@ -382,10 +382,9 @@ def get_timer_next_run(user, timer_unit, rootful=False):
     prints it as a human-readable timestamp ('Mon 2026-06-01 03:00:00
     CEST'); older versions print raw microseconds. Handle both.
     """
-    cmd = _systemctl_user_cmd(
-        "systemctl --user show %s -p NextElapseUSecRealtime --value" % timer_unit,
-        user, rootful,
-    )
+    show = "systemctl %sshow %s -p NextElapseUSecRealtime --value" % ("" if rootful else "--user ", timer_unit)
+    # A system timer is asked directly: root has no user session to ask.
+    cmd = show if rootful else _systemctl_user_cmd(show, user, rootful)
     out = run_cmd(cmd, timeout=10)
     if not out:
         return None
@@ -426,24 +425,29 @@ def get_auto_update_status(user, rootful=False):
         return {}
 
 
-def get_last_backup(service_id, backup_log):
-    """Get last backup timestamp for a service from the log file, where
-    home-server-backup writes the role's name with a capital letter."""
-    if not os.path.exists(backup_log):
-        return None
-    last_ts = None
+def load_backup_status(path):
     try:
-        with open(backup_log) as f:
-            for line in f:
-                if ("--- %s ---" % service_id.capitalize()) in line:
-                    match = re.match(
-                        r"\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]", line,
-                    )
-                    if match:
-                        last_ts = match.group(1)
-    except Exception:
-        pass
-    return last_ts
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def backup_time(iso):
+    """'2026-12-31T02:00:11.5+01:00' -> '2026-12-31 02:00'."""
+    return str(iso or "")[:16].replace("T", " ")
+
+
+def get_last_backup(service_id, status):
+    """When the newest backup of a service that succeeded was made."""
+    success = (status.get("apps", {}).get(service_id) or {}).get("last_success") or {}
+    return backup_time(success.get("time")) or None
+
+
+def backup_is_active():
+    state = subprocess.run(["systemctl", "is-active", "home-server-backup.service"],
+                           capture_output=True, text=True, check=False).stdout.strip()
+    return state in ("active", "activating")
 
 
 # ---------------------------------------------------------------------------
@@ -516,7 +520,7 @@ def html_escape(s):
 # Per-service data gathering
 # ---------------------------------------------------------------------------
 
-def gather_service(spec, last_known, backup_log, nas_host_display):
+def gather_service(spec, last_known, backup_status, nas_host_display):
     """Resolve a service spec into rendered display data: aggregate status,
     container rows (each with its own image / update status / volumes), and
     last-backup."""
@@ -617,7 +621,7 @@ def gather_service(spec, last_known, backup_log, nas_host_display):
         "urls": spec.get("urls", []),
         "running": bool(container_rows),
         "containers": container_rows,
-        "last_backup": get_last_backup(spec["id"], backup_log),
+        "last_backup": get_last_backup(spec["id"], backup_status),
         "nas_host_display": nas_host_display,
         "next_run": next_run,
     }
@@ -768,6 +772,116 @@ UPGRADE_BUTTON = """<button type="button" id="upgrade" data-release="%s">Back up
   poll();
 })();
 </script>"""
+
+
+BACKUP_BUTTON = """<button type="button" id="backup-now">Back up now</button>
+<p id="backup-status" role="status"></p>
+<script>
+(() => {
+  const button = document.getElementById("backup-now");
+  const line = document.getElementById("backup-status");
+  const call = (options = {}) => fetch("/api/backup", {
+    ...options, redirect: "manual",
+    headers: {Accept: "application/json", "Content-Type": "application/json"}});
+  let waiting = false;
+  const again = () => setTimeout(poll, 5000);
+  const show = (s) => {
+    if (s.state === "running") {
+      waiting = button.disabled = true;
+      line.textContent = `A backup is running${s.current ? ": " + s.current : ""} … ` +
+        "Each app is stopped for a short time. You can close this page.";
+      return again();
+    }
+    button.disabled = waiting;
+    if (waiting) {
+      line.textContent = "The backup has ended. Loading the result …";
+      setTimeout(() => location.reload(), 20000);
+    }
+  };
+  const poll = async () => {
+    try {
+      const answer = await call();
+      if (answer.ok) return show(await answer.json());
+    } catch (error) { /* Caddy is restarting */ }
+    if (waiting) again();
+  };
+  button.onclick = async () => {
+    if (!confirm("Back up now? Each app is stopped for a short time.")) return;
+    button.disabled = true;
+    try {
+      const answer = await call({method: "POST", body: "{}"});
+      const data = await answer.json();
+      if (answer.ok) return show(data);
+      line.textContent = data.message;
+    } catch (error) { line.textContent = "The server did not answer. Reload the page."; }
+    button.disabled = false;
+  };
+  poll();
+})();
+</script>"""
+
+
+def duration(start, end):
+    try:
+        seconds = (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()
+    except (TypeError, ValueError):
+        return ""
+    return "%d s" % seconds if seconds < 120 else "%d min" % (seconds // 60)
+
+
+def render_size(size):
+    return format_size(size) if size is not None else "—"
+
+
+def render_kept(app):
+    """The number of backups; opens to the time and size of each."""
+    kept = app.get("kept") or []
+    if not kept:
+        return html_escape(app.get("snapshots", "—"))
+    return "<details><summary>%d</summary><ul>%s</ul></details>" % (len(kept), "".join(
+        "<li>%s · %s</li>" % (html_escape(backup_time(one.get("time"))), render_size(one.get("size")))
+        for one in kept))
+
+
+def render_backup(status, names, active=False, next_run=None, button=False):
+    """The last run and what there is per app, for admins."""
+    lines = []
+    errors = status.get("errors") or []
+    started = html_escape(backup_time(status.get("started")))
+    if not status:
+        lines.append("<p>No backup has run yet.</p>")
+    elif status.get("running"):
+        lines.append('<p>A backup started %s is running.</p>' % started if active else
+                     '<p><span class="badge warn">Interrupted</span> The backup started %s did not finish.</p>' % started)
+    elif errors:
+        lines.append('<p><span class="badge warn">Failed</span> Last run %s, %d error%s:</p><ul>%s</ul>' % (
+            started, len(errors), "" if len(errors) == 1 else "s",
+            "".join("<li>%s</li>" % html_escape(error) for error in errors[:5])))
+    else:
+        lines.append('<p><span class="badge current">Successful</span> Last run %s, took %s.</p>' % (
+            started, duration(status.get("started"), status.get("finished"))))
+    facts = []
+    if next_run:
+        facts.append("Next run %s" % html_escape(next_run[:16]))
+    if status.get("total"):
+        facts.append("%s of %s free on the storage" % (format_size(status["free"]), format_size(status["total"])))
+    if facts:
+        lines.append('<p class="quiet">%s</p>' % " · ".join(facts))
+    lines.append(BACKUP_BUTTON if button else
+                 "<p>To start one by hand, run on the server: <code>homeserver.sh backup</code></p>")
+    rows = ""
+    for name, app in (status.get("apps") or {}).items():
+        success = app.get("last_success") or {}
+        failed = ' <span class="badge warn">last run failed</span>' if app.get("ok") is False else ""
+        rows += ('<tr><th scope="row">%s</th><td data-label="Last successful backup">%s%s</td>'
+                 '<td data-label="Size">%s</td><td data-label="Backups kept">%s</td></tr>') % (
+            html_escape(names.get(name, name) if names.get(name, name) != name else name.capitalize()), html_escape(backup_time(success.get("time")) or "never"), failed,
+            render_size(success.get("size")),
+            render_kept(app))
+    table = ('<table class="backups"><thead><tr><th scope="col">App</th><th scope="col">Last successful backup</th>'
+             '<th scope="col">Size</th><th scope="col">Backups kept</th></tr></thead><tbody>%s</tbody></table>' % rows
+             if rows else "")
+    return '<section class="block"><h2>Backup</h2><div class="form">%s</div>%s</section>' % ("".join(lines), table)
 
 
 def load_releases(path=RELEASES_PATH):
@@ -922,11 +1036,13 @@ def render_user_page(services, generated_at, links, logout_url="", releases=None
         generated_at, "user", logout_url)
 
 
-def render_dashboard(services, generated_at, links=(), logout_url="", accounts_form=False, releases=None):
+def render_dashboard(services, generated_at, links=(), logout_url="", accounts_form=False, releases=None,
+                     backup=""):
     return render_page([
         render_release(releases or {}, admin=True, button=accounts_form),
         render_cards("", [render_service_card(s, admin=True) for s in services]),
         render_other_devices(links),
+        backup,
         render_containers(services),
         ACCOUNTS_FORM if accounts_form else ""],
         generated_at, "admin", logout_url)
@@ -995,8 +1111,9 @@ def main(argv=None):
     specs = build_service_specs(inventory, args.roles_dir)
     nas_host_display = inventory["nas_host_display"]
 
+    backup_status = load_backup_status(BACKUP_STATUS)
     services = [
-        gather_service(spec, last_known, BACKUP_LOG, nas_host_display)
+        gather_service(spec, last_known, backup_status, nas_host_display)
         for spec in specs
     ]
 
@@ -1007,11 +1124,17 @@ def main(argv=None):
     logout_url = ("https://auth.%s/logout" % inventory["caddy_domain"]
                   if "authelia" in inventory["platform_services"] else "")
     releases = load_releases()
+    backup = ""
+    if "backup" in inventory["platform_services"]:
+        names = {spec["id"]: spec["name"] for spec in specs}
+        backup = render_backup(backup_status, names, backup_is_active(),
+                               get_timer_next_run(None, "home-server-backup.timer", rootful=True),
+                               inventory["accounts_form"])
     out = os.path.join(args.output_dir, "index.html")
     user_out = os.path.join(args.output_dir, "user", "index.html")
     os.makedirs(os.path.dirname(user_out), exist_ok=True)
     for path, html in ((out, render_dashboard(services, generated_at, links, logout_url,
-                                             inventory["accounts_form"], releases)),
+                                             inventory["accounts_form"], releases, backup)),
                        (user_out, render_user_page(services, generated_at, links, logout_url, releases))):
         with open(path, "w") as f:
             f.write(html)

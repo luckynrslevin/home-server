@@ -84,10 +84,10 @@
 	# comes from Authelia; a header sent by the browser is dropped first.
 	@admins header_regexp Remote-Groups (^|,)\s*admins\s*(,|$)
 {% if accounts_form_enabled | bool %}
-	# New accounts and upgrades, for admins only (roles/platform/dashboard).
-	@accounts path /api/accounts /api/upgrade
+	# New accounts, upgrades and backups, for admins only (roles/platform/dashboard).
+	@accounts path /api/accounts /api/upgrade /api/backup
 	@accounts_admins {
-		path /api/accounts /api/upgrade
+		path /api/accounts /api/upgrade /api/backup
 		header_regexp Remote-Groups (^|,)\s*admins\s*(,|$)
 	}
 	header Content-Security-Policy "frame-ancestors 'none'"

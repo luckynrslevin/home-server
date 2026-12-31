@@ -37,6 +37,8 @@ import sys
 from email.message import EmailMessage
 
 CONFIG = "/etc/home-server-backup.json"
+# The last run, for the dashboard: readable by everybody on the host, no secrets.
+STATUS = "/var/lib/home-server-backup-status.json"
 LOG = "/var/log/home-server-backup.log"
 LOCK = "/run/home-server-backup.lock"
 MOUNT = "/mnt/backup"
@@ -93,15 +95,36 @@ def id_ranges(user):
     return ranges
 
 
+def now():
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def load_status():
+    try:
+        with open(STATUS, encoding="utf-8") as file:
+            return json.load(file)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_status(status):
+    with open(STATUS + ".new", "w", encoding="utf-8") as file:
+        json.dump(status, file, indent=1)
+    os.chmod(STATUS + ".new", 0o644)
+    os.replace(STATUS + ".new", STATUS)
+
+
 class Backup:
     def __init__(self, config):
         self.config = config
         # The backup_manifest of every role, with its name.
         self.apps = {app["_role_name"]: app for app in config["apps"]}
         self.errors = 0
+        self.messages = []
 
     def error(self, text):
         self.errors += 1
+        self.messages.append(str(text)[:500])
         log(f"ERROR: {text}")
 
     @contextlib.contextmanager
@@ -188,7 +211,27 @@ class Backup:
         finally:
             shutil.rmtree(staging, ignore_errors=True)
 
+    def summarize(self, status):
+        """Per app: the backups kept, newest first, and the newest one that succeeded."""
+        for name, entry in status["apps"].items():
+            try:
+                snapshots = self.snapshots(name)
+                kept = [{"time": s["time"], "size": s.get("summary", {}).get("total_bytes_processed")}
+                        for s in snapshots]
+                entry["snapshots"] = len(kept)
+                entry["kept"] = kept[::-1]
+                if entry.get("ok") and kept:
+                    entry["last_success"] = kept[-1]
+            except (BackupError, OSError, ValueError) as error:
+                self.error(f"{name}: {error}")
+        space = shutil.disk_usage(MOUNT)
+        status.update(free=space.free, total=space.total)
+
     def run(self):
+        before = load_status().get("apps", {})
+        status = {"running": True, "current": "", "started": now(), "finished": None, "errors": [],
+                  "apps": {name: {**before.get(name, {}), "ok": None} for name in self.apps}}
+        save_status(status)
         try:
             with self.share():
                 log("=== Backup started ===")
@@ -199,17 +242,22 @@ class Backup:
                 self.restic("unlock", "-q")  # locks of runs that were killed
                 for name, app in self.apps.items():
                     log(f"--- {name.capitalize()} ---")
+                    save_status({**status, "current": name})
+                    errors = self.errors
                     try:
                         self.back_up(app)
                     except (BackupError, OSError, KeyError, StopIteration) as error:
                         self.error(f"{name}: {error or type(error).__name__}")
+                    status["apps"][name]["ok"] = self.errors == errors
                 self.clean_up()
+                self.summarize(status)
         except (BackupError, OSError) as error:
             self.error(str(error))
         except SystemExit:
             self.error("the backup was cancelled")
         finally:
             log(f"=== Backup finished ({self.errors} errors) ===")
+            save_status({**status, "running": False, "finished": now(), "errors": self.messages[:20]})
             if self.errors:
                 self.mail()
         return 1 if self.errors else 0

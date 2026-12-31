@@ -49,7 +49,7 @@
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ accounts_form_port }}{{ item }}"
     status_code: 403
-  loop: [/api/accounts, /api/upgrade]
+  loop: [/api/accounts, /api/upgrade, /api/backup]
   when: accounts_form_enabled | bool
 
 - name: Probe the dashboard through Caddy
