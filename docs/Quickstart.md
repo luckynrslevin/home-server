@@ -1,7 +1,7 @@
 # Quickstart
 
 This guide takes you from an empty mini PC to a running home server: photos,
-documents, ad blocking and one login for everything, on your own domain, with
+documents, ad blocking and single sign-on, on your own domain, with
 valid certificates and a backup every night. It assumes that you have never
 done this before. Follow the steps in order.
 
@@ -153,7 +153,7 @@ Enter takes the answer in brackets. These questions need your attention:
 | Release | Enter. |
 | Deploy technitium? | `y`: DNS server with ad blocking. |
 | Deploy backup? | **`y` if you did step 5. Enter means no.** |
-| Deploy authelia? | **`y`: one login for all apps. Enter means no.** |
+| Deploy authelia? | **`y`: one login for most apps. Enter means no.** |
 | Deploy immich? paperless-ngx? | `y`: photos; documents. |
 | Deploy syncthing? shairportsync? | `y` if you want them: files in sync between devices; AirPlay speaker. |
 | DNS provider, domain, API token | From step 3. The token stays invisible while you paste it. |

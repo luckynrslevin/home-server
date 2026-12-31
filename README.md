@@ -17,7 +17,7 @@
 </div>
 
 Turns an empty mini PC into a complete home server: photos, documents, file
-sync, ad blocking and one login, on your own domain, with valid certificates,
+sync, ad blocking and single sign-on, on your own domain, with valid certificates,
 backed up every night and kept up to date by itself.
 
 ➡️ **New here? The [Quickstart](docs/Quickstart.md) leads you step by step from an
@@ -71,8 +71,9 @@ is a **finished, tested system** made of a few selected apps:
 - **Real certificates, no open ports.** Every app has its own address with a
   Let's Encrypt certificate, issued through your DNS provider. Phones and
   browsers accept it without any setup.
-- **One login.** Signing in once opens the dashboard, photos and documents, and
-  signing out closes them all. Each person has an account.
+- **One login for most apps.** Signing in once opens the dashboard,
+  photos and documents, and signing out closes them all. Each person has an
+  account. A few things keep a login of their own, such as apps on a phone or TV.
 - **Backup and restore belong to every app.** Databases are saved consistently,
   together with the app versions that fit them.
 - **Updates with a way back.** Minor releases install themselves at night. A
@@ -145,17 +146,15 @@ What sets this project apart from most other home server projects:
 
 | | **This project** | Most other home server projects |
 |---|---|---|
-| **Setup** | ✅ One configuration script asks all necessary questions and saves everything in one file; the installation from that file is fully automatic. You get a running, usable system: upload your documents and photos, and seamlessly connect the Paperless and Immich apps on your iPhone | Install the operating system, then click the apps together |
+| **Apps** | A predefined selection of apps | A wide choice of apps, many installed with one click |
+| **Setup** | ✅ One configuration script asks all necessary questions and saves everything in one file; the installation from that file is fully automatic. You get a running, usable system: upload your documents and photos, and seamlessly connect the Paperless and Immich apps on your iPhone | Install the operating system, then a home server platform, add the apps one by one, set up and connect the reverse proxy and certificates, add single sign-on to avoid multiple accounts and logins, take care of the backup, and handle minor app updates and major release changes, including possible migrations, yourself |
 | **Reverse proxy and certificates** | ✅ Built in: every app gets its own address with a publicly trusted certificate, no open ports | Apps on port numbers, self-made certificates to trust on each device, or a proxy to set up yourself |
-| **Sign-in** | ✅ One login for all apps | An account in every app |
+| **Sign-in** | ✅ One login for most apps | An account in every app |
 | **Updates** | ✅ Automatic installation of minor releases at night; major ones on your click, after a backup | By hand, or automatic without a way back |
 | **Backup** | ✅ Every night, encrypted, databases included, with the matching app versions | Partial, or yours to set up |
 | **Restore** | ✅ The whole server on new hardware, tested before each release | Manual steps |
 | **Isolation** | ✅ Rootless containers, a Linux user of its own for each app | Containers run by one service with root rights |
 | **Administration** | ✅ Plain systemd and Ansible, readable without this project | A control panel of its own that holds the setup |
-
-If you would rather try many apps with one click, a project with an app store
-suits you better.
 
 ---
 
