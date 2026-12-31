@@ -277,6 +277,18 @@ A few minutes later, the dashboard shows the time of the backup on the cards.
   server and sign in with your own account. Turn on the backup in the app.
 - **Documents:** open `https://paperless.home.example.com` and drop a PDF on the
   page. It is read and can be searched soon after.
+- **Documents on the iPhone:** install
+  [Swift Paperless](https://apps.apple.com/app/swift-paperless/id6448698521), an
+  app of the community. It signs in with a token of your account, once:
+  1. On the iPhone, open `https://paperless.home.example.com` and sign in.
+  2. Open **My Profile** behind your name at the top right.
+  3. At **API token**, create one with the round arrow if there is none, and
+     copy it.
+  4. In the app, enter the same address as the server, choose to sign in with a
+     **token** and paste it.
+
+  Whoever has the token reaches your documents without your password. If you
+  lose the phone, create a new one at the same place; the old one stops working.
 
 Both work in your home network and are not reachable from the internet; that is
 intended. To use them on the road, connect to your home network through a VPN.
