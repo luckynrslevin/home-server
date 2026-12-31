@@ -98,6 +98,11 @@ label and deletes the ISO. Without `-w` the ISO stays and you write it yourself
 `./build-iso.sh --ks-only ~/homeserver.yml -o ks.cfg` renders only the
 kickstart, e.g. to review it.
 
+> [!CAUTION]
+> **The stick and an ISO you keep hold ALL passwords in plain text!** The
+> installer removes them from the stick at the end. If it could not, or if you do
+> not install after all, overwrite the stick: `./build-iso.sh --wipe /dev/sdX`!
+
 ## 3. Install
 
 1. Boot the server from the stick (OptiPlex: F12 boot menu). The default entry
