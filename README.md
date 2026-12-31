@@ -146,9 +146,9 @@ What sets this project apart from most other home server projects:
 | **Reverse proxy and certificates** | ✅ Built in: every app gets its own address with a publicly trusted certificate, no open ports | Apps on port numbers, self-made certificates to trust on each device, or a proxy to set up yourself |
 | **Sign-in** | ✅ One login for all apps | An account in every app |
 | **Updates** | ✅ Automatic installation of minor releases at night; major ones on your click, after a backup | By hand, or automatic without a way back |
-| **Isolation** | ✅ Rootless containers, a Linux user of its own for each app | Containers run by one service with root rights |
 | **Backup** | ✅ Every night, encrypted, databases included, with the matching app versions | Partial, or yours to set up |
 | **Restore** | ✅ The whole server on new hardware, tested before each release | Manual steps |
+| **Isolation** | ✅ Rootless containers, a Linux user of its own for each app | Containers run by one service with root rights |
 | **Administration** | ✅ Plain systemd and Ansible, readable without this project | A control panel of its own that holds the setup |
 
 If you would rather try many apps with one click, a project with an app store
