@@ -137,9 +137,9 @@ This list is generated from the [open `planned-app` issues](https://github.com/l
 
 ## Alternatives & Comparison
 
-Honest, side-by-side feature matrix. Contributions welcome — open
-an issue or PR if your favourite solution is missing or a rating
-looks off.
+Side-by-side feature matrix, checked in December 2026 against the projects' own
+pages (Coolify 4.7, umbrelOS 2.1, CasaOS 0.4, YunoHost 12). These projects move
+fast: open an issue or PR if a rating looks off or your favourite is missing.
 
 **Legend:** **+** delivered out of the box · **o** partial /
 manual / requires extra setup · **−** absent or actively contrary
@@ -148,28 +148,42 @@ manual / requires extra setup · **−** absent or actively contrary
 |---|:---:|:---:|:---:|:---:|:---:|
 | Polished web UI for daily ops | o | + | + | + | + |
 | Curated application catalog (one-click install) | o | + | + | + | + |
-| Built-in SSO / LDAP across all installed apps | o <br>*(optional Authelia: OIDC or login gate)* | − | − | − | + |
+| One sign-in for the installed apps | o <br>*(optional Authelia: OIDC or login gate)* | − | o | − | + |
 | Ready-made VPS image at common hosters | − | + | o | o | o |
 | One-command install of the *whole* stack | + | o | + | + | + |
-| Mandatory HTTPS for every service via real Let's Encrypt certs | + | o | o | − | + |
+| Whole server described in one file | + | − | − | − | − |
+| HTTPS for every service with publicly trusted certificates | + | o | o | − | + |
 | **Rootless / per-app-user isolation by default** | + | − | − | − | o |
 | Per-app systemd integration (`systemctl`, `journalctl`, dep ordering) | + | − | − | − | + |
 | Automatic container/app release updates | + | − | − | − | o |
-| Automatic OS security updates | + | − | o | o | + |
-| Built-in scheduled backup workflow | + | − | + | − | + |
-| Tested, fully automated restore from scratch | + | − | o | − | + |
-| Zero control-plane RAM overhead on the home server | + | − | − | − | − |
-| Easy to extend with services *outside* the catalog | + | + | − | + | o |
+| Automatic OS security updates | + | − | o | o | o |
+| Built-in scheduled backup workflow | + | o | + | − | o |
+| Restore of the whole server on new hardware | + | o | + | − | + |
+| No control panel service to run and secure | + | − | − | − | − |
+| Easy to extend with services *outside* the catalog | + | + | o | + | o |
 | Ready-made hardware appliance you can buy | − | − | + | o | − |
 
 **Notes worth flagging:**
 
-- **Rootless matters.** Coolify runs as root and so do all deployed containers — full rootless Docker is an [open feature request](https://github.com/coollabsio/coolify/issues/2387). The [Jan 2026 CVE batch](https://thehackernews.com/2026/01/coolify-discloses-11-critical-flaws.html) (3× CVSS 10.0, including unauthenticated root SSH key disclosure) demonstrates the cost of that default.
-- **App-update model on Umbrel** is deliberately manual — apps don't auto-update so you can review each release. In practice [many apps lag well behind upstream](https://community.umbrel.com/t/umbrel-update-policy-many-apps-are-not-up-to-date/17208).
-- **Lifecycle integration** — Coolify, Umbrel, and CasaOS all rely on Docker restart policies (`unless-stopped` etc.) for container lifecycle. No dependency ordering (e.g. wait for the NFS mount before starting an app), no per-app systemd unit, no `journalctl -u <app>`. Coolify's own control plane has had [host-reboot bugs](https://github.com/coollabsio/coolify/issues/5933).
-- **Umbrel Bitcoin focus** — heavily oriented toward Bitcoin / Lightning use cases. Excellent if you want that; complexity tax if you don't.
-- **CasaOS backup/restore** is an [open community feature request](https://github.com/IceWhaleTech/CasaOS/discussions/175), not a shipped capability. App updates are also limited — apps installed from the store are [bound to specific releases](https://github.com/IceWhaleTech/CasaOS/discussions/744).
-- **YunoHost is fundamentally different** — apps are *not* containerized; they install directly into the host as system packages, each running as its own dedicated system user behind a shared NGINX + LDAP + SSO stack. That's why it gets credit for built-in SSO and per-app systemd integration but only `o` on isolation (no namespace boundaries), and why "extend outside the catalog" is harder (you'd be manually packaging an app into the YunoHost integration model).
+- **Coolify** is built to deploy your own applications, not to be a home server
+  for photos and documents. It schedules backups of databases and volumes; its
+  [instance backup](https://coolify.io/docs) covers settings, not the data of your
+  apps. Containers run with root rights
+  ([rootless is a feature request](https://github.com/coollabsio/coolify/issues/2387)).
+- **Umbrel** has grown a lot with umbrelOS 2: hourly encrypted
+  [backups with restore on a new device](https://umbrel.com/umbrelos/backups),
+  local HTTPS, and a login in front of apps. Its certificates come from an
+  authority of its own, so each device has to
+  [trust it](https://umbrel.com/support/getting-started/security-and-privacy).
+  Updates are installed when you say so.
+- **CasaOS** is in [maintenance](https://github.com/IceWhaleTech/CasaOS/discussions/2386);
+  its makers work on their successor ZimaOS. Backup is a
+  [feature request](https://github.com/IceWhaleTech/CasaOS/discussions/175).
+- **YunoHost** is different: apps are not containers but system packages, each
+  with a system user of its own, behind a shared sign-on
+  ([what it is](https://doc.yunohost.org/admin/what_is_yunohost/)). That gives
+  built-in SSO and systemd integration, but no strict isolation between apps.
+  Updating apps and scheduling backups take a manual step or an extra app.
 
 ---
 
