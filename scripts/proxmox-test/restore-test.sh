@@ -76,6 +76,7 @@ open(sys.argv[1],"wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBB
     "https://photos.$DOMAIN/api/assets"
   volume_file syncthg systemd-syncthing-data put
   volume_file syncthg systemd-syncthing-config put
+  volume_file jellyfin systemd-jellyfin-config put
   volume_file "$DNS" "$DNS_VOLUME" put
   volume_file authelia authelia-data put
 }
