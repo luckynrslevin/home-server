@@ -2,7 +2,7 @@
 # Copy to /etc/home-server-dashboard.yaml and adjust URLs/IPs.
 
 # Optional: display prefix shown next to each volume's backup_share.
-# Example value: "nas:/volume1" — omit or leave empty for no prefix.
+# Example value: "nas:/srv/storage" — omit or leave empty for no prefix.
 nas_host_display: ""
 
 # Volumes can be given as plain strings (no backup location shown) or as

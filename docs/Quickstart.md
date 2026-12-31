@@ -162,7 +162,7 @@ Enter takes the answer in brackets. These questions need your attention:
 | Add a device? | Links on the dashboard to your router or NAS, if you like. |
 | SMTP ... | From step 4. |
 | Single sign-on accounts | A password for `admin`, who looks after the server. Then **add an account for yourself** and for each person, for everyday use. Enter generates a password. |
-| NAS hostname, IP address, share root path | From step 5; "NAS" stands for any storage. The host name is a short name of your choice. |
+| NAS hostname, IP address, path | From step 5; "NAS" stands for any storage. The host name is a short name of your choice. |
 
 > [!IMPORTANT]
 > **Save `~/homeserver.yml` in your password manager now**, as an attachment.

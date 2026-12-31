@@ -12,18 +12,18 @@
 # this flag — they're explicit operator intent.
 backup_enabled: true
 
-# NAS target for the NFS backup. Override ALL of these per-host in your
-# inventory (typically in the config file/<host>.yml).
+# Where the backup goes: a NAS or any other storage that offers NFS version 4
+# (docs/Backup-Storage.md). The setup script asks for these values.
 #
 # - backup_nas_hostname: short hostname used in the mount command and the
 #   /etc/hosts entry (e.g. "nas")
 # - backup_nas_ip: IP of the NAS on your LAN; pinned in /etc/hosts so the
 #   backup doesn't depend on external DNS being up
 # - backup_nas_volume: absolute path prefix on the NAS where the shared
-#   folders live (e.g. Synology uses "/volume1" for the first storage volume)
+#   folders live
 #
 # The NFS share itself is derived: backup-<inventory_hostname>. Operator
-# creates that shared folder on the NAS per host (see docs/NAS-Setup.md).
+# creates that shared folder on the NAS per host (see docs/Backup-Storage.md).
 # The backups are in its folder "restic", encrypted with
 # backup_restic_password from the config file.
 #
@@ -32,7 +32,7 @@ backup_time: "02:00:00"
 
 backup_nas_hostname: nas
 backup_nas_ip: 192.168.x.x
-backup_nas_volume: /volume1
+backup_nas_volume: /srv/storage
 
 # --- Failure alert email -----------------------------------------------
 # Reuses the project-level smtp_* vars (smtp_host, smtp_port, smtp_username,

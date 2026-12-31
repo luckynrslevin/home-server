@@ -137,9 +137,9 @@ Web pages of other devices (router, NAS) go into `external_services`, see
 
 LAN clients need to resolve `*.<caddy_domain>` to the homeserver's
 LAN IP. Public A records at the provider do this everywhere; in
-addition the pihole role's wildcard local-DNS fragment answers
-`<caddy_domain>` and `*.<caddy_domain>` locally — see
-[roles/pihole/README.md](../pihole/README.md#wildcard-local-dns-for-the-caddy-acme-domain).
+addition the DNS server answers `<caddy_domain>` and
+`*.<caddy_domain>` locally — see
+[technitium](../technitium/README.md#local-names).
 
 ## Secrets
 
