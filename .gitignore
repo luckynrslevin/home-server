@@ -17,3 +17,6 @@ inventory/host_vars/
 # Python bytecode cache from local helper scripts
 __pycache__/
 *.pyc
+
+# Built website
+website/_build/

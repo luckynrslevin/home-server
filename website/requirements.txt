@@ -1,0 +1,2 @@
+mkdocs-material==9.8.3
+mdx_truly_sane_lists==1.3

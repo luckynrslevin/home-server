@@ -12,6 +12,9 @@
 | `scripts/proxmox-test/restore-test.sh` | that VM | backup, loss of the data, restore |
 | `scripts/proxmox-test/upgrade-test.sh` | that VM, with data | made-up releases: at night, failing, cut off, by the dashboard's button, and back |
 
+GitHub runs the tests that need no server for every pull request, and builds the
+website from these files (`website/build.py`), which finds dead links.
+
 The `verify` tasks (`roles/*/*/tasks/verify.yml`) also run at the end of every
 deploy and stop it when a service does not work. A new role should bring one;
 the Proxmox test fails for services without.

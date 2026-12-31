@@ -266,8 +266,9 @@ A few minutes later, the dashboard shows the time of the backup on the cards.
 - **Documents:** open `https://paperless.home.example.com` and drop a PDF on the
   page. It is read and can be searched soon after.
 
-Both work in your home network. They are not reachable from the internet; that
-is intended.
+Both work in your home network and are not reachable from the internet; that is
+intended. To use them on the road, connect to your home network through a VPN.
+Many routers have one built in. It is not part of this project.
 
 **You are done.** Welcome to owning your data.
 

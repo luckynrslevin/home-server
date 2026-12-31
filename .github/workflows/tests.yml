@@ -1,0 +1,37 @@
+name: Tests
+
+# The tests that need no server (docs/Testing.md). The installation itself is
+# tested on a VM before every release: scripts/proxmox-test/run.sh.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HOMESERVER_CONFIG: docs/config.example.yml
+      ANSIBLE_ROLES_PATH: roles/platform:roles/apps:.ansible/roles
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install Ansible
+        run: |
+          pip install ansible ruamel.yaml
+          ansible-galaxy install -r roles/requirements.yml -p .ansible/roles/
+      - name: Offline tests
+        run: for test in scripts/test_*.py; do echo "== $test"; python3 "$test" || exit 1; done
+      - name: Syntax of the playbooks
+        run: ansible-playbook -i inventory/config.py --syntax-check playbooks/*.yml
+      - name: Syntax of the scripts and role boundaries
+        run: |
+          git ls-files '*.sh' | xargs -n1 bash -n
+          scripts/check-role-boundaries.sh

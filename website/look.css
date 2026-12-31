@@ -1,0 +1,19 @@
+/* The colours of the dashboard, see roles/platform/dashboard/files/brand/. */
+@font-face {
+  font-family: Figtree;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url(figtree.woff2) format("woff2");
+}
+:root {
+  --md-text-font: Figtree;
+  --md-primary-fg-color: #17505c;
+  --md-primary-fg-color--light: #2f6b77;
+  --md-primary-fg-color--dark: #12343b;
+  --md-accent-fg-color: #b8432c;
+  --md-typeset-a-color: #17505c;
+}
+[data-md-color-scheme="slate"] {
+  --md-typeset-a-color: #8fc0c8;
+  --md-accent-fg-color: #ffd257;
+}

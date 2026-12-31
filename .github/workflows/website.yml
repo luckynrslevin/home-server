@@ -1,0 +1,50 @@
+name: Website
+
+# The documentation on https://luckynrslevin.github.io/home-server/, made from
+# the Markdown files by website/build.py. Pull requests only build it, which
+# also finds dead links.
+# Needs once: Settings > Pages > Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['**.md', 'website/**', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install -r website/requirements.txt
+      - run: python3 website/build.py
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: website/_build/site
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
