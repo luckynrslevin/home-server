@@ -1,7 +1,12 @@
-# Accelerate your journey to privacy and owning your data <br>Build your own private ecosystem.
+# Home Server: own your photos, documents and network
+
+Turns an empty mini PC into a complete home server: photos, documents, file
+sync, ad blocking and one login, on your own domain, with valid certificates,
+backed up every night and kept up to date by itself.
 
 ➡️ **New here? The [Quickstart](docs/Quickstart.md) leads you step by step from an
-empty mini PC to your own server.**
+empty mini PC to your own server.** You do not need to be a Linux expert, but you
+should not be afraid of a terminal.
 
 ![The dashboard: every service with its status and last backup](docs/img/Dashboard.png)
 
@@ -10,62 +15,106 @@ empty mini PC to your own server.**
 > users. Every release passes an automatic test of the whole installation.
 > Read the notes of a major release before you install it, and keep a backup.
 
-## Objective
+## Goals
 
-There are plenty of homeserver projects already. Why another one?
+Installing a single app is easy. The work is in everything around it: valid
+certificates, a safe sign-in, updates, backups, and getting it all back after a
+broken disk. This project does that part, once and for all apps.
 
-My journey looked like this:
+- **Your data stays with you.** Photos, documents and files are on your own
+  hardware, not in a cloud with a growing monthly bill.
+- **A private network for the family.** Ads and trackers are blocked for every
+  device, and names are resolved without a third-party DNS server.
+- **Safe without extra effort.** Every connection is encrypted, every app is
+  behind a sign-in, and no port is opened to the internet.
+- **Access from anywhere.** On the road through a private network between your
+  own devices (Tailscale), never through an open port. *Not available on
+  AlmaLinux 10 yet.*
+- **A backup you can rely on.** Encrypted, every night, and the way back is
+  tested as well.
+- **Always up to date.** Security updates of the operating system, new versions
+  of the apps and releases of this project install themselves.
+- **Little to look after.** After the installation, a mail or the dashboard tells
+  you when something needs you.
 
-Being interested in owning my data and increasing my data privacy, I started reading and watching tutorials on individual topics, solving certain issues — like using Pi-hole to reduce ads. Combine Pi-hole with Unbound and your internet (or, more precisely, your DNS) provider can no longer track all of your digital activities.
+## What makes it different
 
-In parallel I installed Paperless, because I always wanted a solution to manage and find my digital documents — they had been piling up in my mailbox or scattered across multiple file systems on my computer and elsewhere.
+Most home server projects are an app store with a web page to manage it. This one
+is a **finished, tested system** made of a few selected apps:
 
-Photos on my iPhone pile up on local storage until I buy a new one. To get the migration done fast — because I want to use my new phone ;-) — I upload all photos to iCloud, which works great thanks to the Apple ecosystem. But besides the fact that I no longer own my data, over the years the iCloud bill gets bigger and bigger and so does the vendor lock-in. Switching to an "own your data" solution now *also* requires a data migration.
+- **One file describes the whole server.** Address, apps, accounts and passwords
+  are in one config file in your password manager. A USB stick made from it
+  installs the operating system and everything else without a question. After a
+  broken disk, the same stick and the last backup bring the server back.
+- **Isolation as the default.** Every app runs in rootless containers under a
+  Linux user of its own. Only where that is impossible, such as AirPlay, does a
+  container run as root.
+- **Real certificates, no open ports.** Every app has its own address with a
+  Let's Encrypt certificate, issued through your DNS provider. Phones and
+  browsers accept it without any setup.
+- **One login.** Signing in once opens the dashboard, photos and documents, and
+  signing out closes them all. Each person has an account.
+- **Backup and restore belong to every app.** Databases are saved consistently,
+  together with the app versions that fit them.
+- **Updates with a way back.** Minor releases install themselves at night. A
+  major one waits for your click on the dashboard and makes a backup first.
+- **No heavy control panel.** The dashboard is a plain page. systemd runs the
+  containers and Ansible sets them up, both of which you can use and read
+  without this project.
 
-In parallel, Paperless works great in my home network — but I'd like to use the Paperless app on my iPhone from anywhere, to upload new PDFs or search them on the go. I watch a YouTube tutorial recommending I forward port 80 on my router to Paperless. But is that a good idea? Simply opening ports — and particularly port 80 — and forwarding *unencrypted* traffic to some service is not a good solution at all. And yes, my Paperless server is obviously still running over plain HTTP, because I used the default installation and skipped the effort of switching to HTTPS.
+**The price for that:** the choice of apps is small and opinionated, there is no
+app store, and changes are made in a file and not with a mouse. If you want to
+try out many apps with one click, one of the projects below suits you better.
 
-But now it's time to start digging. And yes, again there's a solution: you just need a reverse proxy and have to configure everything properly — great! At the same time, you find out there are plenty of open-source reverse-proxy solutions. More digging to figure out what's best for you. But hold on — if I use self-signed certificates, I need to install the certificate authority on each of my devices, including the ones family members use. Ugh. More digging… and what the heck, there is a solution: use Let's Encrypt certificates with the reverse proxy even for a server on your home network — great! Officially signed certs, no need to install anything on every device.
+---
 
-By the time I had solved everything to my needs, some time had passed, and several major Linux vulnerabilities had been disclosed in the meantime — and of course my default Linux installation wasn't configured to install security updates automatically. But yes, you just need to configure it ;-).
+## Getting Started
 
-And ugh, there's still the backup topic on my to-do list — high priority — I need to find time for it… I hope I don't lose any data until then.
+| | |
+|---|---|
+| **[Quickstart](docs/Quickstart.md)** | Your first server, step by step: domain, USB stick, installation, first backup. About an hour of your time, plus waiting. |
+| [Install on an existing system](docs/Install-Existing-System.md) | A rented server, a virtual machine or a system you installed by hand |
+| [Unattended install](scripts/alma10-iso/README.md) | Reference for the USB stick and the config file |
+| [Releases](docs/Releases.md) | How updates arrive, and the way back |
+| [Restore](roles/platform/backup/README.md#restore) | Get data back, or move to new hardware |
+| [Single sign-on](docs/SSO-Bootstrap.md) | Accounts and what they may do |
 
-Oh, the Paperless team has been busy and meanwhile released several new versions. I hope it's just new features I don't need and nothing security-relevant I'm missing :-).
+More: [DNS provider](docs/DNS-Provider.md) · [mail](docs/SMTP-Setup.md) ·
+[storage for the backup](docs/Backup-Storage.md) · [tests](docs/Testing.md) ·
+[adding a service](docs/PLATFORM-CONTRACT.md#adding-a-new-role)
 
+---
 
-**If you did not stop reading by now you most likely got it. This is what I am working on to solve with this project for myself. Therefore I define the software stack to MY needs according to MY opinionated choice.**
+## Services
 
-**Reducing time and effort related to**
-- **Building my own production grade ecosystem based on open source software solutions**
-- **Enabling secure access to my ecosystem to use it from anywhere**
-- **Having proper backup in place I can rely on**
-- **Continuously deploy functional and security relevant updates for the whole system**
+Always deployed: `os-base` (packages, podman 5, automatic security updates).
+Optional: `os-tailscale` (mesh VPN; not yet on AlmaLinux 10). They have no web
+page; the services below build on them.
 
-**You do not need to be a Linux expert: the [Quickstart](docs/Quickstart.md) explains every step. You should not be afraid of a terminal, though.**
+### Deployed
 
-### Design principles
+| Service | Purpose | Container images | Volumes (backup) |
+|---|---|---|---|
+| **Dashboard** | Generated status page showing every deployed service, its container, related volumes and last backup time. | — (static HTML rendered on host) | — |
+| **Caddy** | Mandatory front-door reverse proxy. Issues real Let's Encrypt certs for every web UI via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun bundled). | `ghcr.io/luckynrslevin/caddy-acme:2` (custom build with bundled DNS-01 plugins) | <ul><li>`caddy-data` — LE certs (auto-renewed, not backed up)</li><li>`caddy-config` — not backed up</li><li>`caddy-etc` — not backed up</li></ul> |
+| **Authelia** | Optional single sign-on for the web UIs, with `admin` and an account per person ([docs](docs/SSO-Bootstrap.md)). | `ghcr.io/authelia/authelia:4.39` | <ul><li>`authelia-data` — backed up</li></ul> |
+| **Technitium DNS** | Network-wide DNS ad/tracker blocking, local names and recursive resolution with DNSSEC, no third-party DNS server involved. Web console at `https://dns.<caddy_domain>`. Successor of Pi-hole + Unbound. | `docker.io/technitium/dns-server:15.6.2` | <ul><li>`technitium-config` — backed up</li><li>`technitium-logs` — not backed up</li></ul> |
+| **Shairport-sync** | AirPlay audio receiver for iOS/macOS devices. | `docker.io/mikebrady/shairport-sync:latest` | — (stateless) |
+| **Syncthing** | Peer-to-peer file synchronization between household devices. | `ghcr.io/syncthing/syncthing:2` | <ul><li>`syncthing-config` — backed up</li><li>`syncthing-data` — backed up</li></ul> |
+| **Immich** | Photo & video backup with iOS/Android auto-upload, timeline, albums and sharing at `https://photos.<caddy_domain>`. Machine learning (smart search, faces) is off by default (`immich_ml_enabled`). Minor versions install themselves; major versions, Postgres and Valkey change with a release of this project. | <ul><li>`ghcr.io/immich-app/immich-server:v3`</li><li>`ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0`</li><li>`docker.io/valkey/valkey:9`</li><li>`ghcr.io/immich-app/immich-machine-learning:v3` (optional)</li></ul> | <ul><li>`immich-data` — backed up</li><li>`immich` (Postgres) — backed up</li><li>`immich-thumbs`, `immich-encoded-video`, `immich-ml-cache` — regenerable, not backed up</li></ul> |
+| **Paperless-NGX** | Document management with OCR + full-text search. Optional SFTP sidecar for scanner auto-ingest (`paperless_sftp_ingest_enabled`). | <ul><li>`ghcr.io/paperless-ngx/paperless-ngx:3.6`</li><li>`public.ecr.aws/docker/library/postgres:16-trixie`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li><li>`docker.io/gotenberg/gotenberg:8`</li><li>`docker.io/atmoz/sftp:latest`</li></ul> | <ul><li>`paperless-data` — backed up</li><li>`paperless-export` — backed up</li><li>`paperless-redis-data` — backed up</li><li>`paperless-media` — backed up</li><li>`paperless` (Postgres) — backed up</li><li>`paperless-consume`, `paperless-sftp-*` — runtime, not backed up</li></ul> |
+| **Backup** | Host-side service. Encrypted nightly backup of every service to the NAS with restic (default 02:00), driven by the per-role `backup_manifest`. | — (no container — runs as a systemd timer) | — |
 
-What "opinionated, end-to-end" means concretely:
+### Planned applications / features
 
-- **Application focus**
-  - A secure, private (ad- and tracker-filtered) home network for all family members
-  - Host and own all personal data — documents, music, photos, videos
-  - Seamless integration with the iOS ecosystem wherever practical (AirPlay, native photo sync, etc.)
-- **Automation by default**
-  - Fully automatic, declarative installation — one command, no clicking through wizards
-  - One config file per host, kept in your password manager ([example](docs/config.example.yml))
-- **Security-conscious design**
-  - Unique credentials generated during initial install
-  - Secrets never in this repository; on the server only in one file readable by the admin user
-  - Rootless containers first — each rootless application runs as its own dedicated Linux user
-  - Rootful containers only where rootless is not feasible, and always hardened
-  - Caddy is the mandatory front door — every web UI reached via `https://<subdomain>.<caddy_domain>` with real Let's Encrypt certificates issued via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun); per-service HTTP ports are not exposed on the LAN, and no per-device CA install is ever needed
-  - Optional: a [Tailscale](https://tailscale.com) network to reach the services from anywhere, without opening a port (not yet on AlmaLinux 10)
-- **Operational consistency**
-  - Fully automatic reinstall from scratch, including restore of configuration and data
-  - All applications fully integrated with systemd (start, stop, reboot)
-  - Simple but practical backup and restore of all your data
-  - Automatic release updates of containers and of this project ([how](docs/Releases.md)), plus automatic OS security updates on the host
+This list is generated from the [open `planned-app` issues](https://github.com/luckynrslevin/home-server/issues?q=is%3Aissue+is%3Aopen+label%3Aplanned-app) on GitHub and refreshed by a workflow whenever an issue is opened, closed, or (un)labeled. To propose something new, open an issue with the `planned-app` label.
+
+<!-- planned-app-start -->
+- [Add Home Assistant role](https://github.com/luckynrslevin/home-server/issues/204) (#204)
+- [Add Mealie role](https://github.com/luckynrslevin/home-server/issues/205) (#205)
+- [Add IoT stack role (Mosquitto + InfluxDB + Grafana + Telegraf)](https://github.com/luckynrslevin/home-server/issues/206) (#206)
+- [Add Uptime Kuma role](https://github.com/luckynrslevin/home-server/issues/207) (#207)
+<!-- planned-app-end -->
 
 ---
 
@@ -121,7 +170,7 @@ sequence, scheduled container updates, and the backup flow.
 
 <!-- Source: docs/diagrams/technical.d2 — render with `d2 docs/diagrams/technical.d2 docs/diagrams/technical.svg` -->
 
-Backup: every night one encrypted [restic](https://restic.net) snapshot per app on the NAS, with its volumes, database dumps and image versions, as declared in each role's `backup_manifest`.
+Backup: every night one encrypted [restic](https://restic.net) snapshot per app on a storage of your choice (NFS), with its volumes, database dumps and image versions, as declared in each role's `backup_manifest`.
 
 The same system from an **automation perspective** — who does what,
 and in which order, to bring a fresh box up to a fully-deployed
@@ -133,7 +182,7 @@ homeserver:
 
 
 
-Optionally, **Tailscale** connects your devices and the homeserver in a **virtual network**, so that the services can be reached from anywhere. The NAS does not have to be part of it; it only needs to be reachable from the homeserver for backup and restore. The role does not support AlmaLinux 10 yet.
+Optionally, **Tailscale** connects your devices and the homeserver in a **virtual network**, so that the services can be reached from anywhere. The storage for the backup does not have to be part of it; it only needs to be reachable from the homeserver for backup and restore. The role does not support AlmaLinux 10 yet.
 
 ![Tailscale architecture](docs/diagrams/tailscale.svg)
 
@@ -219,53 +268,3 @@ The following items are explicitly **out of scope** for this project:
 - Long-term in-place OS upgrades without reprovisioning
 
 The guiding principle is **rebuild over repair**: if the system drifts, it should be reinstalled and redeployed automatically rather than manually fixed.
-
----
-
-## Getting Started
-
-| | |
-|---|---|
-| **[Quickstart](docs/Quickstart.md)** | Your first server, step by step: domain, USB stick, installation, first backup. About an hour of your time, plus waiting. |
-| [Install on an existing system](docs/Install-Existing-System.md) | A rented server, a virtual machine or a system you installed by hand |
-| [Unattended install](scripts/alma10-iso/README.md) | Reference for the USB stick and the config file |
-| [Releases](docs/Releases.md) | How updates arrive, and the way back |
-| [Restore](roles/platform/backup/README.md#restore) | Get data back, or move to new hardware |
-| [Single sign-on](docs/SSO-Bootstrap.md) | Accounts and what they may do |
-
-More: [DNS provider](docs/DNS-Provider.md) · [mail](docs/SMTP-Setup.md) ·
-[storage for the backup](docs/Backup-Storage.md) · [tests](docs/Testing.md) ·
-[adding a service](docs/PLATFORM-CONTRACT.md#adding-a-new-role)
-
----
-
-## Services
-
-Always deployed: `os-base` (packages, podman 5, automatic security updates).
-Optional: `os-tailscale` (mesh VPN; not yet on AlmaLinux 10). They have no web
-page; the services below build on them.
-
-### Deployed
-
-| Service | Purpose | Container images | Volumes (backup) |
-|---|---|---|---|
-| **Dashboard** | Generated status page showing every deployed service, its container, related volumes and last backup time. | — (static HTML rendered on host) | — |
-| **Caddy** | Mandatory front-door reverse proxy. Issues real Let's Encrypt certs for every web UI via DNS-01 against your DNS provider (deSEC, do.de, Cloudflare, Hetzner, Duck DNS, IONOS, INWX, netcup, Porkbun bundled). | `ghcr.io/luckynrslevin/caddy-acme:2` (custom build with bundled DNS-01 plugins) | <ul><li>`caddy-data` — LE certs (auto-renewed, not backed up)</li><li>`caddy-config` — not backed up</li><li>`caddy-etc` — not backed up</li></ul> |
-| **Authelia** | Optional single sign-on for the web UIs, with `admin` and an account per person ([docs](docs/SSO-Bootstrap.md)). | `ghcr.io/authelia/authelia:4.39` | <ul><li>`authelia-data` — backed up</li></ul> |
-| **Technitium DNS** | Network-wide DNS ad/tracker blocking, local names and recursive resolution with DNSSEC, no third-party DNS server involved. Web console at `https://dns.<caddy_domain>`. Successor of Pi-hole + Unbound. | `docker.io/technitium/dns-server:15.6.2` | <ul><li>`technitium-config` — backed up</li><li>`technitium-logs` — not backed up</li></ul> |
-| **Shairport-sync** | AirPlay audio receiver for iOS/macOS devices. | `docker.io/mikebrady/shairport-sync:latest` | — (stateless) |
-| **Syncthing** | Peer-to-peer file synchronization between household devices. | `ghcr.io/syncthing/syncthing:2` | <ul><li>`syncthing-config` — backed up</li><li>`syncthing-data` — backed up</li></ul> |
-| **Immich** | Photo & video backup with iOS/Android auto-upload, timeline, albums and sharing at `https://photos.<caddy_domain>`. Machine learning (smart search, faces) is off by default (`immich_ml_enabled`). Minor versions install themselves; major versions, Postgres and Valkey change with a release of this project. | <ul><li>`ghcr.io/immich-app/immich-server:v3`</li><li>`ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0`</li><li>`docker.io/valkey/valkey:9`</li><li>`ghcr.io/immich-app/immich-machine-learning:v3` (optional)</li></ul> | <ul><li>`immich-data` — backed up</li><li>`immich` (Postgres) — backed up</li><li>`immich-thumbs`, `immich-encoded-video`, `immich-ml-cache` — regenerable, not backed up</li></ul> |
-| **Paperless-NGX** | Document management with OCR + full-text search. Optional SFTP sidecar for scanner auto-ingest (`paperless_sftp_ingest_enabled`). | <ul><li>`ghcr.io/paperless-ngx/paperless-ngx:3.6`</li><li>`public.ecr.aws/docker/library/postgres:16-trixie`</li><li>`public.ecr.aws/docker/library/redis:7-alpine`</li><li>`docker.io/gotenberg/gotenberg:8`</li><li>`docker.io/atmoz/sftp:latest`</li></ul> | <ul><li>`paperless-data` — backed up</li><li>`paperless-export` — backed up</li><li>`paperless-redis-data` — backed up</li><li>`paperless-media` — backed up</li><li>`paperless` (Postgres) — backed up</li><li>`paperless-consume`, `paperless-sftp-*` — runtime, not backed up</li></ul> |
-| **Backup** | Host-side service. Encrypted nightly backup of every service to the NAS with restic (default 02:00), driven by the per-role `backup_manifest`. | — (no container — runs as a systemd timer) | — |
-
-### Planned applications / features
-
-This list is generated from the [open `planned-app` issues](https://github.com/luckynrslevin/home-server/issues?q=is%3Aissue+is%3Aopen+label%3Aplanned-app) on GitHub and refreshed by a workflow whenever an issue is opened, closed, or (un)labeled. To propose something new, open an issue with the `planned-app` label.
-
-<!-- planned-app-start -->
-- [Add Home Assistant role](https://github.com/luckynrslevin/home-server/issues/204) (#204)
-- [Add Mealie role](https://github.com/luckynrslevin/home-server/issues/205) (#205)
-- [Add IoT stack role (Mosquitto + InfluxDB + Grafana + Telegraf)](https://github.com/luckynrslevin/home-server/issues/206) (#206)
-- [Add Uptime Kuma role](https://github.com/luckynrslevin/home-server/issues/207) (#207)
-<!-- planned-app-end -->
