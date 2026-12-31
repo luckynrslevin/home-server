@@ -2,6 +2,9 @@
 
 display_name: "Shairport-sync"
 description: "AirPlay 2 audio receiver — rootful, needs host audio device"
+dashboard:
+  text: "AirPlay speaker"
+  icon: "M11 24V7l14-3v17M5 24a3 3 0 1 0 6 0a3 3 0 1 0-6 0M19 21a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
 
 # Rootful container — runs as root because shairport needs host
 # audio/network access. No HTTPS UI, so no Caddy entry.

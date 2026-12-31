@@ -2,6 +2,9 @@
 
 display_name: "Authelia"
 description: "Single sign-on for the web UIs"
+dashboard:
+  text: "Accounts and sign-in"
+  icon: "M5 16a6 6 0 1 0 12 0a6 6 0 1 0-12 0M17 16h11v5M23 16v4"
 
 # sso_users is a list and handled by homeserver-config.sh itself.
 inventory_vars:

@@ -2,6 +2,9 @@
 
 display_name: "Paperless-NGX"
 description: "Document OCR + tagging + search. Signs in through Authelia when it is deployed."
+dashboard:
+  text: "Documents"
+  icon: "M8 4h11l6 6v18H8zM19 4v6h6M12 16h9M12 21h9"
 
 inventory_vars:
   - name: paperless_url

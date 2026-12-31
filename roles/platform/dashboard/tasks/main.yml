@@ -69,6 +69,14 @@
     state: directory
     mode: "0755"
 
+- name: Deploy icon, font, picture and stylesheets
+  become: true
+  ansible.builtin.copy:
+    src: brand/
+    dest: /var/www/dashboard/brand/
+    mode: "0644"
+    directory_mode: "0755"
+
 - name: Deploy dashboard generator systemd service
   become: true
   ansible.builtin.template:

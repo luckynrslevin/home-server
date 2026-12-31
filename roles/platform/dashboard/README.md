@@ -20,7 +20,9 @@ Nothing to configure. Every 15 minutes the generator
   `nas_host_display` is shown next to backup paths.
 - `roles/{platform,apps}/<svc>/meta/install.yml` of each enabled
   service:
-  - `display_name` → table heading
+  - `display_name` → name on the card
+  - `dashboard.text`, `dashboard.icon` (optional) → a few words and the icon
+    on the card, see [META-SCHEMA.md](../../META-SCHEMA.md)
   - `side_effects.my_linux_users` (sole entry) → rootless user (the
     generator `su`s into this user for podman queries)
   - `side_effects.caddy_reverse_proxy_services` → public URLs (one
@@ -31,6 +33,26 @@ Nothing to configure. Every 15 minutes the generator
 
 Adding a service needs no dashboard-specific work: the next deploy rewrites
 the JSON file.
+
+## Look
+
+Everything is in `files/brand/`, copied to `/var/www/dashboard/brand/`: plain
+CSS, two SVG drawings and a font. No framework, no build step, nothing loaded
+from other servers. Caddy serves the folder as `/brand/` on the dashboard and
+on `auth.<domain>`, without a sign-in.
+
+| File | For |
+|---|---|
+| `brand.css` | colours and font, used by both pages |
+| `dashboard.css` | the dashboard |
+| `signin.css` | the sign-in page of Authelia |
+| `street.svg`, `icon.svg` | picture and icon; `favicon.ico` and `icon-180.png` are made from the icon |
+| `figtree.woff2` | the font Figtree, licence in `figtree-OFL.txt` |
+
+Authelia itself only accepts another logo. Caddy therefore answers the request
+for its stylesheet with two imports: the original and `signin.css`. When a new
+version of Authelia renames things, its own look comes back, signing in still
+works, and `verify` prints a note.
 
 ## URL hints on `caddy_reverse_proxy_services` entries
 

@@ -2,6 +2,9 @@
 
 display_name: "Technitium DNS"
 description: "Ad-blocking, recursive DNS server for every device on the LAN"
+dashboard:
+  text: "Names and ad blocking"
+  icon: "M4 16a12 12 0 1 0 24 0a12 12 0 1 0-24 0M4 16h24M16 4c-7 7-7 17 0 24M16 4c7 7 7 17 0 24"
 
 inventory_vars:
   - name: technitium_local_network

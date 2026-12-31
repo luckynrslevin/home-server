@@ -2,6 +2,9 @@
 
 display_name: "Immich"
 description: "Self-hosted photo + video backup (iOS/Android auto-upload, timeline, albums, sharing)"
+dashboard:
+  text: "Photos and videos"
+  icon: "M4 6h24v20H4zM4 21l7-7 6 6 4-4 7 7M19 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
 
 inventory_vars:
   - name: immich_admin_password

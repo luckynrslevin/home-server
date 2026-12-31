@@ -72,6 +72,32 @@
     or oidc_clients | selectattr('sign_out', 'defined')
        | rejectattr('sign_out.path', 'in', _authelia_signout.stdout) | list | length > 0
 
+# Only a note: signing in works without it, and Authelia is updated on its own.
+- name: Check that the sign-in page has the look of the dashboard
+  vars:
+    _auth: "auth.{{ caddy_domain }}"
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      get() { curl --silent --show-error --fail --max-time 10 {{ '--insecure' if (caddy_acme_ca | default('') | length > 0) else '' }} \
+        --resolve {{ (_auth ~ ':' ~ caddy_listen_port_https | default(443) ~ ':127.0.0.1') | quote }} \
+        "https://{{ _auth }}:{{ caddy_listen_port_https | default(443) }}/$1"; }
+      css=$(get "" | grep -oE 'static/css/[^"]+\.css' | head -1)
+      get "$css" | grep -q /brand/signin.css
+      get "$css?original=1" | grep -q -- --primary
+  register: _authelia_look
+  changed_when: false
+  failed_when: false
+
+- name: Note that the sign-in page has Authelia's own look
+  ansible.builtin.debug:
+    msg: >-
+      The sign-in page has Authelia's own look: a new version seems to name its
+      stylesheet or its colours differently. Signing in is not affected. See
+      signin.css in the dashboard role and `@stylesheet` in the Caddyfile.
+  when: _authelia_look.rc != 0
+
 - name: Verify every account can sign in, and admin-only sites admit admins only
   ansible.builtin.include_tasks: verify_account.yml
   loop: "{{ sso_users }}"
