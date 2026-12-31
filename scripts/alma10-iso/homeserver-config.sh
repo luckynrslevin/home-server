@@ -5,42 +5,47 @@
 #
 # The file holds everything needed to rebuild the host from scratch:
 # OS-install settings (install_*), services, DNS/TLS, SMTP and ALL
-# secrets in plaintext. Keep it in your password manager — not in git.
+# secrets. It is encrypted with ansible-vault; its password is written to
+# <host>.yml.key. Keep both in your password manager — not in git.
 #
 # Re-running on an existing file offers every current value as the
 # default; for existing secrets you choose keep (default) or regenerate.
 # Secrets and per-service settings come from roles/*/*/meta/install.yml,
 # so new roles are picked up automatically.
 #
-# Requires: python3 with PyYAML (Debian/Mint: sudo apt install python3-yaml),
-#           openssl
+# Requires: python3 with PyYAML, openssl and ansible-vault
+#           (Debian/Mint: sudo apt install python3-yaml ansible-core)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 
 if [[ $# -ne 1 || "$1" == -h || "$1" == --help ]]; then
-    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 fi
-for cmd in python3 openssl; do
-    command -v "$cmd" >/dev/null || { echo "ERROR: $cmd missing" >&2; exit 1; }
+for cmd in python3 openssl ansible-vault; do
+    command -v "$cmd" >/dev/null \
+        || { echo "ERROR: $cmd missing (Debian/Mint: sudo apt install python3-yaml openssl ansible-core)" >&2; exit 1; }
 done
 python3 -c 'import yaml' 2>/dev/null \
     || { echo "ERROR: PyYAML missing (sudo apt install python3-yaml)" >&2; exit 1; }
 [[ -d "$REPO/roles" ]] || { echo "ERROR: run from a home-server checkout ($REPO/roles missing)" >&2; exit 1; }
 
 PY=$(cat <<'PYEOF'
-import getpass, glob, ipaddress, os, re, socket, struct, subprocess, sys, tempfile, urllib.request
+import getpass, glob, ipaddress, os, re, socket, struct, subprocess, sys, urllib.request
 import yaml
 
 repo, path = sys.argv[1], sys.argv[2]
 sys.path.insert(0, os.path.join(repo, "scripts"))
 from accounts import email_problem, name_problem, password_problem
+import config_file
 old = {}
 if os.path.exists(path):
-    with open(path) as f:
-        old = yaml.safe_load(f) or {}
+    try:
+        old = yaml.safe_load(config_file.read(path)) or {}
+    except config_file.ConfigError as error:
+        sys.exit(f"ERROR: {error}")
     print(f"Updating {path} — press Enter to keep the value in [brackets].\n")
 else:
     print(f"Creating {path}\n")
@@ -395,8 +400,8 @@ groups += [(title(s), prefixes(s)) for s in deployed]
 groups.append(("Links to other devices (router, NAS, ...)", ("external_services",)))
 groups += [(f"{title(s)} (not in the service list)", prefixes(s)) for s in roles if s not in deployed]
 done = set()
-out = ["# home-server host configuration — CONTAINS SECRETS IN PLAINTEXT.",
-       "# Store it in your password manager; never commit it. Rebuild the host with:",
+out = ["# home-server host configuration — CONTAINS ALL SECRETS. Encrypted on disk.",
+       "# Never commit it. Rebuild the host with:",
        "#   scripts/alma10-iso/build-iso.sh <this file> <AlmaLinux-10-...-x86_64_v2-minimal.iso> -w /dev/sdX",
        "# Edit with scripts/alma10-iso/homeserver-config.sh <this file>.", ""]
 class Dumper(yaml.SafeDumper):
@@ -415,14 +420,12 @@ for heading, starts in groups:
     done.update(keys); dump(heading, keys)
 dump("Other values", [k for k in [*new, *extra] if k not in done])
 
-d = os.path.dirname(os.path.abspath(path))
-fd, tmp = tempfile.mkstemp(dir=d, prefix=".hs-config-")
-with os.fdopen(fd, "w") as f:
-    f.write("\n".join(out))
-os.chmod(tmp, 0o600)
-os.replace(tmp, path)
-print(f"\n==> Written: {path} (mode 600)")
-print("==> IMPORTANT: store this file in your password manager. It contains all secrets of this host.")
+key = config_file.new_key(path)
+config_file.write(path, "\n".join(out), key)
+print(f"\n==> Written: {path} (encrypted), its password: {key}")
+print("==> IMPORTANT: store BOTH files in your password manager. Without the password")
+print("    nobody can open the file, and the file contains all secrets of this host.")
+print(f"    To read it: ansible-vault view --vault-password-file {key} {path}")
 print("    Then build the stick: scripts/alma10-iso/build-iso.sh", path, "<iso> -w /dev/sdX")
 PYEOF
 )

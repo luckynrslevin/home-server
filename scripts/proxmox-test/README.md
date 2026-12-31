@@ -25,8 +25,9 @@ The server installs the code **from GitHub**, so a branch must be pushed before
 | 7 | Reboot the VM, run the checks of step 5 and 6 again | no SSH after 5 minutes, a system service failed, or a check fails: something does not start by itself |
 | always | Delete the ISO on Proxmox and locally (it contains all secrets) | |
 
-The VM keeps running for inspection; the next run replaces it. The plaintext
-host config is on its disk.
+The VM is installed from an encrypted copy of `testvm.yml`. It keeps running for
+inspection; the next run replaces it. The host config and its password are on its
+disk.
 
 Logs, with secrets masked, are kept in
 `~/.cache/claude-proxmox-test/<timestamp>/`.
@@ -74,7 +75,7 @@ grant /sdn/zones/localnetwork/vmbr0  PVESDNUser
 ## Setup on the machine that runs the test
 
 ```bash
-sudo apt install git curl jq openssl openssh-client xorriso isomd5sum mtools python3-yaml
+sudo apt install git curl jq openssl openssh-client xorriso isomd5sum mtools python3-yaml ansible-core
 ```
 
 An AlmaLinux 10 `x86_64_v2` minimal ISO in `~/Downloads` (or `-i <file>`), and

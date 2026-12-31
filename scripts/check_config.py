@@ -13,6 +13,9 @@ from urllib.parse import urlsplit
 
 import yaml
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import config_file  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -90,8 +93,10 @@ def missing(config):
 
 
 if __name__ == "__main__":
-    with open(sys.argv[1]) as handle:
-        found = missing(yaml.safe_load(handle) or {})
+    try:
+        found = missing(yaml.safe_load(config_file.read(sys.argv[1])) or {})
+    except config_file.ConfigError as error:
+        sys.exit(f"  {error}")
     for key in found:
         print(f"  missing or invalid: {key}", file=sys.stderr)
     sys.exit(1 if found else 0)

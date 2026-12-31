@@ -10,18 +10,19 @@
 #                the ISO file is deleted afterwards unless --keep-iso
 #   -o <file>    output file (default: alma10-<host>-auto.iso / ks.cfg)
 #
-# The config (with all secrets) is embedded in the kickstart inside the ISO.
+# The config (with all secrets) and, if it is encrypted, its password file
+# <host>.yml.key are embedded in the kickstart inside the ISO.
 # The installer wipes it from the stick at the end of the install, the first
 # boot removes the copies on the server. Keep the config in your password
 # manager.
 #
-# Requires: sudo apt install xorriso isomd5sum mtools python3-yaml
+# Requires: sudo apt install xorriso isomd5sum mtools python3-yaml ansible-core
 set -euo pipefail
 trap 'rc=$?; echo "ERROR: line $LINENO: $BASH_COMMAND (exit $rc)" >&2' ERR
 export PATH="$PATH:/usr/sbin:/sbin"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 check_stick() {
@@ -83,7 +84,8 @@ if [[ $KS_ONLY -eq 0 ]]; then
   [[ -z "$DEV" ]] || check_stick "$DEV"
 fi
 
-HOST="$(python3 -c 'import sys,yaml; print((yaml.safe_load(open(sys.argv[1])) or {}).get("install_hostname",""))' "$CONF")"
+PLAIN_CONF() { python3 "$HERE/../config_file.py" cat "$CONF"; }
+HOST="$(PLAIN_CONF | python3 -c 'import sys,yaml; print((yaml.safe_load(sys.stdin) or {}).get("install_hostname",""))')"
 [[ -n "$HOST" ]] || die "install_hostname missing in $CONF — create it with homeserver-config.sh"
 
 # Work dir next to the script: the extracted ISO (~1.5 GB) should not go to a RAM /tmp
@@ -92,11 +94,22 @@ chmod 700 "$WORK"
 trap 'rm -rf "$WORK"' EXIT
 
 render_ks() { # render_ks <volid> <out>
-  python3 - "$CONF" "$HERE/ks.cfg.tmpl" "$HERE/homeserver-firstboot.sh" "$1" "$2" <<'PY'
+  python3 - "$CONF" "$HERE/ks.cfg.tmpl" "$HERE/homeserver-firstboot.sh" "$1" "$2" "$HERE/.." <<'PY'
 import base64, os, re, secrets, sys, yaml
-conf_path, tmpl_path, fb_path, volid, out_path = sys.argv[1:6]
+conf_path, tmpl_path, fb_path, volid, out_path, scripts = sys.argv[1:7]
+sys.path.insert(0, scripts)
+import config_file
 raw = open(conf_path, "rb").read()
-c = yaml.safe_load(raw) or {}
+try:
+    c = yaml.safe_load(config_file.read(conf_path)) or {}
+except config_file.ConfigError as error:
+    sys.exit(f"ERROR: {error}")
+key = b""
+if config_file.is_encrypted(conf_path):
+    with open(config_file.key_file(os.path.abspath(conf_path)), "rb") as handle:
+        key = handle.read()
+else:
+    print("WARNING: the config file is not encrypted; homeserver-config.sh encrypts it.", file=sys.stderr)
 
 def check(key, pattern, default=None):
     v = c.get(key, default)
@@ -133,6 +146,8 @@ values = {
     "SWAP_MB": check("install_swap_mb", r"[1-9]\d{2,5}", "4096"),
     "MODEL": "" if model == "-" else model, "NETWORK": net,
     "CONFIG_B64": base64.encodebytes(raw).decode().rstrip("\n"),
+    "KEY_B64": base64.encodebytes(key).decode().rstrip("\n"),
+    "RELEASE": check("home_server_release", r"[A-Za-z0-9._/-]+"),
     "FIRSTBOOT": open(fb_path).read().rstrip("\n"),
 }
 text = re.sub(r"@([A-Z0-9_]+)@", lambda m: values[m.group(1)], open(tmpl_path).read())

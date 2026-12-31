@@ -4,8 +4,9 @@
 # for the values, generates the secrets and leaves out what the selected
 # services do not need. This file shows what the result looks like.
 #
-# The real file CONTAINS SECRETS IN PLAINTEXT. Keep the master copy in your
-# password manager and never commit it.
+# The real file CONTAINS ALL SECRETS. homeserver-config.sh encrypts it with
+# ansible-vault; keep it and its password (.key) in your password manager and
+# never commit them.
 
 # --- Host and OS installation (used by build-iso.sh / kickstart) ---
 install_hostname: homeserver

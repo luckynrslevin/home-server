@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Edit a host config file in place, keeping its comments and mode.
+"""Edit a host config file in place, keeping its comments, mode and
+encryption.
 
     edit_config.py <file> set <key> <value>
     edit_config.py <file> remove-service <service> <meta/install.yml> [--purge]
@@ -9,12 +10,14 @@ remove-service takes the service out of platform_services/apps and clears the
 variables the role's on_remove block lists (those paired with a data volume
 only with --purge). has-service exits 0 if the service is listed.
 """
+import io
 import os
 import sys
-import tempfile
 
 import yaml
 from ruamel.yaml import YAML
+
+import config_file
 
 ruamel = YAML(typ="rt")
 ruamel.preserve_quotes = True
@@ -22,17 +25,15 @@ ruamel.width = 1000
 
 
 def load(path):
-    with open(path) as handle:
-        return ruamel.load(handle) or {}
+    return ruamel.load(config_file.read(path)) or {}
 
 
 def save(path, data):
-    mode = os.stat(path).st_mode & 0o777
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=".hs-config-")
-    with os.fdopen(fd, "w") as handle:
-        ruamel.dump(data, handle)
-    os.chmod(tmp, mode)
-    os.replace(tmp, path)
+    """An encrypted file stays encrypted."""
+    text = io.StringIO()
+    ruamel.dump(data, text)
+    key = config_file.key_file(path) if config_file.is_encrypted(path) else None
+    config_file.write(path, text.getvalue(), key, os.stat(path).st_mode & 0o777)
 
 
 def main(argv):

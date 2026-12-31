@@ -21,12 +21,16 @@ homeserver-config.sh  ──►  <host>.yml  ──►  build-iso.sh  ──► 
 
 ## The config file
 
-`<host>.yml` holds **everything** for the host, **secrets in plaintext**:
-OS install settings (`install_*`), release, services, DNS provider token,
-SMTP credentials and every generated service password.
+`<host>.yml` holds **everything** for the host: OS install settings
+(`install_*`), release, services, DNS provider token, SMTP credentials and every
+generated service password. It is encrypted with `ansible-vault` (AES-256); the
+password is in `<host>.yml.key`.
 
-- **Store it in your password manager** (as attachment or secure note). It is
-  the only thing you need to rebuild the host. Never commit it.
+- **Store both in your password manager** (as attachments). They are all you need
+  to rebuild the host. Never commit them.
+- Read it: `ansible-vault view --vault-password-file <host>.yml.key <host>.yml`.
+  A plain file from an earlier version is encrypted the next time
+  `homeserver-config.sh` writes it or `apply` stores it.
 - Re-running `homeserver-config.sh` on an existing file offers every value as
   default. For generated secrets you choose: keep all (default) or decide one
   by one (keep / regenerate). Changing the DNS provider always asks for a new
@@ -37,23 +41,27 @@ SMTP credentials and every generated service password.
 - New roles are picked up automatically: secrets and settings come from
   `roles/*/*/meta/install.yml`.
 
-Where the plaintext lives and when it disappears:
+Where the file and its password are, and when they disappear:
 
 | Copy | Removed by |
 |---|---|
-| `<host>.yml` on your desktop | you — after saving it in the password manager |
+| `<host>.yml` and `.key` on your desktop | you — after saving them in the password manager |
 | `alma10-<host>-auto.iso` | `build-iso.sh -w` deletes it after writing the stick (`--keep-iso` to keep) |
 | `ks.cfg` on the USB stick | the installer overwrites it at the end of the install (on failure: `build-iso.sh --wipe /dev/sdX`) |
 | kickstart copies in `/root` and installer logs on the server | `homeserver-firstboot` after a successful install |
-| `~/.config/homeserver/config.yml` on the server (mode 600) | stays: the host is deployed from it |
+| `~/.config/homeserver/config.yml` and `.key` on the server (mode 600) | stay: the host is deployed from them |
 
-The server therefore holds all its secrets in plaintext, readable by the admin
-user. The copy in your password manager is the master.
+**What the encryption does and does not do.** A copy of `<host>.yml` alone is
+useless: in a mail, a download folder, a chat or pasted by mistake, and a program
+that only searches files for passwords finds nothing in it. It does **not**
+protect against somebody who can read your files on the server: the password lies
+next to it, so that updates run unattended, and the apps keep some passwords in
+their own files.
 
 ## Prerequisites (Linux desktop, e.g. Mint/Ubuntu)
 
 ```bash
-sudo apt install git xorriso isomd5sum mtools python3-yaml openssl
+sudo apt install git xorriso isomd5sum mtools python3-yaml openssl ansible-core
 git clone https://github.com/luckynrslevin/home-server.git
 cd home-server/scripts/alma10-iso
 ```
@@ -99,7 +107,7 @@ label and deletes the ISO. Without `-w` the ISO stays and you write it yourself
 kickstart, e.g. to review it.
 
 > [!CAUTION]
-> **The stick and an ISO you keep hold ALL passwords in plain text!** The
+> **The stick and an ISO you keep hold ALL passwords and the key to them!** The
 > installer removes them from the stick at the end. If it could not, or if you do
 > not install after all, overwrite the stick: `./build-iso.sh --wipe /dev/sdX`!
 
@@ -120,8 +128,8 @@ kickstart, e.g. to review it.
 4. On success the service marks itself done
    (`/var/lib/homeserver/firstboot.done`) and never runs again.
 
-If it fails, fix the cause (e.g. a wrong token: edit
-`~/.config/homeserver/config.yml` on the server) and run
+If it fails, fix the cause (e.g. a wrong token: `~/home-server/homeserver.sh edit`
+on the server) and run
 `sudo systemctl restart homeserver-firstboot`.
 
 Then wipe the stick on your desktop: `./build-iso.sh --wipe /dev/sdX` (only
@@ -131,7 +139,8 @@ needed if the installer reported that it could not wipe it; harmless otherwise).
 
 - **Later changes:** edit the file with `homeserver-config.sh` (it also creates
   secrets for newly selected services), save it in your password manager, copy
-  it to the server and run `~/home-server/homeserver.sh apply <file>`. A branch
+  it to the server and run `~/home-server/homeserver.sh apply <file>`, or change
+  the stored file there with `homeserver.sh edit`. A branch
   or tag given as `home_server_release` is checked out by `apply`.
 - `apply` does not uninstall a service that you removed from the file; use
   `homeserver.sh remove <service> [--purge]` for that. It also removes the

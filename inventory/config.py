@@ -4,6 +4,7 @@
 The file is $HOMESERVER_CONFIG, by default ~/.config/homeserver/config.yml
 (see scripts/alma10-iso/homeserver-config.sh). Every key except install_*
 becomes a host variable, so it overrides the role defaults and group_vars.
+The file may be encrypted (scripts/config_file.py).
 `homeserver.sh apply` points ansible.cfg at this script.
 """
 import getpass
@@ -12,6 +13,9 @@ import os
 import sys
 
 import yaml
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import config_file  # noqa: E402
 
 path = os.environ.get("HOMESERVER_CONFIG") or os.path.expanduser("~/.config/homeserver/config.yml")
 
@@ -29,9 +33,8 @@ def unsafe(value):
 
 def inventory():
     try:
-        with open(path) as handle:
-            config = yaml.safe_load(handle) or {}
-    except (OSError, yaml.YAMLError) as error:
+        config = yaml.safe_load(config_file.read(path)) or {}
+    except (OSError, config_file.ConfigError, yaml.YAMLError) as error:
         sys.exit(f"config inventory: cannot read {path}: {error}")
     host = config.get("install_hostname")
     if not host:

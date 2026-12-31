@@ -16,7 +16,8 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 REPO="$HOME/home-server" STORED="$HOME/.config/homeserver/config.yml"
 W="$HOME/upgrade-test" STATE=/var/lib/home-server-releases/state.json
-cfg() { python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1])).get(sys.argv[2], ""))' "$STORED" "$1"; }
+plain() { python3 "$REPO/scripts/config_file.py" cat "$STORED"; }
+cfg() { plain | python3 -c 'import sys,yaml; print(yaml.safe_load(sys.stdin).get(sys.argv[1], ""))' "$1"; }
 [[ "$(cfg install_hostname)" == *test* ]] || { echo "install_hostname does not contain 'test'. Refusing." >&2; exit 1; }
 DOMAIN=$(cfg caddy_domain)
 insecure=(); [[ "$(cfg caddy_acme_ca)" != *staging* ]] || insecure=(--insecure)
@@ -59,13 +60,12 @@ json.dump([{"tag_name": tag, "html_url": f"https://example.com/{tag}", "draft": 
 PY
 }
 
+PICK_USER='import json, sys, yaml
+users = yaml.safe_load(sys.stdin)["sso_users"]
+user = next(u for u in users if ("admins" in (u.get("groups") or [])) == (sys.argv[1] == "admins"))
+print(json.dumps({"username": user["name"], "password": user["password"]}))'
 web_login() { # web_login <group>: cookie jar of the first account with (admins) or without it
-  python3 - "$STORED" "$1" <<'PY' | curl -sS --fail "${insecure[@]}" -o /dev/null -c "$W/$1.jar" -H 'Content-Type: application/json' -d @- "https://auth.$DOMAIN/api/firstfactor"
-import json, sys, yaml
-users = yaml.safe_load(open(sys.argv[1]))["sso_users"]
-user = next(u for u in users if ("admins" in (u.get("groups") or [])) == (sys.argv[2] == "admins"))
-print(json.dumps({"username": user["name"], "password": user["password"]}))
-PY
+  plain | python3 -c "$PICK_USER" "$1" | curl -sS --fail "${insecure[@]}" -o /dev/null -c "$W/$1.jar" -H 'Content-Type: application/json' -d @- "https://auth.$DOMAIN/api/firstfactor"
 }
 web() { # web <group> <path> [curl arguments]
   local jar="$W/$1.jar" path="$2"; shift 2
