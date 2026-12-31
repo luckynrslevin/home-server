@@ -57,6 +57,13 @@ immich_db_password: ""
 # Register the library in the Immich admin UI after deploy.
 immich_external_libraries: []
 
+# Where Immich puts the originals, below library/<account>/: by the date the
+# picture was taken, under the name it was uploaded with, so that they are of
+# use without Immich. Empty: Immich's own names (upload/<id>/…). `!unsafe`,
+# the braces are Immich's. Changing it later moves nothing by itself: run the
+# job "Storage Template Migration" in the admin UI.
+immich_storage_template: !unsafe "{{y}}/{{MM}}/{{filename}}"
+
 # --------------------------------------------------------------------------
 # Server configuration (rendered to immich.json, IMMICH_CONFIG_FILE).
 #

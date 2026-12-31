@@ -65,6 +65,10 @@ UI** — change them in the config file and apply it. Defaults tuned
 for a single-CPU host:
 
 - `machineLearning.enabled` follows `immich_ml_enabled`
+- originals in `library/<account>/<year>/<month>/<file name>`
+  (`immich_storage_template`; empty leaves Immich's own names). Accounts made
+  by this role have their name as folder. Pictures uploaded before are moved by
+  the job *Storage Template Migration* in the admin UI
 - software transcoding only (`transcode: required`, `preset: ultrafast`, 720p)
 - low job concurrency: one video at a time, thumbnails by the number of CPU
   cores (`immich_thumbnail_concurrency`: cores - 1, from 1 to 4)

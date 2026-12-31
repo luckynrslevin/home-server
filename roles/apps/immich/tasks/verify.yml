@@ -95,6 +95,9 @@
     that:
       - (_immich_verify_config.json.machineLearning.enabled | bool) == (immich_ml_enabled | bool)
       - _immich_verify_config.json.server.externalDomain == ('https://' ~ immich_subdomain ~ '.' ~ caddy_domain)
+      - >-
+        immich_storage_template | length == 0
+        or _immich_verify_config.json.storageTemplate.template == immich_storage_template
     fail_msg: >-
       Immich is not using the config from immich.json
       (machineLearning.enabled={{ _immich_verify_config.json.machineLearning.enabled }},
