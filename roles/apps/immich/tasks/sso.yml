@@ -40,6 +40,8 @@
     body:
       name: "{{ item.name }}"
       email: "{{ _email }}"
+      # The folder of this account's pictures: library/<name>/
+      storageLabel: "{{ item.name }}"
       # Random: the account signs in through Authelia.
       password: "{{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}"
       shouldChangePassword: false

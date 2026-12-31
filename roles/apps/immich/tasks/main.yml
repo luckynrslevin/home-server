@@ -75,6 +75,9 @@
          | combine({'machineLearning': {'enabled': immich_ml_enabled | bool}}, recursive=True)
          | combine({'job': {'thumbnailGeneration':
                             {'concurrency': immich_thumbnail_concurrency | int}}}, recursive=True)
+         | combine({'storageTemplate': {'enabled': true, 'hashVerificationEnabled': true,
+                                        'template': immich_storage_template}}
+                   if immich_storage_template | length > 0 else {}, recursive=True)
          | combine(_immich_config_sso, recursive=True)
          | combine(immich_config_overrides, recursive=True) }}
   no_log: true
