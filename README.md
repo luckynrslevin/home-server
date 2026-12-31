@@ -263,7 +263,7 @@ The dashboard, generated on the host and served by Caddy, gives you a
 single page with status / images / volumes / last-backup time for
 every deployed service:
 
-![Sample dashboard](docs/img/Dashboard.jpg)
+![Sample dashboard](docs/img/Dashboard.png)
 
 ### Planned applications / features
 

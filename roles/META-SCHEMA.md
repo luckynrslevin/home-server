@@ -15,6 +15,7 @@ What a service brings with it. No per-service code lives anywhere else:
 |---|---|---|
 | `display_name` | yes | Name shown by the setup script. |
 | `description` | yes | One-line summary. |
+| `dashboard` | no | The card on the dashboard: `text` (a few words) and `icon` (the `d` of an SVG path, 32x32, drawn as lines). Without it: a house. |
 | `rootful` | no | `true` for rootful containers (currently only shairportsync). Default `false`. |
 | `inventory_vars` | yes | Keys the role needs in the config file. Can be empty `[]`. |
 | `side_effects` | yes | Users, routes and clients the role brings with it. |
