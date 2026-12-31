@@ -143,7 +143,7 @@ What sets this project apart from most other home server projects:
 |---|---|---|
 | **Setup** | ✅ One file and a USB stick: operating system and apps, without a question | Install the operating system, then click the apps together |
 | **Isolation** | ✅ Rootless containers, a Linux user of its own for each app | Containers run by one service with root rights |
-| **Certificates** | ✅ Publicly trusted for every app, no open ports | None, self-made ones to trust on each device, or your own work |
+| **Reverse proxy and certificates** | ✅ Built in: every app gets its own address with a publicly trusted certificate, no open ports | Apps on port numbers, self-made certificates to trust on each device, or a proxy to set up yourself |
 | **Sign-in** | ✅ One login for all apps | An account in every app |
 | **Backup** | ✅ Every night, encrypted, databases included, with the matching app versions | Partial, or yours to set up |
 | **Restore** | ✅ The whole server on new hardware, tested before each release | Manual steps |
