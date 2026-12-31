@@ -55,6 +55,10 @@ def link(target, page, known):
     return f"{GITHUB}/{'tree' if source.is_dir() else 'blob'}/main/{found}{mark}{anchor}"
 
 
+def indent(line):
+    return len(line) - len(line.lstrip())
+
+
 def translate(text, page, known):
     out, code, note, before = [], False, False, ""
     for line in text.split("\n"):
@@ -76,7 +80,8 @@ def translate(text, page, known):
                 note = False
                 out.append("")
         # GitHub starts a list right after a line of text, MkDocs does not.
-        if not code and LIST.match(line) and before.strip() and not LIST.match(before) and not before.startswith(" "):
+        # Text indented further than the list belongs to the item above.
+        if not code and LIST.match(line) and before.strip() and not LIST.match(before) and indent(line) >= indent(before):
             out.append("")
         out.append(line)
         before = line
@@ -91,7 +96,10 @@ def main():
         source = "README.md" if page == "index.md" else page
         target = PAGES / page
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(translate((REPO / source).read_text(), source, known))
+        text = (REPO / source).read_text()
+        # The badges come from other servers; the website loads nothing from there.
+        text = re.sub(r"<p>\n(?:<a .*shields\.io.*\n|<a .*badge\.svg.*\n)+</p>\n", "", text)
+        target.write_text(translate(text, source, known))
     look = PAGES / "look"
     look.mkdir()
     for name in ("icon.svg", "figtree.woff2", "figtree-OFL.txt"):
