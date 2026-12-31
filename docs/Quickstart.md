@@ -153,7 +153,7 @@ Enter takes the answer in brackets. These questions need your attention:
 | Release | Enter. |
 | Deploy technitium? | `y`: DNS server with ad blocking. |
 | Deploy backup? | **`y` if you did step 5. Enter means no.** |
-| Deploy authelia? | **`y`: one login for the apps, where technically possible. Enter means no.** |
+| Deploy authelia? | **`y`: one login for most apps. Enter means no.** |
 | Deploy immich? paperless-ngx? | `y`: photos; documents. |
 | Deploy syncthing? shairportsync? | `y` if you want them: files in sync between devices; AirPlay speaker. |
 | DNS provider, domain, API token | From step 3. The token stays invisible while you paste it. |
