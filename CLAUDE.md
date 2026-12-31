@@ -43,6 +43,8 @@ scripts/check-role-boundaries.sh
 ansible-lint
 ```
 
+No secrets in commits: `scripts/install-gitleaks.sh`, then once per clone `git config core.hooksPath .githooks`. The workflow *Secrets* scans the whole history on every push; a false alarm goes into `.gitleaksignore` by its fingerprint.
+
 `ansible.cfg` is gitignored — homeserver.sh writes it on every run from `ansible.cfg.example`; dev workstations bootstrap it once via `cp ansible.cfg.example ansible.cfg` and point `HOMESERVER_CONFIG` at a config file.
 
 End-to-end test on a disposable Proxmox VM: `scripts/proxmox-test/run.sh` (see its README).

@@ -1,0 +1,10 @@
+#!/bin/bash
+# Refuses a commit that contains a password, key or token.
+# Switched on once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+gitleaks=$(command -v gitleaks || echo "$HOME/.local/bin/gitleaks")
+if [ ! -x "$gitleaks" ]; then
+    echo "gitleaks is missing: run scripts/install-gitleaks.sh" >&2
+    exit 1
+fi
+exec "$gitleaks" git --staged --redact --no-banner .
