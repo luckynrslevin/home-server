@@ -54,7 +54,7 @@
     name: "{{ item }}"
     enabled: false
     state: stopped
-  loop: [home-server-accounts.service, home-server-accounts-worker.path]
+  loop: [home-server-accounts.service, home-server-accounts-worker.path, home-server-backup-request.path]
   when:
     - not accounts_form_enabled | bool
     - _accounts_unit.stat.exists

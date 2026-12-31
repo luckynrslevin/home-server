@@ -1,0 +1,8 @@
+[Unit]
+Description=Wait for a backup requested on the dashboard
+
+[Path]
+PathExists=/run/home-server-accounts/backup.json
+
+[Install]
+WantedBy=multi-user.target

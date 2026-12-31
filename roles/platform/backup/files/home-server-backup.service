@@ -4,5 +4,7 @@ Description=Home server volume backup
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/home-server-backup run
+# So that the dashboard shows the result at once.
+ExecStopPost=-/usr/bin/systemctl start --no-block home-server-dashboard.service
 StandardOutput=journal
 StandardError=journal

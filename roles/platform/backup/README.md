@@ -74,6 +74,12 @@ checked, reading 1/26 of all data.
 Snapshots made by the storage itself stay useful: whoever takes over the server can delete
 the backups, but not the snapshots of the share.
 
+## What happened
+
+The admins' page of the [dashboard](../dashboard/README.md#backup) shows the last
+run and the backups per app, and can start one. The log is
+`/var/log/home-server-backup.log`, and a mail arrives when a run fails.
+
 ## Restore
 
 ```bash

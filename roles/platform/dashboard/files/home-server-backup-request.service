@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the backup requested on the dashboard
+
+[Service]
+Type=oneshot
+# Nothing of the request is used. Started first, so that the dashboard sees a
+# backup all the time; removed in any case, or the path unit would start again.
+ExecStart=-/usr/bin/systemctl start --no-block home-server-backup.service
+ExecStart=/usr/bin/rm -f /run/home-server-accounts/backup.json

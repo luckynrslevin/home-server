@@ -67,3 +67,19 @@
     name: home-server-accounts-worker.path
     enabled: true
     state: started
+
+- name: Install the units behind the button "Back up now"
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - home-server-backup-request.service
+    - home-server-backup-request.path
+
+- name: Wait for backups requested on the dashboard
+  ansible.builtin.systemd_service:
+    name: home-server-backup-request.path
+    daemon_reload: true
+    enabled: "{{ 'backup' in (deploy_services | default([])) }}"
+    state: "{{ 'started' if 'backup' in (deploy_services | default([])) else 'stopped' }}"

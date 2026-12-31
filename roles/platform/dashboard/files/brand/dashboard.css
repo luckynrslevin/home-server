@@ -64,6 +64,8 @@ table .badge, tbody th, td.quiet > span { white-space: nowrap; }
 
 /* Forms */
 .form { background: #fff; border-radius: 16px; padding: 22px 24px; display: grid; gap: 16px; }
+.form > button { justify-self: start; }
+.form ul { margin: 0; padding-left: 20px; }
 .fields { display: flex; flex-wrap: wrap; gap: 16px; }
 .fields label { flex: 1 1 220px; font-size: 14px; font-weight: 600; }
 input { display: block; width: 100%; height: 46px; margin-top: 6px; padding: 0 12px;

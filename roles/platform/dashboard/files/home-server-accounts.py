@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Take requests from the admins' dashboard: new accounts and upgrades.
+"""Take requests from the admins' dashboard: new accounts, upgrades and backups.
 
 Runs without any rights of its own: it only stores the request, and
-home-server-accounts-worker.service or home-server-upgrade.service checks and
-carries it out. Caddy passes
+home-server-accounts-worker.service, home-server-upgrade.service or
+home-server-backup-request.service checks and carries it out. Caddy passes
 on requests of admins only and adds the token; other local processes can
 reach the port too, but do not know it.
 """
 import hmac
 import json
 import os
+import subprocess
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 SPOOL = os.environ.get("ACCOUNTS_SPOOL", "/run/home-server-accounts")
 REQUEST = os.path.join(SPOOL, "request.json")
 STATUS = os.path.join(SPOOL, "status.json")
 UPGRADE = os.path.join(SPOOL, "upgrade.json")
+BACKUP = os.path.join(SPOOL, "backup.json")
+BACKUP_STATUS = os.environ.get("BACKUP_STATUS", "/var/lib/home-server-backup-status.json")
 RELEASES = os.environ.get("RELEASES_STATE", "/var/lib/home-server-releases/state.json")
 ORIGIN = os.environ["ACCOUNTS_ORIGIN"]
 with open(os.path.join(os.environ["CREDENTIALS_DIRECTORY"], "token")) as _handle:
@@ -44,6 +47,25 @@ def upgrade_status():
     return releases().get("run") or {"state": "idle"}
 
 
+def backup_active():
+    state = subprocess.run(["systemctl", "is-active", "home-server-backup.service"],
+                           capture_output=True, text=True, check=False).stdout.strip()
+    return state in ("active", "activating")
+
+
+def backup_status():
+    """Whether a backup runs, and which app it is at. The figures of the last
+    one are on the page itself."""
+    try:
+        with open(BACKUP_STATUS) as handle:
+            last = json.load(handle)
+    except (OSError, ValueError):
+        last = {}
+    if os.path.exists(BACKUP) or backup_active():
+        return {"state": "running", "current": last.get("current", "") if last.get("running") else ""}
+    return {"state": "idle"}
+
+
 def write(path, data):
     with open(path, "w") as handle:
         json.dump(data, handle)
@@ -69,7 +91,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.allowed():
-            self.answer(200, upgrade_status() if self.path == "/api/upgrade" else status())
+            answers = {"/api/upgrade": upgrade_status, "/api/backup": backup_status}
+            self.answer(200, answers.get(self.path, status)())
 
     def do_POST(self):
         if not self.allowed():
@@ -86,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if self.path == "/api/upgrade":
                 return self.upgrade(data["release"])
+            if self.path == "/api/backup":
+                return self.backup()
             account = {key: data[key] for key in ("name", "email", "password")}
             if not all(isinstance(value, str) for value in account.values()):
                 raise ValueError
@@ -98,6 +123,14 @@ class Handler(BaseHTTPRequestHandler):
         # The path unit starts the worker when request.json appears.
         write(REQUEST + ".web", account)
         os.replace(REQUEST + ".web", REQUEST)
+        return self.answer(202, {"state": "running"})
+
+    def backup(self):
+        """Takes nothing from the request: it only asks for the nightly run."""
+        if upgrade_status().get("state") == "running" or status().get("state") == "running":
+            return self.answer(409, {"message": "Another change is running. Try again in a few minutes."})
+        if backup_status()["state"] != "running":
+            write(BACKUP, {})
         return self.answer(202, {"state": "running"})
 
     def upgrade(self, release):
