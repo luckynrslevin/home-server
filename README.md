@@ -7,7 +7,6 @@
 <strong>Own your photos, documents and network.</strong>
 
 <p>
-<a href="https://github.com/luckynrslevin/home-server/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/luckynrslevin/home-server/actions/workflows/tests.yml/badge.svg?branch=main"></a>
 <a href="https://github.com/luckynrslevin/home-server/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/luckynrslevin/home-server?logo=github&label=release&color=b8432c"></a>
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0a7bbb"></a>
 <a href="https://luckynrslevin.github.io/home-server/"><img alt="Documentation" src="https://img.shields.io/badge/docs-luckynrslevin.github.io%2Fhome--server-17505c?logo=readthedocs&logoColor=white"></a>
