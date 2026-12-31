@@ -2,6 +2,9 @@
 
 display_name: "Syncthing"
 description: "Encrypted device-to-device file sync (no cloud)"
+dashboard:
+  text: "Files in sync on all devices"
+  icon: "M6 14a10 10 0 0 1 18-4M26 18a10 10 0 0 1-18 4M24 4v6h-6M8 28v-6h6"
 
 # Per-device identity is managed inside the web UI after first boot.
 inventory_vars:

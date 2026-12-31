@@ -1,0 +1,48 @@
+/* Sign-in page of Authelia. Caddy adds this file to Authelia's own stylesheet
+   (see the Caddyfile). It only changes how the page looks: if a new version of
+   Authelia uses other names, its own look comes back. */
+@import url("/brand/brand.css");
+
+/* Twice, to win over Authelia's own [data-theme=...]. */
+[data-theme][data-theme] {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--brick);
+  --primary-foreground: #ffffff;
+  --muted: #e6f0f0;
+  --muted-foreground: var(--quiet);
+  --accent: #e6f0f0;
+  --accent-foreground: var(--ink);
+  --border: var(--line);
+  --input: #7d979c;
+  --ring: var(--petrol);
+  --custom-icon: var(--petrol);
+  --custom-loading-bar: var(--brick);
+}
+html {
+  min-height: 100%;
+  background: url(/brand/street.svg) bottom / max(100%, 1000px) auto no-repeat,
+              linear-gradient(var(--sky), var(--ground)) no-repeat var(--ground);
+}
+body { background: none; font-family: Figtree, system-ui, sans-serif; }
+
+/* The box around logo, title and form. */
+.min-h-\[90vh\] > div > .flex-col {
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 18px 40px rgb(18 52 59 / 22%);
+  padding: 24px 28px 20px;
+}
+.min-h-\[90vh\] > div { padding-inline: 16px; }
+.min-h-\[90vh\] svg.w-16 {
+  width: 72px;
+  height: 72px;
+  background: url(/brand/icon.svg) center / contain no-repeat;
+}
+.min-h-\[90vh\] svg.w-16 > * { display: none; }
+#sign-in-button { height: 52px; border-radius: 12px; font-size: 17px; font-weight: 700; }

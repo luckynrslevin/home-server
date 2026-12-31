@@ -21,6 +21,23 @@
     - caddy_dashboard_sso | default(true) | bool
     - authelia_policy | default('one_factor') == 'one_factor'
 
+# The pages work without these files, they only look plain.
+- name: Verify the files for the look of the pages are served
+  vars:
+    _port: "{{ caddy_listen_port_https | default(443) }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['curl', '--silent', '--show-error', '--fail', '--max-time', '10', '--output', '/dev/null',
+          '--resolve', caddy_domain ~ ':' ~ _port ~ ':127.0.0.1']
+         + (['--insecure'] if (caddy_acme_ca | default('') | length > 0) else [])
+         + ['https://' ~ caddy_domain ~ ':' ~ _port ~ '/brand/' ~ item] }}
+  loop: [dashboard.css, signin.css, brand.css, street.svg, icon.svg, figtree.woff2]
+  register: _dashboard_brand
+  changed_when: false
+  retries: 12
+  delay: 10
+  until: _dashboard_brand.rc == 0
+
 - name: Verify the timers for new releases are active
   become: true
   ansible.builtin.command:

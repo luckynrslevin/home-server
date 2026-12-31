@@ -46,6 +46,16 @@
 	}
 }
 
+# Icon, font, picture and stylesheets, from the dashboard role. Nothing in
+# there is secret: the sign-in page needs them before anybody has signed in.
+(brand) {
+	handle /brand/* {
+		header Cache-Control "no-cache"
+		root * /srv/dashboard
+		file_server
+	}
+}
+
 {% if caddy_sso_enabled | bool %}
 # Single sign-on: ask Authelia before passing a request on.
 (sso) {
@@ -66,7 +76,9 @@
 # Apex — dashboard landing page.
 {{ caddy_domain }} {
 	import acme_tls
-	header Cache-Control "no-store, max-age=0"
+	import brand
+	@pages not path /brand/*
+	header @pages Cache-Control "no-store, max-age=0"
 {% if caddy_sso_enabled | bool and caddy_dashboard_sso | bool %}
 	# Admins get the full page, everybody else the one in user/. The group
 	# comes from Authelia; a header sent by the browser is dropped first.
@@ -124,10 +136,25 @@
 		Cache-Control "no-store"
 		Content-Security-Policy "frame-ancestors 'none'"
 	}
+	# The look of the sign-in page. Authelia only takes another logo, so its
+	# stylesheet is answered with two imports: the original, asked for with
+	# ?original, and brand/signin.css. If a new version of Authelia names the
+	# file differently, its own look comes back.
+	import brand
+	@stylesheet {
+		path_regexp ^/static/css/index\.[^/]+\.css$
+		not query original=*
+	}
+	header @stylesheet {
+		Content-Type "text/css; charset=utf-8"
+		Cache-Control "no-cache"
+	}
+	respond @stylesheet `@import url("{path}?original=1"); @import url("/brand/signin.css");`
+	rewrite /favicon.ico /brand/favicon.ico
 	respond @signout <<HTML
 		<!DOCTYPE html>
 		<html lang="en"><meta charset="utf-8"><title>Signing out</title>
-		<body style="font-family: sans-serif; text-align: center; margin-top: 20vh">
+		<body style="font-family: sans-serif; text-align: center; margin-top: 20vh; background: #a9d8e2; color: #12343b">
 		<p>Signing out &hellip;</p>
 		<noscript>Signing out needs JavaScript.</noscript>
 		<script>

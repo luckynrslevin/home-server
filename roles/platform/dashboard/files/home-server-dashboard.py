@@ -2,15 +2,18 @@
 """
 Home Server Dashboard Generator
 
-Generates a static HTML dashboard showing one table per deployed service:
-- Service name, aggregate status, public links, last backup
-- Per-container: image, image age, podman-auto-update status, mounted volumes
+Generates a static HTML dashboard:
+- One card per deployed service: status, public links, last backup
+- One table of all containers: image, image age, podman-auto-update status,
+  mounted volumes
+The look is in files/brand/, which the role copies to /var/www/dashboard/brand/.
 
 Auto-discovery contract:
 - Enabled services and the domain come from /etc/home-server-dashboard.json,
   written by the dashboard role at deploy time (no secrets).
 - Display metadata comes from each role's roles/<layer>/<svc>/meta/install.yml:
-    display_name                                        -> dashboard heading
+    display_name                                        -> name on the card
+    dashboard.text, dashboard.icon (both optional)      -> line and icon below it
     side_effects.my_linux_users (first entry)           -> rootless user / uid
     side_effects.caddy_reverse_proxy_services           -> public URLs
 - Per-URL hints (optional on each caddy_reverse_proxy_services entry):
@@ -197,7 +200,8 @@ def build_service_specs(inventory, roles_dir):
     """Translate inventory + role meta into the per-service display spec
     consumed by the rest of the generator. One entry per visible service."""
     specs = []
-    enabled = list(inventory["platform_services"]) + list(inventory["apps"])
+    # What people use first, what keeps it running after that.
+    enabled = list(inventory["apps"]) + list(inventory["platform_services"])
     caddy_domain = inventory["caddy_domain"]
     for svc in enabled:
         if svc in DASHBOARD_HIDDEN_SERVICES:
@@ -207,6 +211,7 @@ def build_service_specs(inventory, roles_dir):
             # No meta/install.yml — surface the service anyway with the
             # raw service id so the operator notices something's off.
             specs.append({
+                "id": svc,
                 "name": svc,
                 "user": None,
                 "urls": [],
@@ -237,8 +242,12 @@ def build_service_specs(inventory, roles_dir):
                 "url": f"https://{sub}.{caddy_domain}{path}",
                 "admin_only": sub in inventory["admin_subdomains"],
             })
+        look = meta.get("dashboard") or {}
         specs.append({
+            "id": svc,
             "name": meta.get("display_name") or svc,
+            "text": look.get("text", ""),
+            "icon": look.get("icon", ""),
             "user": user,
             "urls": urls,
             # rootful flag: roles like shairportsync set this so the
@@ -417,15 +426,16 @@ def get_auto_update_status(user, rootful=False):
         return {}
 
 
-def get_last_backup(service_name, backup_log):
-    """Get last backup timestamp for a service from the log file."""
+def get_last_backup(service_id, backup_log):
+    """Get last backup timestamp for a service from the log file, where
+    home-server-backup writes the role's name with a capital letter."""
     if not os.path.exists(backup_log):
         return None
     last_ts = None
     try:
         with open(backup_log) as f:
             for line in f:
-                if ("--- %s ---" % service_name) in line:
+                if ("--- %s ---" % service_id.capitalize()) in line:
                     match = re.match(
                         r"\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]", line,
                     )
@@ -515,7 +525,7 @@ def gather_service(spec, last_known, backup_log, nas_host_display):
     allowlist = spec.get("container_names") or set()
     if user is None and not rootful:
         return {
-            "name": spec["name"],
+            **{key: spec.get(key, "") for key in ("name", "text", "icon")},
             "warn": spec.get("_warn", "no rootless user declared in meta"),
             "urls": spec.get("urls", []),
             "running": False,
@@ -603,93 +613,19 @@ def gather_service(spec, last_known, backup_log, nas_host_display):
                 next_run = t
 
     return {
-        "name": spec["name"],
+        **{key: spec.get(key, "") for key in ("name", "text", "icon")},
         "urls": spec.get("urls", []),
         "running": bool(container_rows),
         "containers": container_rows,
-        "last_backup": get_last_backup(spec["name"], backup_log),
+        "last_backup": get_last_backup(spec["id"], backup_log),
         "nas_host_display": nas_host_display,
         "next_run": next_run,
     }
 
 
 # ---------------------------------------------------------------------------
-# HTML render — one table per service
+# HTML render. Colours, picture and layout: files/brand/dashboard.css
 # ---------------------------------------------------------------------------
-
-CSS = """
-  :root { color-scheme: light; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-         sans-serif; margin: 16px; background: #f5f5f5; color: #333; }
-  h1 { color: #2c3e50; margin-bottom: 0.4em; }
-  .footer { margin-top: 16px; color: #888; font-size: 0.85em; }
-  .svc { width: 100%; max-width: 1200px; border-collapse: collapse;
-         background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-         border-radius: 8px; overflow: hidden; margin: 0 0 18px 0; }
-  .svc caption { caption-side: top; text-align: left;
-                 background: #2c3e50; color: white;
-                 padding: 10px 14px; font-weight: 500; font-size: 1.05em; }
-  .svc caption .links { float: right; }
-  .svc caption .links a { color: #d9eaf6; margin-left: 10px;
-                          text-decoration: none; font-weight: 400; }
-  .svc caption .links a:hover { text-decoration: underline; }
-  .svc caption .last-backup,
-  .svc caption .next-run { display: block; font-size: 0.8em;
-                           color: #cdd7e0; font-weight: 400;
-                           margin-top: 2px; }
-  .svc th { background: #ecf0f1; color: #2c3e50; text-align: left;
-            font-weight: 600; font-size: 0.85em; padding: 8px 12px;
-            border-bottom: 1px solid #d0d7dc; }
-  .svc td { padding: 10px 12px; border-bottom: 1px solid #eee;
-            vertical-align: top; font-size: 0.9em; }
-  .svc tr:last-child td { border-bottom: none; }
-  .svc tr:hover td { background: #f8f9fa; }
-  code { background: #eef1f4; padding: 1px 5px; border-radius: 3px;
-         font-size: 0.85em; }
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px;
-           font-size: 0.78em; font-weight: 500; vertical-align: middle; }
-  .running { background: #d4edda; color: #155724; }
-  .stopped { background: #f8d7da; color: #721c24; }
-  .scheduled { background: #d1ecf1; color: #0c5460; }
-  .update { background: #fff3cd; color: #856404; }
-  .current { background: #d4edda; color: #155724; }
-  .unknown { background: #e2e3e5; color: #383d41; }
-  .img-date { color: #6c757d; font-size: 0.82em; display: block; }
-  .vol { display: block; }
-  .vol-size { color: #6c757d; font-size: 0.82em; }
-  .empty { color: #888; font-style: italic; }
-  .warn-row td { background: #fff8e1; color: #856404; }
-  .form { max-width: 1172px; background: white; padding: 0 14px 14px;
-          border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-  .release { margin-bottom: 18px; border-left: 4px solid #e0a800; }
-  .form h2 { background: #2c3e50; color: white; margin: 0 -14px 14px;
-             padding: 10px 14px; font-weight: 500; font-size: 1.05em;
-             border-radius: 8px 8px 0 0; }
-  .form label { display: block; margin: 10px 0; font-size: 0.9em; }
-  .form input { display: block; width: 100%; max-width: 360px; margin-top: 3px;
-                box-sizing: border-box; padding: 7px; font: inherit; }
-  .form button { padding: 7px 14px; font: inherit; margin-right: 6px; }
-
-  /* Mobile: stack each row as label/value pairs */
-  @media (max-width: 640px) {
-    body { margin: 8px; }
-    .svc { box-shadow: none; border-radius: 6px; }
-    .svc caption .links { float: none; display: block; margin-top: 6px; }
-    .svc caption .links a { margin: 0 10px 0 0; }
-    .svc thead { display: none; }
-    .svc, .svc tbody, .svc tr, .svc td { display: block; width: 100%; }
-    .svc tr { border-bottom: 1px solid #ddd; padding: 6px 0; }
-    .svc tr:last-child { border-bottom: none; }
-    .svc td { border: none; padding: 4px 12px; }
-    .svc td::before { content: attr(data-label) ":"; display: inline-block;
-                      min-width: 95px; color: #6c757d;
-                      font-size: 0.8em; font-weight: 600; margin-right: 6px;
-                      text-transform: uppercase; }
-    .svc td.ct-name::before, .links-table td::before { display: none; }
-    .svc td.ct-name { font-weight: 600; font-size: 1em; padding-top: 8px; }
-  }
-"""
-
 
 # Sent to home-server-accounts.py through Caddy, which admits admins only.
 # Texts from the server are inserted as text, never as HTML.
@@ -700,14 +636,16 @@ Immich, as far as they are installed. This takes a few minutes and
 signs everybody out of the dashboard once. Note the password first. If Paperless has an
 account of the same name already, or Immich one with the same e-mail address,
 the new user gets that one.</p>
+<div class="fields">
 <label>Login name <input name="name" required maxlength="31"
  pattern="[a-z0-9][a-z0-9._\\-]*" autocomplete="off" autocapitalize="none"
  title="Lower case letters, digits, dot, hyphen, underscore"></label>
 <label>E-mail <input name="email" type="email" required maxlength="254" autocomplete="off"></label>
 <label>Password <input name="password" type="password" required minlength="8" maxlength="128"
  autocomplete="new-password"></label>
-<button type="button" id="generate">Generate password</button>
-<button type="submit">Add user</button>
+</div>
+<div><button type="submit">Add user</button>
+<button type="button" id="generate">Generate password</button></div>
 <p id="account-status" role="status"></p>
 </form>
 <script>
@@ -862,7 +800,7 @@ def render_release(releases, admin, button=False):
             html_escape(run.get("release", "")), html_escape(run.get("message", ""))))
     if not notes:
         return ""
-    return '<section class="form release"><h2>New version</h2>%s</section>' % "".join(notes)
+    return '<section class="release">%s</section>' % "".join(notes)
 
 
 def render_status_badge(running, next_run=None):
@@ -888,101 +826,67 @@ def render_update_badge(state):
 
 
 def render_volumes_cell(volumes):
-    if not volumes:
-        return '<span class="empty">—</span>'
-    parts = []
-    for v in volumes:
-        parts.append(
-            '<span class="vol"><code>%s</code> '
-            '<span class="vol-size">(%s)</span></span>'
-            % (html_escape(v["name"]), html_escape(format_size(v.get("size"))))
-        )
-    return "".join(parts)
+    return "".join("<span>%s (%s)</span>" % (html_escape(v["name"]), html_escape(format_size(v.get("size"))))
+                   for v in volumes) or "—"
 
 
-def render_service_table(svc):
-    name = html_escape(svc["name"])
-    next_run = svc.get("next_run")
-    status = render_status_badge(svc.get("running"), next_run=next_run)
-    links_html = ""
-    if svc.get("urls"):
-        anchors = [
-            '<a href="%s" target="_blank" rel="noopener">%s</a>'
-            % (html_escape(u["url"]), html_escape(u["label"]))
-            for u in svc["urls"]
-        ]
-        links_html = '<span class="links">%s</span>' % "".join(anchors)
-    # Caption metadata stack: last-backup + next-run go on their own
-    # lines below the title row.
-    meta_html = ""
-    last_backup = svc.get("last_backup")
-    if last_backup:
-        meta_html += (
-            '<span class="last-backup">Last backup: %s</span>'
-            % html_escape(last_backup)
-        )
-    if next_run:
-        meta_html += (
-            '<span class="next-run">Next run: %s</span>'
-            % html_escape(next_run)
-        )
+# For services whose meta/install.yml has no icon: a house. 32x32, lines only.
+DEFAULT_ICON = "M5 15 16 5l11 10M8 13v14h16V13M13 27v-8h6v8"
 
-    caption = (
-        '<caption>%s &nbsp;·&nbsp; %s%s%s</caption>'
-        % (name, status, links_html, meta_html)
-    )
 
-    # Warn row (no rootless user / no meta): render the caption + a single
-    # warn row so the operator notices something needs fixing.
-    if svc.get("warn"):
-        body = (
-            '<tr class="warn-row"><td colspan="4">'
-            '%s</td></tr>' % html_escape(svc["warn"])
-        )
-        return (
-            '<table class="svc">%s'
-            '<thead><tr><th>Container</th><th>Image</th>'
-            '<th>Updates</th><th>Volumes</th></tr></thead>'
-            '<tbody>%s</tbody></table>'
-            % (caption, body)
-        )
+def render_icon(path):
+    if not re.fullmatch(r"[MmLlHhVvCcSsQqTtAaZz0-9 ,.\-]+", path or ""):
+        path = DEFAULT_ICON
+    return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="%s"/></svg>' % path
 
-    rows = []
-    if not svc.get("containers"):
-        msg = (
-            "Oneshot service — runs on the schedule above, no long-lived "
-            "container between fires."
-            if next_run
-            else "No containers running for this service."
-        )
-        rows.append(
-            '<tr><td colspan="4" class="empty">%s</td></tr>' % msg
-        )
-    else:
-        for ct in svc["containers"]:
-            rows.append(
-                '<tr>'
-                '<td class="ct-name" data-label="Container"><code>%s</code></td>'
-                '<td data-label="Image"><code>%s</code>'
-                '<span class="img-date">%s</span></td>'
-                '<td data-label="Updates">%s</td>'
-                '<td data-label="Volumes">%s</td>'
-                '</tr>' % (
-                    html_escape(ct["name"]),
-                    html_escape(ct["image"] or "—"),
-                    html_escape(format_date(ct.get("created"))),
-                    render_update_badge(ct.get("update_available")),
-                    render_volumes_cell(ct.get("volumes", [])),
-                )
-            )
 
-    return (
-        '<table class="svc">%s'
-        '<thead><tr><th>Container</th><th>Image</th>'
-        '<th>Updates</th><th>Volumes</th></tr></thead>'
-        '<tbody>%s</tbody></table>'
-        % (caption, "".join(rows))
-    )
+def render_links(urls):
+    return "".join('<a href="%s" target="_blank" rel="noopener">%s</a>' % (html_escape(u["url"]), html_escape(u["label"]))
+                   for u in urls)
+
+
+def render_card(name, text="", icon="", state="", links=""):
+    return "<li><div class=\"name\">%s<h3>%s</h3>%s</div>%s%s</li>" % (
+        render_icon(icon), html_escape(name),
+        '<span class="quiet">%s</span>' % html_escape(text) if text else "",
+        '<div class="state">%s</div>' % state if state else "",
+        '<div class="open">%s</div>' % links if links else "")
+
+
+def render_service_card(svc, admin):
+    """A service as admins see it, or only its links and whether it runs."""
+    state = render_status_badge(svc.get("running"), next_run=svc.get("next_run"))
+    if admin:
+        for text, value in (("Last backup", svc.get("last_backup")), ("Next run", svc.get("next_run"))):
+            if value:
+                state += '<span class="quiet">%s %s</span>' % (text, html_escape(value[:16]))
+        # No user or no meta file: somebody has to fix that.
+        if svc.get("warn"):
+            state += '<span class="badge warn">%s</span>' % html_escape(svc["warn"])
+    return render_card(svc["name"], svc.get("text"), svc.get("icon"), state,
+                       render_links(u for u in svc["urls"] if admin or not u["admin_only"]))
+
+
+def render_cards(title, cards):
+    heading = "<h2>%s</h2>" % title if title else ""
+    return '<section class="block">%s<ul class="cards">%s</ul></section>' % (heading, "".join(cards)) if cards else ""
+
+
+def short_image(image):
+    """An image pinned by its checksum, with the start of the checksum."""
+    return re.sub(r"(@sha256:[0-9a-f]{12})[0-9a-f]+$", r"\1…", image or "—")
+
+
+def render_containers(services):
+    rows = "".join(
+        '<tr><th scope="row">%s</th><td data-label="Image">%s<span class="quiet">%s</span></td>'
+        '<td data-label="Updates">%s</td><td data-label="Volumes" class="quiet">%s</td></tr>' % (
+            html_escape(ct["name"]), html_escape(short_image(ct["image"])), html_escape(format_date(ct.get("created"))),
+            render_update_badge(ct.get("update_available")), render_volumes_cell(ct.get("volumes", [])))
+        for svc in services for ct in svc.get("containers", []))
+    return ('<section class="block"><h2>Containers</h2><table><thead><tr>'
+            '<th scope="col">Container</th><th scope="col">Image</th><th scope="col">Updates</th>'
+            '<th scope="col">Volumes</th></tr></thead><tbody>%s</tbody></table></section>' % rows if rows else "")
 
 
 def external_links(entries, caddy_domain, admin_subdomains=()):
@@ -1002,62 +906,56 @@ def external_links(entries, caddy_domain, admin_subdomains=()):
     return links
 
 
-def render_links_table(links):
-    if not links:
-        return ""
-    rows = "".join(
-        '<tr><td><a href="%s" target="_blank" rel="noopener">%s</a></td>'
-        '<td><code>%s</code></td></tr>'
-        % (html_escape(l["url"]), html_escape(l["name"]), html_escape(l["url"]))
-        for l in links
-    )
-    return ('<table class="svc links-table"><caption>Other devices</caption>'
-            '<tbody>%s</tbody></table>' % rows)
+def render_other_devices(links):
+    return render_cards("Other devices", [
+        render_card(link["name"], links=render_links([{"url": link["url"], "label": "Open"}])) for link in links])
 
 
 def render_user_page(services, generated_at, links, logout_url="", releases=None):
     """The page for accounts that are not admins: links they may open, and
     whether the service runs. No containers, versions or volumes."""
-    rows = "".join(
-        '<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (
-            html_escape(s["name"]),
-            render_status_badge(s.get("running"), next_run=s.get("next_run")),
-            " &nbsp; ".join(
-                '<a href="%s" target="_blank" rel="noopener">%s</a>'
-                % (html_escape(u["url"]), html_escape(u["label"]))
-                for u in s["urls"] if not u["admin_only"]),
-        )
-        for s in services if any(not u["admin_only"] for u in s["urls"])
-    )
-    apps = ('<table class="svc links-table"><caption>Apps</caption>'
-            '<tbody>%s</tbody></table>' % rows) if rows else ""
-    return render_page([render_release(releases or {}, admin=False), apps, render_links_table([l for l in links if not l["admin_only"]])],
-                       generated_at, "user", logout_url)
+    return render_page([
+        render_release(releases or {}, admin=False),
+        render_cards("", [render_service_card(s, admin=False) for s in services
+                              if any(not u["admin_only"] for u in s["urls"])]),
+        render_other_devices([link for link in links if not link["admin_only"]])],
+        generated_at, "user", logout_url)
 
 
 def render_dashboard(services, generated_at, links=(), logout_url="", accounts_form=False, releases=None):
-    return render_page([render_release(releases or {}, admin=True, button=accounts_form),
-                        *(render_service_table(s) for s in services), render_links_table(links),
-                        ACCOUNTS_FORM if accounts_form else ""],
-                       generated_at, "admin", logout_url)
+    return render_page([
+        render_release(releases or {}, admin=True, button=accounts_form),
+        render_cards("", [render_service_card(s, admin=True) for s in services]),
+        render_other_devices(links),
+        render_containers(services),
+        ACCOUNTS_FORM if accounts_form else ""],
+        generated_at, "admin", logout_url)
 
 
-def render_page(tables, generated_at, view, logout_url=""):
-    tables = "\n".join(tables)
-    logout = '<p><a href="%s">Sign out</a></p>\n' % html_escape(logout_url) if logout_url else ""
-    return (
-        "<!DOCTYPE html>\n"
-        '<html lang="en">\n<head>\n'
-        '<meta charset="UTF-8">\n'
-        '<meta name="viewport" content="width=device-width, '
-        'initial-scale=1.0">\n'
-        '<title>Home Server Dashboard</title>\n'
-        '<style>%s</style>\n</head>\n<body data-view="%s">\n'
-        '<h1>Home Server Dashboard</h1>\n%s%s\n'
-        '<p class="footer">Generated: %s</p>\n'
-        '</body>\n</html>\n'
-        % (CSS, view, logout, tables, html_escape(generated_at))
-    )
+PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Home Server Dashboard</title>
+<link rel="icon" href="/brand/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/icon-180.png">
+<link rel="stylesheet" href="/brand/dashboard.css">
+</head>
+<body data-view="%s">
+<header><h1><img src="/brand/icon.svg" alt="" width="56" height="56">Home Server</h1>%s</header>
+<main>
+%s
+<p class="footer">Generated: %s</p>
+</main>
+</body>
+</html>
+"""
+
+
+def render_page(parts, generated_at, view, logout_url=""):
+    logout = '<a href="%s">Sign out</a>' % html_escape(logout_url) if logout_url else ""
+    return PAGE % (view, logout, "\n".join(part for part in parts if part), html_escape(generated_at))
 
 
 # ---------------------------------------------------------------------------

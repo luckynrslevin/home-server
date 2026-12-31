@@ -1,0 +1,17 @@
+/* Shared by the dashboard and the sign-in page. */
+@font-face {
+  font-family: Figtree;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url(/brand/figtree.woff2) format("woff2");
+}
+:root {
+  --sky: #a9d8e2;
+  --ground: #eef6f5;
+  --ink: #12343b;
+  --quiet: #48646a;
+  --line: #d3e2e2;
+  --petrol: #17505c;
+  --brick: #b8432c;
+  --light: #ffd257;
+}
