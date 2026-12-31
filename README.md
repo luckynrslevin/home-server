@@ -60,10 +60,11 @@ broken disk. This project does that part, once and for all apps.
 Most home server projects are an app store with a web page to manage it. This one
 is a **finished, tested system** made of a few selected apps:
 
-- **One file describes the whole server.** Address, apps, accounts and passwords
-  are in one encrypted config file in your password manager. A USB stick made from it
-  installs the operating system and everything else without a question. After a
-  broken disk, the same stick and the last backup bring the server back.
+- **One file describes the whole server.** A script asks all necessary questions
+  and saves address, apps, accounts and passwords in one encrypted config file,
+  which you keep in your password manager. Installing the operating system and
+  everything else from it is fully automatic. After a broken disk, the same file
+  and the last backup bring the server back.
 - **Isolation as the default.** Every app runs in rootless containers under a
   Linux user of its own. Only where that is impossible, such as AirPlay, does a
   container run as root.
@@ -137,39 +138,21 @@ This list is generated from the [open `planned-app` issues](https://github.com/l
 
 ## Alternatives & Comparison
 
-Honest, side-by-side feature matrix. Contributions welcome — open
-an issue or PR if your favourite solution is missing or a rating
-looks off.
+What sets this project apart from most other home server projects:
 
-**Legend:** **+** delivered out of the box · **o** partial /
-manual / requires extra setup · **−** absent or actively contrary
+| | **This project** | Most other home server projects |
+|---|---|---|
+| **Setup** | ✅ One configuration script asks all necessary questions and saves everything in one file; the installation from that file is fully automatic. You get a running, usable system: upload your documents and photos, and seamlessly connect the Paperless and Immich apps on your iPhone | Install the operating system, then click the apps together |
+| **Reverse proxy and certificates** | ✅ Built in: every app gets its own address with a publicly trusted certificate, no open ports | Apps on port numbers, self-made certificates to trust on each device, or a proxy to set up yourself |
+| **Sign-in** | ✅ One login for all apps | An account in every app |
+| **Updates** | ✅ Automatic installation of minor releases at night; major ones on your click, after a backup | By hand, or automatic without a way back |
+| **Backup** | ✅ Every night, encrypted, databases included, with the matching app versions | Partial, or yours to set up |
+| **Restore** | ✅ The whole server on new hardware, tested before each release | Manual steps |
+| **Isolation** | ✅ Rootless containers, a Linux user of its own for each app | Containers run by one service with root rights |
+| **Administration** | ✅ Plain systemd and Ansible, readable without this project | A control panel of its own that holds the setup |
 
-| Feature | **This project** | [**Coolify**](https://coolify.io) | [**Umbrel**](https://umbrel.com) | [**CasaOS**](https://casaos.io) | [**YunoHost**](https://yunohost.org) |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Polished web UI for daily ops | o | + | + | + | + |
-| Curated application catalog (one-click install) | o | + | + | + | + |
-| Built-in SSO / LDAP across all installed apps | o <br>*(optional Authelia: OIDC or login gate)* | − | − | − | + |
-| Ready-made VPS image at common hosters | − | + | o | o | o |
-| One-command install of the *whole* stack | + | o | + | + | + |
-| Mandatory HTTPS for every service via real Let's Encrypt certs | + | o | o | − | + |
-| **Rootless / per-app-user isolation by default** | + | − | − | − | o |
-| Per-app systemd integration (`systemctl`, `journalctl`, dep ordering) | + | − | − | − | + |
-| Automatic container/app release updates | + | − | − | − | o |
-| Automatic OS security updates | + | − | o | o | + |
-| Built-in scheduled backup workflow | + | − | + | − | + |
-| Tested, fully automated restore from scratch | + | − | o | − | + |
-| Zero control-plane RAM overhead on the home server | + | − | − | − | − |
-| Easy to extend with services *outside* the catalog | + | + | − | + | o |
-| Ready-made hardware appliance you can buy | − | − | + | o | − |
-
-**Notes worth flagging:**
-
-- **Rootless matters.** Coolify runs as root and so do all deployed containers — full rootless Docker is an [open feature request](https://github.com/coollabsio/coolify/issues/2387). The [Jan 2026 CVE batch](https://thehackernews.com/2026/01/coolify-discloses-11-critical-flaws.html) (3× CVSS 10.0, including unauthenticated root SSH key disclosure) demonstrates the cost of that default.
-- **App-update model on Umbrel** is deliberately manual — apps don't auto-update so you can review each release. In practice [many apps lag well behind upstream](https://community.umbrel.com/t/umbrel-update-policy-many-apps-are-not-up-to-date/17208).
-- **Lifecycle integration** — Coolify, Umbrel, and CasaOS all rely on Docker restart policies (`unless-stopped` etc.) for container lifecycle. No dependency ordering (e.g. wait for the NFS mount before starting an app), no per-app systemd unit, no `journalctl -u <app>`. Coolify's own control plane has had [host-reboot bugs](https://github.com/coollabsio/coolify/issues/5933).
-- **Umbrel Bitcoin focus** — heavily oriented toward Bitcoin / Lightning use cases. Excellent if you want that; complexity tax if you don't.
-- **CasaOS backup/restore** is an [open community feature request](https://github.com/IceWhaleTech/CasaOS/discussions/175), not a shipped capability. App updates are also limited — apps installed from the store are [bound to specific releases](https://github.com/IceWhaleTech/CasaOS/discussions/744).
-- **YunoHost is fundamentally different** — apps are *not* containerized; they install directly into the host as system packages, each running as its own dedicated system user behind a shared NGINX + LDAP + SSO stack. That's why it gets credit for built-in SSO and per-app systemd integration but only `o` on isolation (no namespace boundaries), and why "extend outside the catalog" is harder (you'd be manually packaging an app into the YunoHost integration model).
+If you would rather try many apps with one click, a project with an app store
+suits you better.
 
 ---
 
