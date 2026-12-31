@@ -170,7 +170,7 @@ sequence, scheduled container updates, and the backup flow.
 
 ![Technical architecture](docs/diagrams/technical.svg)
 
-<!-- Source: docs/diagrams/technical.d2 — render with `d2 docs/diagrams/technical.d2 docs/diagrams/technical.svg` -->
+<!-- Drawn by scripts/render-diagrams.py -->
 
 Backup: every night one encrypted [restic](https://restic.net) snapshot per app on a storage of your choice (NFS), with its volumes, database dumps and image versions, as declared in each role's `backup_manifest`.
 
@@ -180,7 +180,7 @@ homeserver:
 
 ![Automation architecture](docs/diagrams/automation.svg)
 
-<!-- Source: docs/diagrams/automation.d2 — render with `d2 docs/diagrams/automation.d2 docs/diagrams/automation.svg` -->
+<!-- Drawn by scripts/render-diagrams.py -->
 
 ---
 
