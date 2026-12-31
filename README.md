@@ -9,6 +9,7 @@
 <p>
 <a href="https://github.com/luckynrslevin/home-server/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/luckynrslevin/home-server/actions/workflows/tests.yml/badge.svg?branch=main"></a>
 <a href="https://github.com/luckynrslevin/home-server/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/luckynrslevin/home-server?logo=github&label=release&color=b8432c"></a>
+<a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0a7bbb"></a>
 <a href="https://luckynrslevin.github.io/home-server/"><img alt="Documentation" src="https://img.shields.io/badge/docs-luckynrslevin.github.io%2Fhome--server-17505c?logo=readthedocs&logoColor=white"></a>
 <a href="https://almalinux.org/"><img alt="AlmaLinux 10" src="https://img.shields.io/badge/AlmaLinux-10-2f6b77?logo=almalinux&logoColor=white"></a>
 <a href="https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html"><img alt="Podman Quadlets" src="https://img.shields.io/badge/Podman-Quadlets-892ca0?logo=podman&logoColor=white"></a>
@@ -275,3 +276,9 @@ The following items are explicitly **out of scope** for this project:
 - Long-term in-place OS upgrades without reprovisioning
 
 The guiding principle is **rebuild over repair**: if the system drifts, it should be reinstalled and redeployed automatically rather than manually fixed.
+
+## License
+
+[MIT](LICENSE). The font of the web pages, Figtree, has its own license
+([OFL](roles/platform/dashboard/files/brand/figtree-OFL.txt)); the apps keep the
+licenses of their projects.
