@@ -90,7 +90,7 @@ Each app keeps a local admin login, with its password in the config file:
 | Paperless | `https://paperless.<domain>/accounts/login/?loggedout=1`, user `admin` | `paperless_admin_password` |
 | Immich | `https://photos.<domain>/auth/login?autoLaunch=0`, `admin@<domain>` | `immich_admin_password` |
 | Technitium | `http://127.0.0.1:5380` on the server, e.g. through `ssh -L 5380:127.0.0.1:5380 <server>`, user `admin` | `technitium_admin_password` |
-| Jellyfin | always its own login, user `jellyfinadmin` | `jellyfin_admin_password` |
+| Jellyfin | always its own login, user `admin` | the portal password of `admin` |
 
 ## How apps join
 

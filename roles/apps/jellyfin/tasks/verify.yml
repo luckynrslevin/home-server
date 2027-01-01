@@ -48,7 +48,7 @@
         body_format: json
         body:
           Username: "{{ jellyfin_admin_user }}"
-          Pw: "{{ jellyfin_admin_password }}"
+          Pw: "{{ jellyfin_login_password }}"
         headers:
           Authorization: 'MediaBrowser Client="ansible-verify", Device="home-server", DeviceId="home-server-verify", Version="1.0"'
         status_code: [200]
