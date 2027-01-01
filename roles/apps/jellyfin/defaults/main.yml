@@ -39,27 +39,14 @@ jellyfin_libraries:
   - { name: "Shows", type: "tvshows", path: "/media/tv" }
   - { name: "Home Videos", type: "homevideos", path: "/media/home-videos" }
 
-# Extra bind mounts into the Jellyfin container, beyond the role's own
-# `jellyfin-media` volume. Use this for NAS-backed media — mount the
-# NFS share on the host first (see `jellyfin_nas_mounts` below) and
-# point each entry's `host_path` at the host mountpoint. Read-only by
-# default; Jellyfin doesn't need to write to your media files.
+# Folders on a NAS (NFS), always mounted read-only. Jellyfin sees each one at
+# /media/<name>; add a library for it in Jellyfin or in jellyfin_libraries.
+# The setup script asks for them.
 #
 # Example (in the config file):
-#   jellyfin_extra_media_mounts:
-#     - { host_path: /srv/jellyfin-video, container_path: /media/video-nas, ro: true }
-jellyfin_extra_media_mounts: []
-
-# NFS shares to mount on the host before the container starts. Each
-# entry is mounted persistently via systemd (added to /etc/fstab).
-# Pair with `jellyfin_extra_media_mounts` so the in-container path
-# resolves to the NFS-backed host directory.
-#
-# Example (in the config file):
-#   jellyfin_nas_mounts:
-#     - { src: "nas:/volume1/video", path: /srv/jellyfin-video,
-#         opts: "ro,noatime,vers=4,_netdev" }
-jellyfin_nas_mounts: []
+#   jellyfin_nas_folders:
+#     - { share: "nas.example:/volume1/video", name: video }
+jellyfin_nas_folders: []
 
 # Run tasks/verify.yml at the end of deploy: container running, reachable
 # through Caddy, setup wizard complete, admin login and libraries.

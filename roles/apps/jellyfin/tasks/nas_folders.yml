@@ -1,0 +1,56 @@
+---
+# Folders on a NAS, always mounted read-only (`jellyfin_nas_folders`). Mounted
+# on the host below /srv/jellyfin-nas and bound into the container below /media.
+
+- name: Check the NAS folders of the config file
+  ansible.builtin.assert:
+    that:
+      - jellyfin_nas_mounts is not defined
+      - jellyfin_extra_media_mounts is not defined
+      - jellyfin_nas_folders | map(attribute='name') | unique | length == jellyfin_nas_folders | length
+      - jellyfin_nas_folders | map(attribute='name') | select('match', '^[a-z0-9][a-z0-9_-]*$') | length
+        == jellyfin_nas_folders | length
+      - jellyfin_nas_folders | map(attribute='name')
+        | intersect(['music', 'movies', 'tv', 'home-videos']) | length == 0
+      - jellyfin_nas_folders | map(attribute='share') | select('match', '^[^\s:]+:/\S*$') | length
+        == jellyfin_nas_folders | length
+    fail_msg: >-
+      Every entry of jellyfin_nas_folders needs a share (nas:/path) and its own
+      name (lower case letters, digits, - and _; not music, movies, tv or
+      home-videos). jellyfin_nas_mounts and jellyfin_extra_media_mounts were
+      replaced by jellyfin_nas_folders.
+
+- name: Find the NAS folders mounted by earlier runs
+  ansible.builtin.command:
+    argv: [awk, '$1 !~ /^#/ && $2 ~ "^/srv/jellyfin-nas/" {print $1, $2}', /etc/fstab]
+  register: _jellyfin_nas_fstab
+  changed_when: false
+
+# Also drops a folder whose share changed: a remount would keep the old one.
+- name: Unmount NAS folders that left the config file
+  become: true
+  ansible.posix.mount:
+    path: "{{ item.split()[1] }}"
+    state: absent
+  loop: "{{ _jellyfin_nas_fstab.stdout_lines }}"
+  loop_control:
+    label: "{{ item }}"
+  when: >-
+    jellyfin_nas_folders
+    | selectattr('share', 'equalto', item.split()[0])
+    | selectattr('name', 'equalto', item.split()[1] | basename)
+    | list | length == 0
+
+# `bg`: a NAS that is off or late does not hold up the boot, systemd keeps
+# trying. The mount module creates the mountpoint.
+- name: Mount the NAS folders read-only
+  become: true
+  ansible.posix.mount:
+    src: "{{ item.share }}"
+    path: "/srv/jellyfin-nas/{{ item.name }}"
+    fstype: nfs
+    opts: "ro,noatime,vers=4,_netdev,nofail,bg"
+    state: mounted
+  loop: "{{ jellyfin_nas_folders }}"
+  loop_control:
+    label: "{{ item.share }} -> /media/{{ item.name }}"

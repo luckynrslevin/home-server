@@ -23,6 +23,7 @@ single rootless container with host networking (for DLNA discovery).
 | `jellyfin_metadata_language`      | `en`                        | Default metadata language for new libraries. |
 | `jellyfin_metadata_country`       | `US`                        | Default metadata country code. |
 | `jellyfin_libraries`              | *(four standard libraries)* | List of `{name, type, path}` dicts auto-created on deploy. |
+| `jellyfin_nas_folders`            | `[]`                        | List of `{share, name}`: NFS folders, mounted read-only. |
 
 ### Library list (default)
 
@@ -38,6 +39,24 @@ Override the whole list in the config file to drop entries (e.g.
 omit Home Videos) or add libraries (e.g. an audiobooks library
 mapped at `/media/audiobooks`). Each path's subdirectory is
 pre-created inside the `jellyfin-media` volume on deploy.
+
+## Media on a NAS
+
+Films or music can stay on a NAS. Each folder is one entry in the config file
+(the setup script asks for them):
+
+```yaml
+jellyfin_nas_folders:
+  - { share: "nas.example:/volume1/video", name: video }
+```
+
+- The NAS has to allow this server to read the share over NFS (version 4).
+- The share is always mounted **read-only**; Jellyfin sees it at
+  `/media/<name>`. Add a library for it in the Jellyfin dashboard.
+- A NAS that is off when the server boots does not hold up the boot. The
+  folder appears once the NAS answers.
+- Removing an entry unmounts it on the next `homeserver.sh apply`.
+- The files stay on the NAS and are **not** part of the server's backup.
 
 ## First-run automation
 
