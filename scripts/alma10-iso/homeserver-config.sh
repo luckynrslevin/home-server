@@ -207,6 +207,27 @@ for svc in installable:
         apps.append(svc)
 new["apps"] = apps
 
+if "jellyfin" in apps:
+    section("Media on a NAS (Jellyfin, NFS, always read-only)")
+    folders = list(old.pop("jellyfin_nas_folders", None) or [])
+    for f in folders:
+        print(f"  {f.get('share')} as /media/{f.get('name')}")
+    if folders and not yes("Keep these?", True):
+        folders = []
+    while yes("Add a NAS folder?", False):
+        share = ask("", "  NFS share (nas:/path)", "", r"[^\s:]+:/\S*", store=False)
+        taken = {f.get("name") for f in folders} | {"music", "movies", "tv", "home-videos"}
+        last = re.sub(r"[^a-z0-9_-]", "-", share.rstrip("/").split("/")[-1].lower()).strip("-_")
+        while True:
+            name = ask("", "  Folder name in Jellyfin (/media/<name>)", "" if last in taken else last,
+                       r"[a-z0-9][a-z0-9_-]*", store=False)
+            if name not in taken:
+                break
+            print("  this name is already used")
+        folders.append({"share": share, "name": name})
+    if folders:
+        new["jellyfin_nas_folders"] = folders
+
 # ------------------------------------------------------------------ DNS / TLS
 section("TLS certificates (Let's Encrypt DNS-01) — see docs/DNS-Provider.md")
 single = ["desec", "dode", "cloudflare", "hetzner", "duckdns"]

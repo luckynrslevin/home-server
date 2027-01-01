@@ -100,3 +100,14 @@
         _jellyfin_verify_account.status != 200
         or _jellyfin_verify_account.json.User.Policy.IsAdministrator != ('admins' in item.groups | default([]))
       no_log: true
+
+- name: Verify the NAS folders are mounted read-only in the container
+  become: true
+  ansible.builtin.command:
+    cmd: >-
+      su - jellyfin -c "podman exec jellyfin
+      grep -E ' /media/{{ item.name }} nfs4? ro,' /proc/mounts"
+  loop: "{{ jellyfin_nas_folders }}"
+  loop_control:
+    label: "/media/{{ item.name }}"
+  changed_when: false

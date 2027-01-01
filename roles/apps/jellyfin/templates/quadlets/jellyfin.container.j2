@@ -12,8 +12,9 @@ Network=host
 Volume=jellyfin-config.volume:/config
 Volume=jellyfin-cache.volume:/cache
 Volume=jellyfin-media.volume:/media
-{% for m in jellyfin_extra_media_mounts | default([]) %}
-Volume={{ m.host_path }}:{{ m.container_path }}{% if m.ro | default(true) %}:ro{% endif %}
+{% for f in jellyfin_nas_folders %}
+# rslave: a share mounted after the container started still appears.
+Volume=/srv/jellyfin-nas/{{ f.name }}:/media/{{ f.name }}:ro,rslave
 
 {% endfor %}
 
