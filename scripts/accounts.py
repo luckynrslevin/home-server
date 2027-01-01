@@ -9,7 +9,7 @@ import re
 # existing one of the same name, which would hand these over.
 APP_ACCOUNTS = {
     "nextcloud_admin_user": "ncadmin",
-    "jellyfin_admin_user": "jellyfinadmin",
+    "jellyfin_admin_user": "admin",
     "paperless_admin_user": "admin",
 }
 RESERVED = {"anonymoususer", "consumer", "root"}

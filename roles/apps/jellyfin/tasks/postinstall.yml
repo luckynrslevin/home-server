@@ -91,7 +91,7 @@
     body_format: json
     body:
       Name: "{{ jellyfin_admin_user }}"
-      Password: "{{ jellyfin_admin_password }}"
+      Password: "{{ jellyfin_login_password }}"
     status_code: [200, 204]
   when: _jellyfin_wizard_incomplete
 
@@ -123,10 +123,10 @@
 #      password was previously set via the explicit step below).
 #   2. Fall back to empty password (the actual post-wizard state on
 #      a fresh install).
-#   3. If we got in via the empty-password fallback, immediately set
-#      the inventory password via /Users/{id}/Password so future
-#      auth attempts work and subsequent re-runs go through the
-#      happy path.
+#   3. If neither works, the password was changed in the config file (or
+#      in Jellyfin): reset it in the database (reset_password.yml).
+#   4. If we got in with the empty password, immediately set the one of
+#      the config file via /Users/{id}/Password.
 # --------------------------------------------------------------------------
 - name: Authenticate as admin (try inventory password)
   ansible.builtin.uri:
@@ -135,7 +135,7 @@
     body_format: json
     body:
       Username: "{{ jellyfin_admin_user }}"
-      Pw: "{{ jellyfin_admin_password }}"
+      Pw: "{{ jellyfin_login_password }}"
     headers:
       Authorization: 'MediaBrowser Client="ansible-postinstall", Device="home-server", DeviceId="home-server-postinstall", Version="1.0"'
     status_code: [200, 401]
@@ -153,15 +153,24 @@
       Pw: ""
     headers:
       Authorization: 'MediaBrowser Client="ansible-postinstall", Device="home-server", DeviceId="home-server-postinstall", Version="1.0"'
-    status_code: 200
+    status_code: [200, 401]
     return_content: true
   register: _jellyfin_auth_fallback
   when: _jellyfin_auth_first.status == 401
   no_log: true
 
+- name: Reset a password that differs from the config file
+  ansible.builtin.include_tasks: reset_password.yml
+  when:
+    - _jellyfin_auth_first.status == 401
+    - _jellyfin_auth_fallback.status == 401
+
 - name: Select the successful auth response
   ansible.builtin.set_fact:
-    _jellyfin_auth: "{{ _jellyfin_auth_fallback if _jellyfin_auth_first.status == 401 else _jellyfin_auth_first }}"
+    _jellyfin_auth: >-
+      {{ _jellyfin_auth_first if _jellyfin_auth_first.status == 200
+         else _jellyfin_auth_reset if _jellyfin_auth_fallback.status == 401
+         else _jellyfin_auth_fallback }}
   no_log: true
 
 - name: Set admin password to inventory value (only if fallback was used)
@@ -171,7 +180,7 @@
     body_format: json
     body:
       CurrentPw: ""
-      NewPw: "{{ jellyfin_admin_password }}"
+      NewPw: "{{ jellyfin_login_password }}"
     headers:
       Authorization: 'MediaBrowser Token="{{ _jellyfin_auth.json.AccessToken }}"'
     status_code: [200, 204]

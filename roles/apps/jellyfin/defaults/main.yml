@@ -14,8 +14,15 @@ jellyfin_time_zone: "Europe/Berlin"
 # First-run automation — admin account, locale, libraries.
 # jellyfin_admin_password comes from the config file. Leaving it empty
 # disables the postinstall step.
-jellyfin_admin_user: jellyfinadmin
+jellyfin_admin_user: admin
 jellyfin_admin_password: ""
+
+# The password the administrator really gets: with single sign-on, the one of
+# the account in sso_users with the same name, otherwise the one above.
+jellyfin_login_password: >-
+  {{ (sso_users | default([]) | selectattr('name', 'equalto', jellyfin_admin_user)
+      | map(attribute='password') | list if sso_enabled | default(false) | bool else [])
+     | default([jellyfin_admin_password], true) | first }}
 
 # Default locale for the metadata wizard. Override in the config file when
 # your household isn't English/US.

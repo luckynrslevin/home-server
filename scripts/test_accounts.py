@@ -26,7 +26,7 @@ GOOD = {"name": "anna", "email": "anna@example.com", "password": "long enough {{
 assert problem(GOOD, CONFIG) is None
 for change, word in (
         ({"name": "Anna"}, "name"), ({"name": ""}, "name"), ({"name": "a\nb"}, "name"), ({"name": "../x"}, "name"),
-        ({"name": "admin"}, "exists"), ({"name": "ncadmin"}, "app"), ({"name": "jellyfinadmin"}, "app"),
+        ({"name": "admin"}, "exists"), ({"name": "ncadmin"}, "app"), 
         ({"email": "nope"}, "e-mail"), ({"email": "A@example.com"}, "another"),
         ({"email": "user@home.example.com"}, "another"), ({"email": "admin@home.example.com"}, "Immich"),
         ({"password": "short"}, "password"), ({"password": "line\nbreak here"}, "password")):
